@@ -15,7 +15,7 @@ public class CacheConfig {
     @Bean
     public CacheManager cacheManager() {
         CaffeineCacheManager caches = new CaffeineCacheManager("categories", "popular-merch");
-        caches.setCaffeine(Caffeine.newBuilder().maximumSize(32).expireAfterWrite(Duration.ofSeconds(60)));
+        caches.setCaffeine(Caffeine.newBuilder().maximumSize(32).expireAfterWrite(Duration.ofSeconds(60)).recordStats());
         // Repository write evictions run only after a successful outer commit.
         return new TransactionAwareCacheManagerProxy(caches);
     }

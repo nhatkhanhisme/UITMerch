@@ -5,6 +5,7 @@ import com.uitmerch.backend.ai.service.*;
 import com.uitmerch.backend.common.service.EmailService;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,18 +22,23 @@ public class BackgroundJobDispatcher {
     private final MerchItemRepository merch;
     private final ObjectMapper json;
     private final com.uitmerch.backend.notification.announcement.AnnouncementDispatcher announcements;
+    private final ObjectProvider<GeminiKeyRotator> geminiKeys;
 
     public BackgroundJobDispatcher(BackgroundJobClaimService claims, @Qualifier("mailTransport") EmailService transport,
         EmbeddingService embedding, MerchEmbeddingService merchEmbedding, MerchItemRepository merch, ObjectMapper json,
-        com.uitmerch.backend.notification.announcement.AnnouncementDispatcher announcements) {
+        com.uitmerch.backend.notification.announcement.AnnouncementDispatcher announcements,
+        ObjectProvider<GeminiKeyRotator> geminiKeys) {
         this.claims = claims; this.transport = transport; this.embedding = embedding;
         this.merchEmbedding = merchEmbedding; this.merch = merch; this.json = json;
         this.announcements = announcements;
+        this.geminiKeys = geminiKeys;
     }
 
     // Claim and result transactions are separate; no database transaction is held while doing provider I/O.
     public boolean dispatchNext() {
-        var claimed = claims.claim();
+        var keys = geminiKeys.getIfAvailable();
+        // Missing or exhausted production credentials must not consume durable retries or block mail.
+        var claimed = claims.claim(keys == null || keys.hasKeys());
         if (claimed.isEmpty()) return false;
         BackgroundJob job = claimed.get();
         boolean success = false;

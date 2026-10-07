@@ -15,7 +15,12 @@ public class BackgroundJobClaimService {
 
     @Transactional
     public Optional<BackgroundJob> claim() {
-        var due = repository.findDue(Instant.now(), PageRequest.of(0, 1));
+        return claim(true);
+    }
+
+    @Transactional
+    public Optional<BackgroundJob> claim(boolean allowEmbeddings) {
+        var due = repository.findDue(Instant.now(), allowEmbeddings, PageRequest.of(0, 1));
         if (due.isEmpty()) return Optional.empty();
         BackgroundJob job = due.getFirst();
         if (job.getAttempts() >= MAX_ATTEMPTS) {

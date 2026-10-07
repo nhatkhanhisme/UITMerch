@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
     "app.jwt.secret=uitmerch-disposable-observability-test-secret-2026",
+    "spring.main.lazy-initialization=false",
     "app.delivery.enabled=false", "app.campaigns.enabled=false"
 })
 @ActiveProfiles("docker")
@@ -58,8 +59,11 @@ class ApiObservabilitySecurityTest {
         mvc.perform(get("/actuator/metrics").header("Authorization", token(UserRole.ORGANIZER))).andExpect(status().isForbidden());
         String admin = token(UserRole.ADMIN);
         mvc.perform(get("/")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/categories")).andExpect(status().isOk());
         mvc.perform(get("/actuator/metrics").header("Authorization", admin))
             .andExpect(status().isOk()).andExpect(jsonPath("$.names", hasItem("hikaricp.connections.active")))
+            .andExpect(jsonPath("$.names", hasItem("cache.gets")))
+            .andExpect(jsonPath("$.names", hasItem("cache.evictions")))
             .andExpect(jsonPath("$.names", hasItem("http.server.requests")));
     }
 

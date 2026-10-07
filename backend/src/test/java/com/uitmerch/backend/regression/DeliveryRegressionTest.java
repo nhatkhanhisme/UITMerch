@@ -62,6 +62,22 @@ class DeliveryRegressionTest {
         assertThat(job.getPayload()).isEmpty();
         assertThat(dispatcher.dispatchNext()).isFalse();
     }
+    @Test void missingAiCredentialsDeferEmbeddingsWithoutBlockingMailOrConsumingAttempts() {
+        UUID productId = UUID.randomUUID();
+        jobs.enqueueEmbedding(productId);
+        mail.sendOtp("test@uit.edu.vn", "123456");
+        var email = claims.claim(false).orElseThrow();
+        assertThat(email.getKind()).isEqualTo("EMAIL");
+        claims.finish(email.getId(), email.getAttempts(), true);
+        assertThat(claims.claim(false)).isEmpty();
+        var deferred = repository.findAll().stream().filter(job -> job.getKind().equals("EMBEDDING")).findFirst().orElseThrow();
+        assertThat(deferred.getState()).isEqualTo("PENDING");
+        assertThat(deferred.getAttempts()).isZero();
+        assertThat(deferred.getPayload()).isEqualTo(productId.toString());
+        var resumed = claims.claim(true).orElseThrow();
+        assertThat(resumed.getId()).isEqualTo(deferred.getId());
+        assertThat(resumed.getAttempts()).isEqualTo(1);
+    }
     @Test void transportFailureIsRetriedWithPersistentAttemptCount() {
         doThrow(new IllegalStateException("Provider unavailable")).doNothing().when(transport).sendOtp(anyString(), anyString());
         mail.sendOtp("test@uit.edu.vn", "123456"); dispatcher.dispatchNext();
