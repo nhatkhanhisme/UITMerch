@@ -1,6 +1,5 @@
 package com.uitmerch.backend.order.service;
 
-import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.cart.entity.Cart;
 import com.uitmerch.backend.cart.entity.CartItem;
@@ -9,7 +8,6 @@ import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.model.CartStatus;
 import com.uitmerch.backend.common.model.MerchItemStatus;
 import com.uitmerch.backend.common.model.OrderStatus;
-import com.uitmerch.backend.common.model.UserRole;
 import com.uitmerch.backend.common.service.EmailService;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
@@ -38,7 +36,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -393,28 +390,18 @@ class OrderServiceTest {
 
     @Test
     void getGuestOrderByEmail_matchingEmail_returnsOrder() {
-        Order guestOrder = Order.builder().id(orderId).orgId(orgId)
-            .guestEmail("guest@test.com").totalAmount(BigDecimal.ZERO)
-            .status(OrderStatus.PENDING).build();
-
         assertThatThrownBy(() -> orderService.getGuestOrderByEmail(orderId,"guest@test.com"))
             .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
     void getGuestOrderByEmail_wrongEmail_throwsResourceNotFound() {
-        Order guestOrder = Order.builder().id(orderId).orgId(orgId)
-            .guestEmail("real@test.com").totalAmount(BigDecimal.ZERO)
-            .status(OrderStatus.PENDING).build();
-
         assertThatThrownBy(() -> orderService.getGuestOrderByEmail(orderId, "wrong@test.com"))
             .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
     void getGuestOrderByEmail_authenticatedOrder_throwsResourceNotFound() {
-        Order authOrder = orderWithStatus(OrderStatus.PENDING); // has userId set, no guestEmail
-
         assertThatThrownBy(() -> orderService.getGuestOrderByEmail(orderId, "any@test.com"))
             .isInstanceOf(ResourceNotFoundException.class);
     }

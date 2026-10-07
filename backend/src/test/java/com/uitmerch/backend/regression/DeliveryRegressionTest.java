@@ -8,14 +8,13 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 
 @SpringBootTest(properties = {"app.jwt.secret=uitmerch-disposable-regression-test-secret-2026", "app.delivery.enabled=false"})
 @ActiveProfiles("docker")
@@ -37,9 +36,9 @@ class DeliveryRegressionTest {
     @Autowired com.uitmerch.backend.organization.repository.OrganizationRepository organizations;
     @Autowired com.uitmerch.backend.merch.repository.MerchItemRepository products;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
-    @MockBean(name = "mailTransport") EmailService transport;
-    @MockBean EmbeddingService embedding;
-    @MockBean MerchEmbeddingService merchEmbedding;
+    @MockitoBean(name = "mailTransport") EmailService transport;
+    @MockitoBean EmbeddingService embedding;
+    @MockitoBean MerchEmbeddingService merchEmbedding;
 
     @BeforeEach void clearJobs() { repository.deleteAll(); }
     @Test void rollbackCannotDeliverEmailOrCreateEmbeddingJobs() {
@@ -122,7 +121,7 @@ class DeliveryRegressionTest {
             .name("Embedding test").status(com.uitmerch.backend.common.model.OrganizationStatus.ACTIVE).build());
         var item = products.save(com.uitmerch.backend.merch.entity.MerchItem.builder().orgId(org.getId()).name("Original title")
             .price(java.math.BigDecimal.ONE).stock(1).status(com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED).build());
-        var productionQueue = new ProdMerchEmbeddingService(jdbc, embedding, jobs);
+        var productionQueue = new ProdMerchEmbeddingService(jdbc, jobs);
         assertThatThrownBy(() -> transaction.executeWithoutResult(tx -> {
             productionQueue.storeAsync(item.getId(), "Original title");
             throw new ValidationException("Rollback");

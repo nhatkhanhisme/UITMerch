@@ -7,6 +7,9 @@ import org.springframework.http.HttpStatus;
  * Returns HTTP 401 Unauthorized.
  */
 public class AuthenticationException extends AppException {
+
+    @java.io.Serial
+    private static final long serialVersionUID = 1L;
     
     public AuthenticationException(String message) {
         super(message, HttpStatus.UNAUTHORIZED, "AUTHENTICATION_FAILED");

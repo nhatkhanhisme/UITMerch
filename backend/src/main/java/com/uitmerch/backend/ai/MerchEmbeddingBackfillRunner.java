@@ -1,6 +1,5 @@
 package com.uitmerch.backend.ai;
 
-import com.uitmerch.backend.ai.service.EmbeddingService;
 import com.uitmerch.backend.ai.service.MerchEmbeddingService;
 import com.uitmerch.backend.common.model.MerchItemStatus;
 import com.uitmerch.backend.merch.entity.MerchItem;

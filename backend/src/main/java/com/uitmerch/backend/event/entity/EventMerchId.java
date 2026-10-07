@@ -14,6 +14,9 @@ import java.util.UUID;
 @EqualsAndHashCode
 public class EventMerchId implements Serializable {
 
+    @java.io.Serial
+    private static final long serialVersionUID = 1L;
+
     private UUID eventId;
     private UUID merchId;
 }

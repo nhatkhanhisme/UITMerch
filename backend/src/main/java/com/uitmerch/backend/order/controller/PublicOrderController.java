@@ -1,6 +1,5 @@
 package com.uitmerch.backend.order.controller;
 
-import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.util.IpUtil;

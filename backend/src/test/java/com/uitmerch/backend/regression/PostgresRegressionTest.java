@@ -12,9 +12,9 @@ import com.uitmerch.backend.ai.service.MerchEmbeddingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -60,8 +60,8 @@ class PostgresRegressionTest {
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired com.uitmerch.backend.common.security.JwtTokenProvider jwt;
     @Autowired com.uitmerch.backend.notification.service.SseEmitterManager streams;
-    @MockBean EmailService email;
-    @MockBean MerchEmbeddingService embeddings;
+    @MockitoBean EmailService email;
+    @MockitoBean MerchEmbeddingService embeddings;
 
     private User user(boolean verified) {
         return users.save(User.builder().email(UUID.randomUUID() + "@uit.edu.vn")
@@ -367,7 +367,6 @@ class PostgresRegressionTest {
         var organization = organization(); var visible = product(organization, 5); var hidden = product(organization, 5);
         hidden.setStatus(MerchItemStatus.ARCHIVED); merchandise.save(hidden);
         var service = new com.uitmerch.backend.ai.service.ProdMerchEmbeddingService(jdbc,
-            org.mockito.Mockito.mock(com.uitmerch.backend.ai.service.EmbeddingService.class),
             org.mockito.Mockito.mock(com.uitmerch.backend.common.delivery.BackgroundJobService.class));
         float[] exact = new float[768]; exact[0] = 1;
         float[] near = new float[768]; near[0] = 0.98f; near[1] = 0.02f;

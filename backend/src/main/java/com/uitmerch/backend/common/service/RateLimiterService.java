@@ -16,12 +16,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class RateLimiterService {
-    @org.springframework.beans.factory.annotation.Autowired(required=false)
-    private SharedRateLimitStore sharedStore;
+    private final SharedRateLimitStore sharedStore;
     @org.springframework.beans.factory.annotation.Value("${app.rate-limit.shared:true}")
     private boolean shared;
 
     private final ConcurrentHashMap<String, Deque<Instant>> windowMap = new ConcurrentHashMap<>();
+
+    public RateLimiterService(org.springframework.beans.factory.ObjectProvider<SharedRateLimitStore> sharedStore) {
+        this.sharedStore = sharedStore.getIfAvailable();
+    }
 
     /**
      * Returns true if the caller is within the allowed rate, false if the limit is exceeded.

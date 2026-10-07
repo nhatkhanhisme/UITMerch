@@ -25,7 +25,7 @@ class PreparedSearchIndexTest {
             ddl.execute("CREATE DATABASE " + name);
             try {
                 var configuration = Flyway.configure().dataSource(url, "postgres", "uitmerch_test_only");
-                configuration.getPluginRegister().getPlugin(PostgreSQLConfigurationExtension.class).setTransactionalLock(false);
+                configuration.getPluginRegister().getExact(PostgreSQLConfigurationExtension.class).setTransactionalLock(false);
                 configuration.load().migrate();
                 try (var db = DriverManager.getConnection(url, "postgres", "uitmerch_test_only"); var sql = db.createStatement()) {
                     sql.executeUpdate("""

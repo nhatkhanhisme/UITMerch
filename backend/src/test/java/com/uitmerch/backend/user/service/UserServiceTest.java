@@ -17,7 +17,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,7 +69,7 @@ class UserServiceTest {
         req.setFullName("Tran Thi B");
         // phone, address, avatarUrl not set — should remain unchanged
 
-        UserProfileResponse response = userService.updateProfile(userId, req);
+        userService.updateProfile(userId, req);
 
         assertThat(u.getFullName()).isEqualTo("Tran Thi B");
         assertThat(u.getPhone()).isEqualTo("0901234567"); // unchanged

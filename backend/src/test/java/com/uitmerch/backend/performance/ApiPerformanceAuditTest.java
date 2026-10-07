@@ -27,7 +27,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -84,11 +84,11 @@ class ApiPerformanceAuditTest {
     @Autowired PickupService pickup;
     @Autowired GuestPickupReceiptRepository receipts;
     @Autowired com.zaxxer.hikari.HikariDataSource dataSource;
-    @MockBean(name = "mailTransport") EmailService mail;
-    @MockBean StorageService storage;
-    @MockBean MerchEmbeddingService embeddings;
-    @MockBean VisionAiService vision;
-    @MockBean EmbeddingService embedding;
+    @MockitoBean(name = "mailTransport") EmailService mail;
+    @MockitoBean StorageService storage;
+    @MockitoBean MerchEmbeddingService embeddings;
+    @MockitoBean VisionAiService vision;
+    @MockitoBean EmbeddingService embedding;
 
     final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
         .version(HttpClient.Version.HTTP_1_1).build();

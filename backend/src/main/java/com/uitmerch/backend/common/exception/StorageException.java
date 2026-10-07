@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
  * NFR03: Supabase Storage used for images; Base64/BLOB persistence in DB is strictly prohibited.
  */
 public class StorageException extends AppException {
+
+    @java.io.Serial
+    private static final long serialVersionUID = 1L;
     
     public StorageException(String message) {
         super(message, HttpStatus.INTERNAL_SERVER_ERROR, "STORAGE_ERROR");

@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -17,7 +16,6 @@ import java.util.UUID;
 public class ProdMerchEmbeddingService implements MerchEmbeddingService {
 
     private final JdbcTemplate jdbcTemplate;
-    private final EmbeddingService embeddingService;
     private final com.uitmerch.backend.common.delivery.BackgroundJobService jobs;
 
     @Override

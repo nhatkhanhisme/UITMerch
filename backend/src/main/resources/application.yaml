@@ -57,6 +57,9 @@ app:
     public-url: ${SUPABASE_PROJECT_URL}
 
 spring:
+  http:
+    converters:
+      preferred-json-mapper: jackson2
   servlet:
     multipart:
       max-file-size: 10MB

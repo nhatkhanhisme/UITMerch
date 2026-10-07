@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/customer")
+@RequestMapping("/api/v1/customer/profile")
 @RequiredArgsConstructor
 @Tag(name = "Customer", description = "Manage own profile")
 @SecurityRequirement(name = "bearerAuth")
@@ -25,7 +25,7 @@ public class UserController {
 
     private final UserService userService;
 
-    @GetMapping("/profile")
+    @GetMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Get own profile")
     @ApiResponses({
@@ -40,7 +40,7 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success("Profile retrieved.", userService.getProfile(UUID.fromString(userId))));
     }
 
-    @PatchMapping("/profile")
+    @PatchMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Update own profile", description = "Only provided fields are updated.")
     @ApiResponses({

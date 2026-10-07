@@ -65,7 +65,7 @@ public class DevDataInitializer implements ApplicationRunner {
         log.info("Seeding dev sample data...");
 
         // ── Users ─────────────────────────────────────────────────────────────
-        User admin = saveUser("admin@uit.edu.vn",  "Admin123",  "Admin User",       null,          null,                         UserRole.ADMIN);
+        saveUser("admin@uit.edu.vn",  "Admin123",  "Admin User",       null,          null,                         UserRole.ADMIN);
         User org1  = saveUser("org1@uit.edu.vn",   "Org12345",  "Le Van Cuong",     "0901111111", "UIT Campus, Thu Duc, TP.HCM", UserRole.ORGANIZER);
         User org2  = saveUser("org2@uit.edu.vn",   "Org12345",  "Pham Thi Dung",    "0902222222", "UIT Campus, Thu Duc, TP.HCM", UserRole.ORGANIZER);
         User cust1 = saveUser("cust1@uit.edu.vn",  "Cust1234",  "Nguyen Van A",     "0903333333", "123 Nguyen Van Cu, Q5, TP.HCM", UserRole.CUSTOMER);
@@ -75,7 +75,7 @@ public class DevDataInitializer implements ApplicationRunner {
         // org1 → ACTIVE  (can create + publish merch)
         // org2 → PENDING (waiting for admin approval — use admin account to approve)
         Organization devClub   = saveOrg(org1.getId(), "UIT Dev Club",   "Technology and software development club", OrganizationStatus.ACTIVE);
-        Organization artStudio = saveOrg(org2.getId(), "UIT Art Studio", "Creative arts and design club",            OrganizationStatus.PENDING);
+        saveOrg(org2.getId(), "UIT Art Studio", "Creative arts and design club",            OrganizationStatus.PENDING);
 
         // ── Merch ─────────────────────────────────────────────────────────────
         MerchItem hoodie = saveMerch(devClub.getId(), "UIT Hoodie",
@@ -84,7 +84,7 @@ public class DevDataInitializer implements ApplicationRunner {
                 "White 100% cotton t-shirt with UIT screenprint",  new BigDecimal("150000"), 100, MerchItemStatus.PUBLISHED);
         MerchItem cap    = saveMerch(devClub.getId(), "UIT Baseball Cap",
                 "Navy structured cap with UIT embroidery",          new BigDecimal("80000"),  30,  MerchItemStatus.PUBLISHED);
-        MerchItem tote   = saveMerch(devClub.getId(), "UIT Tote Bag",
+        saveMerch(devClub.getId(), "UIT Tote Bag",
                 "Heavy-duty canvas tote bag — coming soon",         new BigDecimal("70000"),  20,  MerchItemStatus.DRAFT);
 
         // ── Events ────────────────────────────────────────────────────────────
@@ -92,7 +92,7 @@ public class DevDataInitializer implements ApplicationRunner {
                 "Annual technology showcase with student projects and industry guests",
                 EventStatus.PUBLISHED,
                 LocalDateTime.of(2026, 6, 1, 8, 0), LocalDateTime.of(2026, 6, 1, 17, 0));
-        Event hackathon = saveEvent(devClub.getId(), "Hackathon 2026",
+        saveEvent(devClub.getId(), "Hackathon 2026",
                 "48-hour coding marathon — build, break, ship",
                 EventStatus.DRAFT,
                 LocalDateTime.of(2026, 7, 15, 8, 0), LocalDateTime.of(2026, 7, 17, 8, 0));

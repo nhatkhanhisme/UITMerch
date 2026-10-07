@@ -15,9 +15,9 @@ import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,8 +45,8 @@ abstract class BackendFeatureTest {
     @Autowired TransactionTemplate tx;
     @Autowired ObjectMapper json;
     @Autowired MockMvc mvc;
-    @MockBean(name = "mailTransport") EmailService transport;
-    @MockBean com.uitmerch.backend.ai.service.MerchEmbeddingService embeddings;
+    @MockitoBean(name = "mailTransport") EmailService transport;
+    @MockitoBean com.uitmerch.backend.ai.service.MerchEmbeddingService embeddings;
 
     @BeforeEach void clearQueuedJobs() { jobs.deleteAll(); }
     User user(UserRole role) {

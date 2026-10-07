@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
  */
 @Getter
 public class AppException extends RuntimeException {
+
+    @java.io.Serial
+    private static final long serialVersionUID = 1L;
     
     private final HttpStatus httpStatus;
     private final String errorCode;

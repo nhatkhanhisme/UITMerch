@@ -3,7 +3,7 @@ import com.uitmerch.backend.common.model.UserRole;
 import com.uitmerch.backend.common.security.SafeImageFile;
 import com.uitmerch.backend.common.service.StorageService;
 import com.uitmerch.backend.common.util.FileUploadResponse;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 @EnabledIfEnvironmentVariable(named="UITMERCH_TEST_DATABASE_URL",matches="jdbc:postgresql:.*")
 class ImageUploadFeatureTest extends BackendFeatureTest {
-    @MockBean StorageService storage;
+    @MockitoBean StorageService storage;
     private byte[] png() throws Exception {
         var output=new ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1,1,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",output);

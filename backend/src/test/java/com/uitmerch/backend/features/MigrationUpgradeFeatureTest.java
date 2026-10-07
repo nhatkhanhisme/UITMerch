@@ -27,7 +27,7 @@ class MigrationUpgradeFeatureTest {
                     try(ResultSet rs=sql.executeQuery("SELECT SUM(stock) FROM merch_items")){rs.next();stock=rs.getLong(1);}
                 }
                 var configuration=Flyway.configure().dataSource(upgrade,"postgres","uitmerch_test_only");
-                configuration.getPluginRegister().getPlugin(org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension.class)
+                configuration.getPluginRegister().getExact(org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension.class)
                     .setTransactionalLock(false);
                 Flyway current=configuration.load();
                 assertThat(current.migrate().migrationsExecuted).isEqualTo(16); current.validate();

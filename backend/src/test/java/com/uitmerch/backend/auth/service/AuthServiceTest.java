@@ -1,7 +1,6 @@
 package com.uitmerch.backend.auth.service;
 
 import com.uitmerch.backend.auth.dto.LoginRequest;
-import com.uitmerch.backend.auth.dto.ForgotPasswordRequest;
 import com.uitmerch.backend.auth.dto.RegisterRequest;
 import com.uitmerch.backend.auth.dto.ResetPasswordRequest;
 import com.uitmerch.backend.auth.dto.VerifyEmailRequest;

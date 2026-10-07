@@ -542,13 +542,13 @@ public class OrderService {
         PickupSchedule schedule = pickupScheduleRepository.findById(scheduleId)
             .filter(value -> org.getId().equals(value.getOrgId()))
             .orElseThrow(() -> new ResourceNotFoundException("Pickup schedule", scheduleId.toString()));
-        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by("createdAt").descending();
+        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.sort(Order.class).by(Order::getCreatedAt).descending();
         for (Sort.Order field : sort) {
             if (!Set.of("createdAt", "id", "status", "totalAmount").contains(field.getProperty())) {
                 throw new ValidationException("Unsupported pickup order sort field: " + field.getProperty());
             }
         }
-        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.by("id").descending());
+        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.sort(Order.class).by(Order::getId).descending());
         Pageable bounded = PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 100), sort);
         Page<Order> orders = orderRepository.findByOrgIdAndPickupScheduleId(org.getId(), scheduleId, bounded);
         Map<UUID, List<OrderItem>> items = loadOrderItems(orders.getContent());

@@ -7,6 +7,9 @@ import org.springframework.http.HttpStatus;
  * Returns HTTP 404.
  */
 public class ResourceNotFoundException extends AppException {
+
+    @java.io.Serial
+    private static final long serialVersionUID = 1L;
     
     public ResourceNotFoundException(String resourceName, String identifier) {
         super(
