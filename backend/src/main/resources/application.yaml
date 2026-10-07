@@ -38,7 +38,7 @@ app:
   ai:
     gemini-api-keys: ${GEMINI_API_KEYS:}
     gemini-api-key: ${GEMINI_API_KEY:}
-    model: gemini-2.5-flash
+    model: ${GEMINI_VISION_MODEL:gemini-3.5-flash-lite}
 
   # Trusted reverse-proxy IPs — only these remoteAddrs are allowed to set X-Forwarded-For.
   # Leave blank (default) when running without a proxy; set to your load-balancer IP in production.

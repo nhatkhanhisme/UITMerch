@@ -8,11 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.net.http.*;
-import java.util.*;
 import java.time.Duration;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 
 class AiResourceRegressionTest {
     @Test void providerRequestsUseDeadlinesAndAtMostThreeAttempts() throws Exception {
@@ -23,7 +21,7 @@ class AiResourceRegressionTest {
         @SuppressWarnings("unchecked") HttpResponse<String> limited = mock(HttpResponse.class);
         when(limited.statusCode()).thenReturn(429);
         when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(limited);
-        var vision = new GeminiVisionAiService(rotator, new ObjectMapper());
+        var vision = new GeminiVisionAiService(rotator, new ObjectMapper(), "gemini-3.8-flash");
         ReflectionTestUtils.setField(vision, "httpClient", http);
         assertThatThrownBy(() -> vision.describeImage(new byte[] {1}, "image/png")).isInstanceOf(ValidationException.class);
         var requests = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
@@ -33,6 +31,26 @@ class AiResourceRegressionTest {
             assertThat(request.uri().toString()).doesNotContain("test-key");
             assertThat(request.headers().firstValue("x-goog-api-key")).contains("test-key");
         }
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"gemini-3.8-flash", "gemini-3.5-flash-lite"})
+    void visionUsesConfiguredModel(String model) throws Exception {
+        var rotator = mock(GeminiKeyRotator.class);
+        when(rotator.hasKeys()).thenReturn(true);
+        when(rotator.keyCount()).thenReturn(1);
+        when(rotator.currentKey()).thenReturn("test-key");
+        var http = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Áo thun, màu kem\"}]}}]}");
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
+        var vision = new GeminiVisionAiService(rotator, new ObjectMapper(), model);
+        ReflectionTestUtils.setField(vision, "httpClient", http);
+        assertThat(vision.describeImage(new byte[] {1}, "image/png")).isEqualTo("Áo thun, màu kem");
+        var request = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http).send(request.capture(), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        assertThat(request.getValue().uri().toString()).isEqualTo(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent");
     }
     @Test void concurrentSearchLimitRejectsWorkBeforeCallingTheProvider() throws Exception {
         var vision = mock(VisionAiService.class); var embedding = mock(EmbeddingService.class);

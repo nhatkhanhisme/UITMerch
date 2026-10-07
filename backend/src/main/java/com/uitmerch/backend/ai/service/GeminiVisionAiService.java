@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uitmerch.backend.common.exception.ValidationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
@@ -20,19 +21,23 @@ import java.util.Map;
 @Profile("!(local | docker | test)")
 public class GeminiVisionAiService implements VisionAiService {
 
-    private static final String ENDPOINT =
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-
     private static final String PROMPT =
         "Mô tả ngắn gọn sản phẩm trong ảnh: tên sản phẩm, màu sắc, loại hàng. Tối đa 20 từ bằng tiếng Việt.";
 
     private final GeminiKeyRotator rotator;
     private final ObjectMapper objectMapper;
+    private final URI endpoint;
     private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
 
-    public GeminiVisionAiService(GeminiKeyRotator rotator, ObjectMapper objectMapper) {
+    public GeminiVisionAiService(GeminiKeyRotator rotator, ObjectMapper objectMapper,
+            @Value("${app.ai.model:gemini-3.5-flash-lite}") String model) {
         this.rotator = rotator;
         this.objectMapper = objectMapper;
+        if (model == null || !model.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
+            throw new IllegalArgumentException("app.ai.model must be a Gemini model identifier.");
+        }
+        this.endpoint = URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
+            + model + ":generateContent");
     }
 
     @Override
@@ -77,7 +82,7 @@ public class GeminiVisionAiService implements VisionAiService {
             if (remaining.isNegative() || remaining.isZero()) throw new ValidationException("AI service timed out.");
             String key = (i == 0) ? rotator.currentKey() : rotator.rotateAndGet();
             HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(ENDPOINT))
+                .uri(endpoint)
                 .timeout(remaining)
                 .header("x-goog-api-key", key)
                 .header("Content-Type", "application/json")
