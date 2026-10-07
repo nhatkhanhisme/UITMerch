@@ -30,8 +30,11 @@ spring:
     password: dev
 
 app:
+  environment: ${APP_ENVIRONMENT:local}
+  dev:
+    mock-mail: ${APP_DEV_MOCK_MAIL:true}
   jwt:
-    secret: ${APP_JWT_SECRET}
+    secret: ${APP_JWT_SECRET:uitmerch-disposable-local-profile-secret-2026}
   storage:
     endpoint: http://localhost
     region: ap-southeast-2
@@ -53,7 +56,9 @@ springdoc:
 logging:
   level:
     root: INFO
-    com.uitmerch: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
-    org.flywaydb: DEBUG
+    com.uitmerch: INFO
+    org.hibernate.SQL: INFO
+    org.hibernate.type.descriptor.sql.BasicBinder: INFO
+    org.flywaydb: INFO
+
+app.auth.cookie-secure: false

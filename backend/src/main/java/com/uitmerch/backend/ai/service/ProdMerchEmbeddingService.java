@@ -11,7 +11,7 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 @RequiredArgsConstructor
 public class ProdMerchEmbeddingService implements MerchEmbeddingService {
 

@@ -51,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "logging.level.org.hibernate.stat=OFF",
     "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=OFF"
 })
-@ActiveProfiles("docker")
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "UITMERCH_TEST_DATABASE_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:.*")
 class ApiOptimizationRegressionTest {

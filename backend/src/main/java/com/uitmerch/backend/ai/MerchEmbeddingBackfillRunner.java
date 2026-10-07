@@ -19,7 +19,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 @RequiredArgsConstructor
 public class MerchEmbeddingBackfillRunner {
 

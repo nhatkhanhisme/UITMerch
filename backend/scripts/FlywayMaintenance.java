@@ -15,7 +15,13 @@ public class FlywayMaintenance {
         if (!Set.of("validate", "repair-v16", "migrate").contains(action)) {
             throw new IllegalArgumentException("Use validate, repair-v16, or migrate");
         }
-        var env = Dotenv.configure().ignoreIfMissing().load();
+        String configuredFile = System.getenv("UITMERCH_ENV_FILE");
+        if (configuredFile == null || configuredFile.isBlank()) {
+            throw new IllegalArgumentException("Set UITMERCH_ENV_FILE explicitly for database maintenance.");
+        }
+        Path envFile = Path.of(configuredFile).toAbsolutePath();
+        var env = Dotenv.configure().directory(envFile.getParent().toString())
+                .filename(envFile.getFileName().toString()).ignoreIfMissing().load();
         var ds = new DriverManagerDataSource(env.get("SPRING_DATASOURCE_URL"),
                 env.get("SPRING_DATASOURCE_USERNAME"), env.get("SPRING_DATASOURCE_PASSWORD"));
         var properties = new Properties();

@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Profile;
  * NFR03: Supabase Storage used for images; Base64/BLOB persistence in DB prohibited.
  */
 @Configuration
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 public class SupabaseStorageConfig {
     
     @Value("${app.storage.endpoint}")

@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest(properties = {"app.jwt.secret=uitmerch-disposable-regression-test-secret-2026", "app.delivery.enabled=false"})
-@ActiveProfiles("docker")
+@ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "UITMERCH_TEST_DATABASE_URL", matches = "jdbc:postgresql:.*")
 class DeliveryRegressionTest {
     @DynamicPropertySource

@@ -58,7 +58,7 @@ import static org.assertj.core.api.Assertions.assertThat;
     "spring.jpa.properties.hibernate.generate_statistics=true",
     "spring.datasource.hikari.maximum-pool-size=5", "spring.datasource.hikari.minimum-idle=1"
 })
-@ActiveProfiles("docker")
+@ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "UITMERCH_PERFORMANCE_AUDIT", matches = "true")
 class ApiPerformanceAuditTest {
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {

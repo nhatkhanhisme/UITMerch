@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Component
-@Profile("dev | docker")
+@Profile("local | docker | test")
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.dev.seed-data", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j

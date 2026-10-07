@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 public class GeminiKeyRotator {
 
     private final List<String> keys;

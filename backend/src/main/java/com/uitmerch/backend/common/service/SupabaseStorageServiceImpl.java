@@ -37,7 +37,7 @@ import java.util.UUID;
  * Database stores only the fileUrl returned here, not the file content.
  */
 @Service
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 public class SupabaseStorageServiceImpl implements StorageService {
     
     private static final Logger logger = LoggerFactory.getLogger(SupabaseStorageServiceImpl.class);

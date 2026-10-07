@@ -1,0 +1,8 @@
+# Required deployment settings come from runtime environment / secret management.
+app:
+  environment: production
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
+spring:
+  main:
+    lazy-initialization: false

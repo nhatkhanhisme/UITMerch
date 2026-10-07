@@ -22,7 +22,7 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/v1/dev")
 @RequiredArgsConstructor
-@Profile("dev | docker")
+@Profile("local | docker | test")
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.dev.otp-endpoint", havingValue = "true")
 public class DevOtpController {
 

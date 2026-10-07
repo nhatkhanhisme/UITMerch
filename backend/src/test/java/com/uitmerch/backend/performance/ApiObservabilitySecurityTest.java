@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.main.lazy-initialization=false",
     "app.delivery.enabled=false", "app.campaigns.enabled=false"
 })
-@ActiveProfiles("docker")
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
 @EnabledIfEnvironmentVariable(named = "UITMERCH_TEST_DATABASE_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:.*")

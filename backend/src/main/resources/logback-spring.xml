@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
 
-  <!-- ── Dev / Docker: human-readable console output ───────────────────── -->
-  <springProfile name="dev,docker">
+  <!-- ── Local / Docker: human-readable console output ───────────────────── -->
+  <springProfile name="local,docker">
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
       <encoder>
         <pattern>%d{HH:mm:ss.SSS} %highlight(%-5level) [%cyan(%thread)] %logger{36} - %msg%n</pattern>
@@ -17,7 +17,7 @@
   </springProfile>
 
   <!-- ── Production: structured JSON for log aggregation (ELK, Loki, etc.) -->
-  <springProfile name="!dev &amp; !docker">
+  <springProfile name="!local &amp; !docker">
     <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
       <encoder class="net.logstash.logback.encoder.LogstashEncoder">
         <customFields>{"app":"uitmerch-backend"}</customFields>

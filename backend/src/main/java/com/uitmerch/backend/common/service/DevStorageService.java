@@ -9,7 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.UUID;
 
 @Service
-@Profile("dev | docker")
+@Profile("local | docker | test")
 public class DevStorageService implements StorageService {
 
     @Override

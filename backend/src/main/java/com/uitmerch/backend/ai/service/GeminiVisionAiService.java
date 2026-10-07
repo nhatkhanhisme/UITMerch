@@ -17,7 +17,7 @@ import java.util.Map;
 
 @Slf4j
 @Service
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 public class GeminiVisionAiService implements VisionAiService {
 
     private static final String ENDPOINT =

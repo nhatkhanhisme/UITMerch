@@ -26,7 +26,7 @@ import java.math.BigDecimal;
 import java.util.*;
 
 @SpringBootTest(properties = {"app.jwt.secret=uitmerch-disposable-feature-test-secret-2026", "app.delivery.enabled=false"})
-@ActiveProfiles("docker") @AutoConfigureMockMvc
+@ActiveProfiles("test") @AutoConfigureMockMvc
 abstract class BackendFeatureTest {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {

@@ -15,7 +15,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest(properties = "app.delivery.enabled=false")
-@ActiveProfiles("dev")
+@ActiveProfiles("local")
 class DevAuthRegressionTest {
     @Autowired AuthService auth;
     @Autowired UserRepository users;

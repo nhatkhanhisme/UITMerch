@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@Profile("dev | docker")
+@Profile("local | docker | test")
 public class DevMerchEmbeddingService implements MerchEmbeddingService {
 
     @Override public void storeAsync(UUID merchId, String text) {}

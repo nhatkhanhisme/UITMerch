@@ -32,7 +32,7 @@ app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
 
-  # AI — Google Gemini for visual merch search (gemini-2.5-flash, free tier via aistudio.google.com)
+  # AI — Google Gemini for visual merch search; choose a model available to your project.
   # GEMINI_API_KEYS: comma-separated list for key rotation (preferred).
   # GEMINI_API_KEY:  single key, used as fallback if GEMINI_API_KEYS is not set.
   ai:
@@ -57,6 +57,11 @@ app:
     public-url: ${SUPABASE_PROJECT_URL}
 
 spring:
+  # DevTools must not enable the console in production.
+  # Only application-local.yaml opts in; explicit unsafe deployed overrides still fail closed.
+  h2:
+    console:
+      enabled: false
   http:
     converters:
       preferred-json-mapper: jackson2
@@ -96,9 +101,9 @@ spring:
   
   # PostgreSQL Datasource Configuration
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/uitmerch}
-    username: ${SPRING_DATASOURCE_USERNAME:postgres}
-    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-init-sql: SET search_path TO public, extensions
@@ -150,7 +155,7 @@ management:
       slo:
         http.server.requests: 300ms,500ms,1s
 
-# Set SWAGGER_ENABLED=true to re-enable (e.g. for staging environments)
+# Set SWAGGER_ENABLED=true to re-enable (for API exploration)
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

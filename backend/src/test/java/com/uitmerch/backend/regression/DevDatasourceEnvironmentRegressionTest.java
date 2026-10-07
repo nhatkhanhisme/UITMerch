@@ -20,7 +20,7 @@ class DevDatasourceEnvironmentRegressionTest {
     }
 
     @Test void exportedProductionCredentialsCannotReachTheDevDatabase() {
-        var environment = environment("dev");
+        var environment = environment("local");
         new DevDatasourceEnvironmentPostProcessor().postProcessEnvironment(environment, null);
         assertThat(environment.getProperty("spring.datasource.url")).startsWith("jdbc:h2:mem:");
         assertThat(environment.getProperty("spring.datasource.hikari.jdbc-url")).startsWith("jdbc:h2:mem:");
@@ -30,7 +30,7 @@ class DevDatasourceEnvironmentRegressionTest {
     }
 
     @Test void deployedProfilesRetainTheirEnvironmentCredentials() {
-        for (String profile : new String[]{"default", "docker", "prod"}) {
+        for (String profile : new String[]{"production", "docker", "test"}) {
             var environment = environment(profile);
             new DevDatasourceEnvironmentPostProcessor().postProcessEnvironment(environment, null);
             assertThat(environment.getProperty("spring.datasource.url")).isEqualTo("jdbc:postgresql://remote/production");
@@ -40,7 +40,7 @@ class DevDatasourceEnvironmentRegressionTest {
     }
 
     @Test void customDevDatabaseCannotUseAPersistentOrRemoteUrl() {
-        var environment = environment("dev");
+        var environment = environment("local");
         environment.getPropertySources().addFirst(new SystemEnvironmentPropertySource("devOverride",
                 Map.of("UITMERCH_DEV_DATASOURCE_URL", "jdbc:postgresql://remote/production")));
         assertThatThrownBy(() -> new DevDatasourceEnvironmentPostProcessor().postProcessEnvironment(environment, null))

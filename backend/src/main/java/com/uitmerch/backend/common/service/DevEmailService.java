@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service("mailTransport")
-@Profile("dev | docker")
+@Profile("local | docker | test")
 @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.dev.mock-mail", havingValue = "true")
 public class DevEmailService implements EmailService {
     @Override public void sendAnnouncement(String email, String title, String message) {

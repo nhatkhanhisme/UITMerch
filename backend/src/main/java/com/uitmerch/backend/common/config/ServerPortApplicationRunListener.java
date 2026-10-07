@@ -8,7 +8,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
-/** Resolve the platform port after spring-dotenv has loaded the local environment file. */
+/** Resolve the platform port after profile dotenv has loaded the environment file. */
 public class ServerPortApplicationRunListener implements SpringApplicationRunListener, Ordered {
     public ServerPortApplicationRunListener(SpringApplication application, String[] args) {
     }
@@ -40,7 +40,7 @@ public class ServerPortApplicationRunListener implements SpringApplicationRunLis
 
     @Override
     public int getOrder() {
-        // spring-dotenv's run listener uses the default order (0).
+        // Environment post-processors have finished; production safety runs next.
         return 1;
     }
 }

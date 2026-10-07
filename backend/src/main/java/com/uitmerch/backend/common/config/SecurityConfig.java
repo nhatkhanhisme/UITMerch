@@ -138,7 +138,7 @@ public class SecurityConfig {
                 }
 
                 // Dev OTP endpoint — only opened on dev or docker profiles
-                if (environment.acceptsProfiles(Profiles.of("dev", "docker"))
+                if (environment.acceptsProfiles(Profiles.of("local", "docker"))
                         && environment.getProperty("app.dev.otp-endpoint", Boolean.class, false)) {
                     authz.requestMatchers("/api/v1/dev/**").permitAll();
                 }

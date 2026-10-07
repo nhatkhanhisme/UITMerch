@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {"app.delivery.enabled=false", "app.dev.seed-data=false"})
-@ActiveProfiles("dev")
+@ActiveProfiles("local")
 @AutoConfigureMockMvc
 class Boot4CompatibilityTest {
     @Autowired MockMvc mvc;

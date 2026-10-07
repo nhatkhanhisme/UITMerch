@@ -13,7 +13,7 @@ import java.util.UUID;
 /** Durable security metadata only. No request bodies, credentials, emails or IP addresses. */
 @Component
 @org.springframework.context.annotation.Lazy(false)
-@Profile("!dev")
+@Profile("!local")
 public class SecurityAuditStore {
     private static final Logger log = LoggerFactory.getLogger(SecurityAuditStore.class);
     private final JdbcTemplate jdbc;

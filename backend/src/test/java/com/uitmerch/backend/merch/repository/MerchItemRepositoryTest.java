@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureCache
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @DataJpaTest
-@ActiveProfiles("dev")
+@ActiveProfiles("local")
 class MerchItemRepositoryTest {
 
     @Autowired private MerchItemRepository merchItemRepository;
