@@ -1,5 +1,7 @@
 # Frontend data loading: CORS fix — 3 October 2026
 
+> Historical verification. Current environment and Vite proxy setup: [profile usage](../PROFILE_USAGE.md).
+
 The local frontend at `http://localhost:5173` could not load backend data even though Docker was healthy. Its served Vite API base was correctly set to `http://localhost:8080`; the failing boundary was backend CORS configuration.
 
 The running container's `APP_CORS_ALLOWED_ORIGINS` contained only `https://uitmerch.vercel.app/`. This replaced the default localhost allowlist. Requests with `Origin: http://localhost:5173` returned 403 without `Access-Control-Allow-Origin`, and an actual Chromium visit to `/merch` reproduced browser CORS errors. The trailing `/` also prevented an exact match with the Vercel browser origin `https://uitmerch.vercel.app`.
@@ -14,7 +16,7 @@ APP_CORS_ALLOWED_ORIGINS=https://uitmerch.vercel.app,http://localhost:5173,http:
 
 Other variables are preserved, including both empty Gemini keys. Compose recreated the backend container using the existing image, loading the changed runtime environment. All 17 audited variables match the container. No application function or security policy implementation changed.
 
-The committed `.env.example` now includes local development origins and instructs deployers to append deployed origins. [Environment setup](../../backend/ENV_SETUP.md) explains exact origin matching, the difference between localhost and 127.0.0.1, and container recreation after `.env` changes. The ignored file containing real credentials is not committed.
+The committed `.env.example` now includes local development origins and instructs deployers to append deployed origins. [Environment setup](../PROFILE_USAGE.md) explains exact origin matching, the difference between localhost and 127.0.0.1, and container recreation after `.env` changes. The ignored file containing real credentials is not committed.
 
 ## Verification
 

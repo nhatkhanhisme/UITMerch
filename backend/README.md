@@ -57,7 +57,7 @@ production variables, migrations from old env files, integration limitations and
 | Database | PostgreSQL with pgvector, Flyway migrations V1–V43; full-suite validation uses PostgreSQL 17 |
 | Auth | JWT via JJWT 0.12.x — type-checked access/refresh tokens backed by persisted `auth_sessions`, rotation, and revocation |
 | Token blacklist | PostgreSQL-backed `invalidated_tokens` table — survives restarts |
-| Rate limiting | Process-local sliding-window (`RateLimiterService`) — authentication, OTP submissions, guest checkout, pickup, visual search |
+| Rate limiting | PostgreSQL-backed shared counters (`RateLimiterService`) — authentication, OTP submissions, guest checkout, pickup, visual search |
 | Storage | Supabase Storage (S3-compatible via AWS SDK) |
 | Delivery | Database outbox for email, embeddings, and announcement batches; leased jobs with bounded retries and SMTP transport |
 | Real-time | SSE (`SseEmitter`) — per-user streams with 25-second heartbeat to prevent proxy idle-timeout disconnections |
@@ -611,7 +611,7 @@ Flyway manages schema versions in `src/main/resources/db/migration/`.
 Flyway is **disabled** in the `local` profile (Hibernate generates schema from entities via `create-drop`).
 Never modify existing migration files — add a new `VN+1__description.sql` instead.
 
-Current schema version: **V43**. Deployed V33/V34 are restored; see [migration recovery](ENV_SETUP.md#migration-recovery) for the guarded V16 checksum repair. PostgreSQL must support pgvector and extension creation. Upgrade validation covers both empty → V43 and V34 → V43, preserving stock and suppressing announcements for historical publications.
+Current schema version: **V50**. Deployed V33/V34 are preserved; see [database maintenance](../docs/DATABASE_MAINTENANCE.md#migration-recovery) for the guarded V16 checksum repair. PostgreSQL requires pgvector and extension creation. Integration tests cover fresh migrations and upgrades from V34 to the current version.
 
 | Migration | Contents |
 |---|---|
@@ -678,22 +678,7 @@ Full suite using a disposable PostgreSQL database (Bash, Docker, and Java 21 req
 
 The harness copies backend sources/build configuration into `/tmp/uitmerch-backend-test.*`, creates a fresh database container on a random localhost port, and supplies `UITMERCH_TEST_DATABASE_URL`. It uses `pgvector/pgvector:pg17` by default; override `UITMERCH_TEST_POSTGRES_IMAGE` with a compatible image if needed. The temporary build excludes all project `.env*` files, and Maven test configuration disables dotenv loading. Profile regression/startup tests explicitly enable loading only from temporary fixture directories; full startup tests cover every profile with eager bean creation and an HTTP request against H2 or disposable PostgreSQL. The container is removed on exit, while test reports remain under the printed temporary path in `target/surefire-reports/`.
 
-The latest full suite passed **265 tests across 30 classes**, with zero failures, errors and skips on isolated PostgreSQL 17 in Docker. The [3 October validation](../docs/reviews/2026-10-03-docker-validation.md) verifies the rebuilt image, healthy Compose startup, all 17 audited environment variables and the public campaign pagination fix. Environment fixes and migration recovery are recorded in [the environment fix review](../docs/reviews/2026-10-02-backend-environment-fixes.md). The earlier feature-only baseline below is retained for comparison.
-
-The [recorded validation on 2 October 2026](../docs/reviews/2026-10-02-backend-feature-validation.json) ran **253 tests across 27 classes, with 0 failures, 0 errors, and 0 skips**, using PostgreSQL 17. The feature-specific suites include:
-
-| Suite | Tests | Notes |
-|---|---|---|
-| `RestockFeatureTest` | 7 | Stock transitions, subscription preferences, alert eligibility and deduplication |
-| `PickupFeatureTest` | 7 | Customer/guest credentials, reissue races, ownership, and check-in |
-| `FollowingFeatureTest` | 5 | Preferences, first-publication delivery, suppression, and concurrent follows |
-| `AnalyticsFeatureTest` | 4 | Ownership, date bounds, order aggregation, and pickup workload |
-| `CampaignFeatureTest` | 11 | Reservations, retries, deadlines, cancellation, and fulfillment restrictions |
-| `LockingFeatureTest` | 2 | Concurrent campaign reservation/finalization |
-| `MigrationUpgradeFeatureTest` | 1 | V34 → V43 migration with stock preserved and historical alerts suppressed |
-| `ApiBoundaryFeatureTest` | 2 | Invalid input and forbidden API responses |
-
-Remaining suites cover authentication, JWT/session revocation, catalog, checkout, stock contention, email/outbox recovery, AI resource limits, and Spring context startup. See the validation artifact for the full per-class results.
+The [latest recorded full run](../docs/ENVIRONMENT_REFACTOR_VERIFICATION.md) reports **343 tests, 0 failures, 0 errors and 1 opt-in performance audit skipped**. It includes auth, checkout, stock contention, migrations, background delivery, AI, profile isolation and full HTTP startup. Dated results under `docs/reviews/` are historical evidence, not current deployment status.
 
 Build the application:
 
@@ -705,7 +690,7 @@ Build the application:
 
 ## Deployment Considerations
 
-The rate limiter, caches, and SSE connections are process-local. Multiple backend instances do not share rate-limit counters or directly deliver SSE events to each other's clients. Persisted notifications remain available through the list APIs. Account/session validity is checked again for connected streams; SSE proxies should disable response buffering and permit the 25-second heartbeat.
+Production rate-limit counters are shared through PostgreSQL. Caffeine caches and SSE connections are process-local; backend instances do not directly deliver SSE events to each other's clients. Persisted notifications remain available through the list APIs. Account/session validity is checked again for connected streams; SSE proxies should disable response buffering and permit the 25-second heartbeat.
 
 ---
 
@@ -726,4 +711,4 @@ The frontend integration adds four read-only APIs. No migration beyond V43 is re
 
 Order context joins the reservation by order ID, never by a shared SKU. `fulfillmentAllowed` checks the campaign condition only: reserved orders require SUCCEEDED; ordinary orders pass this condition. Existing mutation APIs still enforce ownership, order status and every other restriction. An overdue ACTIVE campaign remains blocked until the server finalizes it.
 
-The [combined validation](../docs/reviews/2026-10-02-frontend-validation.md) ran 257 backend tests across 28 classes, including four new PostgreSQL context/ownership tests, with no failures, errors or skips. The Docker healthcheck respects Render's `PORT`, then `SERVER_PORT`, then 8080.
+The [combined validation](../docs/reviews/2026-10-02-frontend-validation.md) ran 257 backend tests across 28 classes, including four new PostgreSQL context/ownership tests, with no failures, errors or skips. The Dockerfile healthcheck honors `PORT`, then `SERVER_PORT`, then 8080; the development Compose stack uses fixed port 8080.

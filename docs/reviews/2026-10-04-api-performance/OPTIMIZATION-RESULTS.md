@@ -1,6 +1,6 @@
 # Kết quả tối ưu API — 05/10/2026
 
-Đã triển khai trên `feature/backend-api-performance`, tách bản sửa tra cứu đơn ở `bugfix/backend-order-dispatch`. Backend `9ca461f`, frontend `42edd7e`, bổ sung qualifier cho benchmark khi có Actuator `e3bf4bb`. Các thay đổi đã được kiểm chứng tại local; chưa push, merge hoặc deploy. [Runbook](ROLLOUT.md), [nội dung PR](PR-DRAFT.md).
+Đã triển khai trên `feature/backend-api-performance`, tách bản sửa tra cứu đơn ở `bugfix/backend-order-dispatch`. Backend `9ca461f`, frontend `42edd7e`, bổ sung qualifier cho benchmark khi có Actuator `e3bf4bb`. Các thay đổi đã được kiểm chứng tại local; chưa push, merge hoặc deploy. [Runbook](ROLLOUT.md).
 
 ## Cặp đo chính và giới hạn
 

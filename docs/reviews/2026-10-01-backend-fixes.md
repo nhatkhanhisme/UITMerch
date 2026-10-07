@@ -1,6 +1,6 @@
 **Backend fixes ready for review — 1 October 2026**
 
-This change implements backend correctness and security fixes from the [backend plan](2026-10-01-backend-plan.md). New product features remain gated on your approval of the fixes. Changes are available in the working tree for review.
+This change implements backend correctness and security fixes from the [original code review](2026-10-01-uitmerch.md). New product features remain gated on your approval of the fixes. Changes are available in the working tree for review.
 
 | Area | Result | Main review entry |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ The original suite had 174 passing tests. Three added PostgreSQL regressions wer
 
 The current regressions cover simultaneous refresh, cancel/confirm and double-cancel races, overselling, metadata editing during purchase, multi-organization persistence, transaction rollback, customer-linked public checkout, session revocation, live stream cutoff, concurrent first cart/wishlist creation, public visibility, popularity freshness, vector filtering, rate limits, mail escaping, job retry/lease recovery, and embedding jobs. H2 has a separate real login/refresh/logout regression. Named production AI bean wiring and HTTP resource bounds are tested without provider calls.
 
-All 214 tests passed with zero failures, errors or skips in both the fresh-database and V32-to-V34 upgrade runs. The fresh run applied all 34 migrations; the upgrade applied V33 and V34. Detailed results and source hashes are recorded in [validation evidence](2026-10-01-backend-fix-validation.json). GitNexus upstream impact checks and HIGH/CRITICAL warnings were reviewed before source edits; see [impact notes](2026-10-01-backend-fix-impact.md). The graph does not resolve every Spring/JUnit reflective caller. Runtime tests cover those entry points.
+All 214 tests passed with zero failures, errors or skips in both the fresh-database and V32-to-V34 upgrade runs. The fresh run applied all 34 migrations; the upgrade applied V33 and V34. Detailed results and source hashes are recorded in [validation evidence](2026-10-01-backend-fix-validation.json). GitNexus upstream impact checks and HIGH/CRITICAL warnings were reviewed before source edits. The graph does not resolve every Spring/JUnit reflective caller. Runtime tests cover those entry points.
 
 Reproduce with Java 21 and Docker:
 

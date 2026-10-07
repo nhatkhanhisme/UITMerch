@@ -1,5 +1,7 @@
 # Backend environment fixes — 2 October 2026
 
+> Historical verification. Current setup: [profile usage](../PROFILE_USAGE.md); maintenance: [database maintenance](../DATABASE_MAINTENANCE.md).
+
 Follow-up to [the environment audit](2026-10-02-backend-environment-audit.md). Source fixes and database recovery are implemented on `refactor/fe`. Docker verification was initially blocked by host disk space; the [3 October follow-up](2026-10-03-docker-validation.md) verifies the rebuilt image, healthy startup and 265 backend tests after fixing public campaign pagination. Results below record the original 2 October validation.
 
 ## Fixes
@@ -9,7 +11,7 @@ Follow-up to [the environment audit](2026-10-02-backend-environment-audit.md). S
 - Add explicit `scripts/flyway-maintenance.sh` commands to validate, repair the known V16 checksum, and migrate. Repair requires the original applied checksum `42806920`, the reviewed resolved checksum `1114743976`, and a validation report limited to that mismatch. It saves history before calling Flyway repair. Unknown revisions and unrelated migration errors are refused; repair never runs automatically during application startup.
 - Align Compose published/container ports and healthcheck with `PORT`, falling back to `SERVER_PORT` and then 8080. Set both container variables to the selected port. The startup listener resolves `PORT` after dotenv loading so Spring's direct `SERVER_PORT` environment binding cannot override it; explicit command-line/JVM `server.port` remains authoritative.
 - Pin the dev datasource and Hikari settings to in-memory H2 before bean creation, protecting dev schema generation from exported production datasource values. An optional `UITMERCH_DEV_DATASOURCE_URL` must remain in-memory H2.
-- Honor JWT lifetime placeholders in the docker profile. Remove ineffective YAML/JVM dotenv tolerance flags and correct [environment setup](../../backend/ENV_SETUP.md), root/backend READMEs and migration documentation.
+- Honor JWT lifetime placeholders in the docker profile. Remove ineffective YAML/JVM dotenv tolerance flags and correct [environment setup](../PROFILE_USAGE.md), root/backend READMEs and migration documentation.
 
 ## Database recovery performed
 

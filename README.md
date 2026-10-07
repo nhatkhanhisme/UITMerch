@@ -147,7 +147,7 @@ See the [backend API reference](backend/README.md#new-feature-apis) and [impleme
 - Backend SRS and architecture: [backend/docs/UITMERCH_SRSv2.0.md](backend/docs/UITMERCH_SRSv2.0.md)
 - Backend setup and API reference: [backend/README.md](backend/README.md)
 - Profile selection, frontend routing, and development/production workflow (Vietnamese): [docs/PROFILE_USAGE.md](docs/PROFILE_USAGE.md)
-- Backend feature plan: [docs/reviews/2026-10-01-backend-plan.md](docs/reviews/2026-10-01-backend-plan.md)
+- Documentation index: [docs/README.md](docs/README.md)
 - Implemented backend features: [docs/reviews/2026-10-02-backend-features.md](docs/reviews/2026-10-02-backend-features.md)
 - Recorded backend validation: [docs/reviews/2026-10-02-backend-feature-validation.json](docs/reviews/2026-10-02-backend-feature-validation.json)
 - Backend environment reference: [environment variables](backend/README.md#environment-variables)
@@ -270,24 +270,28 @@ For the updated following, stock reminders, free products, order statuses, and p
 
 ## Project Structure
 
-```
+```text
 UITMerch/
-├── backend/                        # Spring Boot application
-│   ├── src/main/java/              # Core domains + restock, pickup, following, analytics, campaign
-│   ├── src/main/resources/
-│   │   └── db/migration/           # Flyway migrations V1–V43
-│   ├── src/test/                   # Unit, H2, PostgreSQL, migration and concurrency tests
-│   └── scripts/test-postgres.sh    # Isolated full-suite test runner
-├── frontend/                       # React + TypeScript SPA
-│   └── src/
-│       ├── api/                    # API client functions
-│       ├── components/             # Reusable UI components
-│       ├── lib/                    # Utilities (sessionCache, etc.)
-│       ├── pages/                  # Route-level page components
-│       ├── stores/                 # Zustand global state
-│       └── types/                  # Shared TypeScript types
-│   └── vercel.json                 # SPA routing config for Vercel
-└── docs/                           # Architecture and SRS documentation
+├── compose.yaml                    # Root entry point for the local Docker stack
+├── backend/
+│   ├── src/main/java/              # Spring Boot domains and infrastructure
+│   ├── src/main/resources/         # Runtime profiles and Flyway V1–V50
+│   ├── src/test/                   # Isolated unit, H2 and PostgreSQL tests
+│   ├── scripts/                    # Test harness and explicit database maintenance
+│   ├── docs/UITMERCH_SRSv2.0.md     # Current requirements baseline
+│   ├── docker-compose.yml          # Backend + PostgreSQL + Mailpit
+│   └── README.md                   # API and backend reference
+├── frontend/
+│   ├── src/                        # API, components, features, hooks, pages, stores, tests
+│   ├── e2e/                        # Browser tests
+│   ├── public/                     # Static assets
+│   └── README.md                   # Frontend setup and behavior
+├── scripts/                        # Repository utilities
+└── docs/
+    ├── README.md                   # Documentation index
+    ├── PROFILE_USAGE.md            # Current environment workflows
+    ├── DATABASE_MAINTENANCE.md      # Migration and recovery reference
+    └── reviews/                    # Dated historical reviews and validation evidence
 ```
 
 ---
@@ -308,9 +312,7 @@ PostgreSQL-dependent suites are skipped without a test database. To run the comp
 backend/scripts/test-postgres.sh -q
 ```
 
-The harness requires Bash, Docker, and Java 21, copies the backend into a temporary directory, and prints the retained report location. It creates and removes its own test database container. The [recorded validation on 2 October 2026](docs/reviews/2026-10-02-backend-feature-validation.json) contains **253 tests across 27 classes, with no failures, errors, or skips**. The [earlier combined validation](docs/reviews/2026-10-02-frontend-validation.md) includes the campaign context APIs: **257 backend tests, 40 frontend unit/component tests and 17 browser scenarios**. The [backend environment fixes](docs/reviews/2026-10-02-backend-environment-fixes.md) restore the deployed migration lineage through V43 and verify runtime environment bindings. The [3 October Docker validation](docs/reviews/2026-10-03-docker-validation.md) passes **265 backend tests across 30 classes, 40 frontend tests and 45 browser scenarios**, verifies a healthy rebuilt container and fixes public campaign pagination.
-
-The [latest interface and management validation](docs/reviews/2026-10-03-app-management-refactor.md) verifies **269 backend tests, 42 frontend tests, 73 browser cases across the full and expanded management runs**, plus 15 live API endpoints and 9 frontend screens against a healthy rebuilt Docker backend.
+The harness requires Bash, Docker and Java 21, uses a disposable database, and prints the retained test report location. The [latest recorded verification](docs/ENVIRONMENT_REFACTOR_VERIFICATION.md) reports **343 backend tests, no failures/errors, one opt-in performance audit skipped; 70 frontend tests and a successful build**. Historical results live under [docs/reviews](docs/reviews/README.md) and do not describe the current deployment.
 
 **Frontend:**
 
@@ -333,7 +335,7 @@ npm run build
 - The current API rewrite points to production. Use local Vite with Docker for integration checks; see [profile usage](docs/PROFILE_USAGE.md).
 - Deploy backend V43 and the campaign context endpoints before this frontend. List exact production/preview origins in backend CORS.
 - GitHub CI runs isolated PostgreSQL backend tests plus frontend unit/browser/build checks before triggering Render on `main`. Vercel Git deployments are independent; its private settings must be checked separately.
-- See [combined validation and deploy findings](docs/reviews/2026-10-02-frontend-validation.md) for the current production mismatch and local results.
+- See [combined validation and deploy findings](docs/reviews/2026-10-02-frontend-validation.md) for historical deployment findings and local results.
 
 **Backend** requires a Java 21 runtime, PostgreSQL with pgvector, SMTP configuration, and Supabase Storage configuration for the production profile. Refer to the [backend environment reference](backend/README.md#environment-variables) for configuration.
 
