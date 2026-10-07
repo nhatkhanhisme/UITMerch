@@ -22,7 +22,11 @@ import java.util.Map;
 public class GeminiVisionAiService implements VisionAiService {
 
     private static final String PROMPT =
-        "Mô tả ngắn gọn sản phẩm trong ảnh: tên sản phẩm, màu sắc, loại hàng. Tối đa 20 từ bằng tiếng Việt.";
+        "Nhận diện vật phẩm chính trong ảnh. Trả đúng một dòng, ba phần ngăn bởi dấu phẩy: " +
+        "loại sản phẩm ngắn gọn, màu sắc, chữ hoặc tên/logo thực sự nhìn thấy trên vật phẩm. " +
+        "Giữ nguyên chữ tiếng Anh và tên riêng; không đoán thương hiệu. " +
+        "Nếu không đọc được chữ, ghi 'không rõ'. Bỏ qua nhãn trang trí bên ngoài vật phẩm. " +
+        "Ví dụ: áo thun, màu kem, Build with AI. Tối đa 40 từ, không Markdown.";
 
     private final GeminiKeyRotator rotator;
     private final ObjectMapper objectMapper;
