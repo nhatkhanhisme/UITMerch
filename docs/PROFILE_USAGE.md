@@ -121,7 +121,7 @@ Bản build FE dùng `/api` cùng origin; cấu hình reverse proxy/Vercel rewri
 
 `dev` chuyển thành `local`; tích hợp PostgreSQL tại máy chuyển sang `docker`. Không dùng `default` hay `staging` nữa.
 Các template `.env.default.example`, `.env.dev.example`, `.env.staging.example`, `.env.test.example`, `.env.docker.example`, `.env.production.example` được thay bằng `.env.example`.
-File secrets cũ trên máy được giữ nguyên để bạn tự chuyển các giá trị cần thiết sang secret manager; ứng dụng không tự sao chép chúng.
+Các file env runtime cũ đã được xóa theo yêu cầu dọn dẹp. Chỉ giữ `backend/.env.local`, `frontend/.env.local` và một `.env.example` cho mỗi ứng dụng. Cấu hình FE trước đây trong `.env` đã được gộp vào `.env.local`, giữ ưu tiên giá trị local. Script `scripts/upload-org-logos.mjs` nhận biến `SUPABASE_*` từ process environment; không tự đọc file env.
 Tên các lớp `Dev*` và thuộc tính `app.dev.*` được giữ để tránh refactor không liên quan; chúng không có nghĩa là còn profile `dev`.
 
 Kết quả build/test và danh sách thay đổi: [ENVIRONMENT_REFACTOR_VERIFICATION.md](ENVIRONMENT_REFACTOR_VERIFICATION.md).

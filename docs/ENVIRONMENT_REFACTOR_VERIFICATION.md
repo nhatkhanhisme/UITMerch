@@ -19,7 +19,7 @@ Only `local` loads optional `.env.local`. CLI properties take precedence over pr
 - `backend/scripts/FlywayMaintenance.java`, `seed-feature-demo.py`: require explicit `UITMERCH_ENV_FILE` for configured maintenance rather than selecting an old file implicitly.
 - Root/backend/frontend READMEs, both CLAUDE guides, CONTRIBUTING, `docs/PROFILE_USAGE.md`: updated commands and environment explanations.
 
-`application-dev.yaml` became `application-local.yaml`; the uncommitted `application-staging.yaml` and six old profile templates were removed. Existing private `.env`, `.env.default`, `.env.dev`, `.env.docker`, `.env.test`, `.env.staging`, `.env.production` on this workstation were preserved and remain ignored; the application does not load them. No real env file is committed.
+`application-dev.yaml` became `application-local.yaml`; the uncommitted `application-staging.yaml` and six old profile templates were removed. The subsequent requested cleanup removed backend `.env`, `.env.default`, `.env.dev`, `.env.docker`, `.env.test`, `.env.staging`, `.env.production`. Frontend `.env` settings were consolidated into `.env.local` while preserving local overrides. Each application retains only `.env.local` and its `.env.example` template. The logo-upload utility now reads process environment variables. No real env file is committed.
 
 Earlier authorized Boot 4, cache/job startup fixes, FE proxy and visual-search improvements are committed separately from this environment refactor. Unrelated payment/security notes and generated GitNexus changes remain outside those commits.
 
