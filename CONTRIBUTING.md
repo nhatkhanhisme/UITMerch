@@ -38,22 +38,22 @@ docker compose up --build
 
 API → `http://localhost:8080` | Swagger UI → `http://localhost:8080/swagger-ui.html`
 
-**Option B — Dev profile (H2 in-memory, no env vars needed):**
+**Option B — Local profile (H2 in-memory, no env vars needed):**
 
 ```bash
 cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-# Windows: .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+# Windows: .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-Data resets on every restart. OTPs can be fetched from `GET /api/v1/dev/otps?email=<email>`.
+Data resets on every restart. With `APP_DEV_OTP_ENDPOINT=true`, OTPs can be fetched from `GET /api/v1/dev/otps?email=<email>`.
 
 **Option C — Production (PostgreSQL + Supabase):**
 
 ```bash
 cd backend
-cp .env.example .env   # fill in values per backend/README.md
-./mvnw spring-boot:run
+# Inject production variables documented in docs/PROFILE_USAGE.md
+./mvnw spring-boot:run -Dspring-boot.run.profiles=production
 ```
 
 ### 3) Frontend setup
@@ -270,7 +270,7 @@ Inferred from current project structure and Spring conventions:
 
 - Keep layered architecture: `controller -> service -> repository`
 - Put shared concerns in `common/`
-- Handle schema changes only via Flyway migrations; never modify existing migration files — add a new `VN__description.sql` instead (exception: the `dev` profile uses Hibernate DDL and does not run Flyway)
+- Handle schema changes only via Flyway migrations; never modify existing migration files — add a new `VN__description.sql` instead (exception: the `local` profile uses Hibernate DDL and does not run Flyway)
 - Use DTOs for API contracts; avoid exposing JPA entities directly
 - All endpoints must be prefixed `/api/v1/` and annotated with `@Tag`, `@Operation`, `@ApiResponse` (and `@SecurityRequirement` for protected endpoints)
 - Throw exceptions from the Service layer only — never from Controller
@@ -290,9 +290,9 @@ Inferred from current project structure and Spring conventions:
 
 | Command | Description |
 |---|---|
-| `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` | Run with dev profile (H2, no env vars) |
-| `./mvnw spring-boot:run` | Run with production profile (requires `.env`) |
-| `./mvnw test` | Run backend tests (uses dev/H2 profile) |
+| `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` | Run with local profile (H2, no env vars) |
+| `./mvnw spring-boot:run -Dspring-boot.run.profiles=production` | Run with production runtime secrets |
+| `./mvnw test` | Run isolated tests; use scripts/test-postgres.sh for PostgreSQL coverage |
 | `./mvnw clean package` | Build backend artifact |
 
 On Windows, replace `./mvnw` with `.\mvnw.cmd`.

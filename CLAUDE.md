@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```
 UITMerch/
-├── backend/    Spring Boot 3.3 · Java 21 · PostgreSQL · Flyway · JWT
+├── backend/    Spring Boot 4.1 · Java 21 · PostgreSQL · Flyway · JWT
 └── frontend/   React 18 · TypeScript · Vite · Tailwind · Zustand · React Query
 ```
 
@@ -16,10 +16,10 @@ UITMerch/
 
 | Command | Purpose |
 |---|---|
-| `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` | Run with H2 in-memory DB — no env vars needed |
-| `./mvnw spring-boot:run` | Run with PostgreSQL — requires `.env` |
-| `docker compose up --build` | Docker (PostgreSQL + sample data, no env vars) |
-| `./mvnw test` | Run tests (uses dev/H2 profile) |
+| `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` | Run with H2 in-memory DB — no env vars needed |
+| `./mvnw spring-boot:run -Dspring-boot.run.profiles=production` | Production with explicit runtime secrets |
+| `docker compose up --build` | Docker (PostgreSQL + Mailpit, no private env vars) |
+| `./mvnw test` | Run isolated tests; use scripts/test-postgres.sh for PostgreSQL coverage |
 | `./mvnw clean package` | Build artifact |
 
 On Windows replace `./mvnw` with `.\mvnw.cmd`.
@@ -40,9 +40,10 @@ See `backend/CLAUDE.md` for the authoritative backend conventions.
 
 ### Profiles
 
-- **`dev`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, stub email/storage. No `.env` needed. OTPs retrievable at `GET /api/v1/dev/otps?email=<email>`.
-- **`docker`** — PostgreSQL via Docker Compose, sample data auto-seeded, stub email/storage.
-- **default** — PostgreSQL + Supabase Storage + JavaMail. Requires `.env` (copy `.env.example`).
+- **`local`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, mock AI/storage and log-only mail. Optional `.env.local`. Development OTP/seed require explicit opt-in.
+- **`docker`** — Self-contained PostgreSQL + Mailpit via Compose, mock AI/storage. No private dotenv file.
+- **`production`** — PostgreSQL + Supabase Storage + SMTP. Runtime secrets only; no dotenv.
+- Automated tests use isolated test resources. See [profile usage](docs/PROFILE_USAGE.md).
 
 ### Domain modules
 
@@ -54,7 +55,7 @@ Each follows: `entity/ → repository/ → dto/ → service/ → controller/`
 
 Both swap automatically via `@Profile`:
 
-- **`StorageService`** — `DevStorageService` (dev/docker, no-op) vs `SupabaseStorageServiceImpl` (production S3-compatible). Never store images as Base64/BLOB in the DB.
+- **`StorageService`** — `DevStorageService` (local/docker/test, no-op) vs `SupabaseStorageServiceImpl` (production S3-compatible). Never store images as Base64/BLOB in the DB.
 - **`EmailService`** — `DevEmailService` (dev/docker, logs to console) vs `JavaMailEmailService` (production SMTP, all methods `@Async`). Six methods: `sendOtp`, `sendPasswordReset`, `sendOrderPlacedConfirmation`, `sendOrderStatusUpdate`, `sendPickupScheduleNotification`, `sendOrderCancelledNotification`. Failures are logged as WARN and never propagate to the caller.
 - **`NotificationService`** — writes in-app `Notification` records and pushes SSE for both CUSTOMER and ORGANIZER users. Two write paths: `push()` (DB + SSE) used for customers; `saveOnly()` (DB only) used for organizers where `notifyOrganizer` manages the SSE payload separately. Customer API: `GET /api/v1/customer/notifications`; Organizer API: `GET /api/v1/organizer/notifications`. Both support unread-count and mark-read.
 - **`SseEmitterManager`** — holds per-user SSE emitter lists; defers pushes until after the active transaction commits. A `@Scheduled` heartbeat fires every 25 s to keep connections alive through reverse-proxy idle-timeout.
@@ -67,7 +68,7 @@ Both swap automatically via `@Profile`:
 
 JWT tokens carry a `type` claim (`"access"` or `"refresh"`). `JwtTokenProvider.validateAsRefreshToken()` checks both signature and type — always use it when accepting a refresh token. The JWT secret is validated at startup (`@PostConstruct`) and must be ≥ 32 characters.
 
-URL-level rules in `SecurityConfig`: `/api/v1/auth/**`, `/api/v1/public/**`, `/api/v1/categories/**` are open; `/api/v1/dev/**` is open only when the `dev` or `docker` profile is active; Swagger paths are open only when `SWAGGER_ENABLED=true`. Everything else requires authentication. Role enforcement is done with `@PreAuthorize` at method level.
+URL-level rules in `SecurityConfig`: `/api/v1/auth/**`, `/api/v1/public/**`, `/api/v1/categories/**` are open; `/api/v1/dev/**` is open only when the `local` or `docker` profile is active; Swagger paths are open only when `SWAGGER_ENABLED=true`. Everything else requires authentication. Role enforcement is done with `@PreAuthorize` at method level.
 
 `RateLimiterService` provides per-IP sliding-window rate limiting (no external dependencies). `IpUtil` extracts the real client IP and only trusts `X-Forwarded-For` when the connecting IP is in `APP_TRUSTED_PROXY_IPS`.
 

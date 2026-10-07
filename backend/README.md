@@ -1,7 +1,9 @@
 # UITMerch Backend
 
-Spring Boot 3.3.5 / Java 21 REST API for the UIT merchandise platform.
+Spring Boot 4.1.1 / Java 21 REST API for the UIT merchandise platform.
 Supports Customers, Organizers, and Admins, with restock alerts, QR pickup, organization following, analytics, and preorder campaigns.
+
+Boot 4 uses the Jackson 2 compatibility module for existing JSON consumers and HTTP responses (`spring.http.converters.preferred-json-mapper=jackson2`). Keep this setting until the application migrates its injected mappers to Jackson 3; the compatibility module is deprecated for removal in Boot 4.3. Swagger uses springdoc 3.x.
 
 See the [root README](../README.md) for the product and frontend overview, and [feature implementation notes](../docs/reviews/2026-10-02-backend-features.md) for detailed backend workflows.
 
@@ -9,66 +11,49 @@ See the [root README](../README.md) for the product and frontend overview, and [
 
 ## Quick Start
 
-Commands below run from `backend/`. Java 21 is required for local Maven commands; the Docker image supplies its own Java runtime.
+| Environment | Purpose |
+|---|---|
+| `local` | Backend development with disposable H2 |
+| `docker` | Frontend development and local PostgreSQL integration |
+| `production` | Real deployment using runtime secrets |
 
-### Option 1 — Docker (configured PostgreSQL)
-
-```bash
-cp .env.example .env
-# Fill in database, JWT, mail, storage, and CORS values.
-# Set SWAGGER_ENABLED=true in .env for local Swagger access.
-docker compose up --build
-```
-
-- API → `http://localhost:8080`
-- Swagger UI → `http://localhost:8080/swagger-ui.html` when `SWAGGER_ENABLED=true`
-- OpenAPI JSON → `http://localhost:8080/v3/api-docs` when enabled
-
-Compose runs one backend service, requires `.env`, and connects to the database specified by `SPRING_DATASOURCE_URL`. It does not provision PostgreSQL. The supplied Dockerfile runs the default Spring profile, using Flyway, real SMTP, and Supabase Storage. Building a Docker container does not activate the Spring `docker` profile.
+Backend developers (Java 21):
 
 ```bash
-docker compose up           # subsequent starts (faster, uses cached image)
-docker compose down         # stop the backend; the external database is retained
-docker compose logs -f backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-### Option 2 — Dev profile (local, H2 in-memory)
+Optional local settings: copy `.env.example` to ignored `.env.local`.
+Frontend developers (Docker only for backend):
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-# Windows: .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+docker compose up -d --build
 ```
 
-No external database or `.env` is required. Hibernate generates the H2 schema and data resets on every restart. Flyway is disabled; mail and storage use development substitutes. Use PostgreSQL tests to validate migrations and PostgreSQL locking behavior.
+API: http://localhost:8080/api/v1/public/events, Swagger: http://localhost:8080/swagger-ui.html,
+Mailpit inbox: http://localhost:8025. Compose includes PostgreSQL with pgvector and Mailpit, waits for readiness,
+and runs Flyway automatically. No private credentials or `.env.docker` needed.
+Redis is not used by this application; cache uses Caffeine and durable jobs/rate limits use PostgreSQL.
 
-- API → `http://localhost:8080`
-- Swagger UI → `http://localhost:8080/swagger-ui.html` (automatically enabled)
-
-OTPs are not emailed — fetch them directly:
-```
-GET http://localhost:8080/api/v1/dev/otps?email=<email>
-```
-
-### Option 3 — Default profile (PostgreSQL + Supabase)
+Automated tests are separate:
 
 ```bash
-cp .env.example .env
-# fill in values — see Environment Variables section below
-./mvnw spring-boot:run
-# Windows: .\mvnw.cmd spring-boot:run
+./mvnw test
+./scripts/test-postgres.sh # complete PostgreSQL regression coverage in a disposable database
 ```
 
-The database must have pgvector available and allow Flyway to create the `vector` extension used by V29, even when AI keys are omitted. Flyway applies migrations through V43 at startup. Configure SMTP and Supabase Storage using [.env.example](.env.example); set `SWAGGER_ENABLED=true` to explore the API locally.
+Production requires `SPRING_PROFILES_ACTIVE=production` and explicit database, JWT, SMTP, storage and HTTPS CORS runtime settings.
+It never loads dotenv files or falls back to local database credentials. Use the Dockerfile/JAR, not the development Compose stack.
+There is no `default`, `dev`, `staging` or `prod` runtime profile. No profile selected produces an actionable error.
 
-If Java fails with `libjli.so: invalid ELF header` before Maven starts, check `java -version` and `./mvnw -version`. Repair or select a working Java 21 installation and set `JAVA_HOME`/`PATH` to it; that error comes from the Java runtime installation.
-
----
+See [the complete Vietnamese environment guide](../docs/PROFILE_USAGE.md) for IntelliJ, FE proxy settings,
+production variables, migrations from old env files, integration limitations and pre-deploy checks.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Framework | Spring Boot 3.3.5, Java 21 |
+| Framework | Spring Boot 4.1.1, Java 21 |
 | Database | PostgreSQL with pgvector, Flyway migrations V1–V43; full-suite validation uses PostgreSQL 17 |
 | Auth | JWT via JJWT 0.12.x — type-checked access/refresh tokens backed by persisted `auth_sessions`, rotation, and revocation |
 | Token blacklist | PostgreSQL-backed `invalidated_tokens` table — survives restarts |
@@ -77,7 +62,7 @@ If Java fails with `libjli.so: invalid ELF header` before Maven starts, check `j
 | Delivery | Database outbox for email, embeddings, and announcement batches; leased jobs with bounded retries and SMTP transport |
 | Real-time | SSE (`SseEmitter`) — per-user streams with 25-second heartbeat to prevent proxy idle-timeout disconnections |
 | Cache | Spring `ConcurrentMapCache` — categories, popular merch |
-| API Docs | springdoc-openapi 2.6 — Swagger UI at `/swagger-ui.html` (disabled by default in prod) |
+| API Docs | springdoc-openapi 3.1.1 — Swagger UI at `/swagger-ui.html` (disabled by default in prod) |
 | Tests | Latest full-suite validation: 265 tests across 30 classes — unit, H2, PostgreSQL, migrations, and concurrency |
 | Logging | Logback — human-readable (dev/docker), structured JSON via logstash-logback-encoder (prod) |
 
@@ -168,6 +153,10 @@ Verification and reset submissions share limits of 10 per account and 30 per IP 
 | GET | `/{id}` | — | Get published merch item by ID |
 
 `POST /api/v1/public/merch/visual-search` accepts multipart field `image` (JPEG, PNG, or WebP up to 5 MB). Configure Gemini keys to use AI search. Limits are 5 requests/minute per IP and 20/minute per process, with at most two concurrent searches.
+
+Vision extracts the product type, color, and readable names/logos. Search merges up to 24 vector candidates with bounded public catalog keyword searches, deduplicates products, and prioritizes names matching visible text before returning at most eight results. Products without embeddings can therefore still be found by readable names. Keyword-only results use similarity `0` (no vector measurement); similarity is not an exact-image confidence score. If embedding lookup fails, keyword search remains available. This is text-assisted similarity search, not exact image matching.
+
+The frontend allows up to 60 seconds for the combined vision, embedding, and database work. Users can cancel, change images, or retry the same image after an error; cancellation stops the browser request and discards stale responses, but may not stop an already-running provider call.
 
 ### Categories — `/api/v1/categories`
 
@@ -443,7 +432,7 @@ In-app alerts are deduplicated. Email uses at-least-once outbox delivery: a cras
 2. Swagger UI → click **Authorize** → paste token → **Authorize**
 3. Use endpoints permitted by the account's role and ownership
 
-Swagger is enabled automatically in `dev` and otherwise disabled by default. Enable it with `SWAGGER_ENABLED=true` for the default/Docker-container setup. Protected requests use `Authorization: Bearer <access-token>`; refresh requests send `{"refreshToken":"..."}` to `/api/v1/auth/refresh`.
+Swagger is enabled automatically in `local` and `docker`, and disabled by default in production. Enable it with `SWAGGER_ENABLED=true` when needed in production. Protected requests use `Authorization: Bearer <access-token>`; refresh requests send `{"refreshToken":"..."}` to `/api/v1/auth/refresh`.
 
 JWT validation checks the persisted session and current account state/role. Logout revokes the current session. Password reset and account security changes invalidate existing credentials through the account's authentication version.
 
@@ -491,14 +480,14 @@ From the repository root, run:
 python3 backend/scripts/seed-feature-demo.py --database configured
 ```
 
-This reads `backend/.env` and adds isolated demo accounts and data to that database: 3 organizations, 6 products (including free and sold-out items), 2 events, 3 preorder collections, 7 orders, follows, a stock reminder, and read/unread notifications. It requires `psql` and the database's existing `pgcrypto` extension. Passwords are generated locally and saved in ignored `backend/.demo-credentials.json` with mode `0600`; they are not published in this README.
+This requires an explicitly selected private database configuration file (`UITMERCH_ENV_FILE=/absolute/path/to/config`) and adds isolated demo accounts and data to that database: 3 organizations, 6 products (including free and sold-out items), 2 events, 3 preorder collections, 7 orders, follows, a stock reminder, and read/unread notifications. It requires `psql` and the database's existing `pgcrypto` extension. Passwords are generated locally and saved in ignored `backend/.demo-credentials.json` with mode `0600`; they are not published in this README.
 
 Accounts: `demo.customer@uitmerch.test`, `demo.organizer@uitmerch.test`, `demo.admin@uitmerch.test`; an inactive/unverified demo account is also available for admin inspection. Re-running preserves edits and read state. The runner is outside Flyway and never resets existing data. See the [workflow guide and verified screenshots](../docs/reviews/2026-10-03-app-management-refactor.md) for routes, reservation states, and test results.
 
 
 ### Dev / Docker profile (DevDataInitializer)
 
-Auto-seeded when the Spring `dev` or explicitly selected `docker` profile is active. Skipped if data already exists. The provided Compose configuration uses the default profile, so it does not use these accounts.
+Auto-seeded only when the Spring `local` or explicitly selected `docker` profile is active and `APP_DEV_SEED_DATA=true`. Skipped if data already exists. Compose leaves seeding disabled unless explicitly enabled.
 
 | Email | Password | Role | State |
 |---|---|---|---|
@@ -533,7 +522,7 @@ All seeded accounts use password `UIT@2025`.
 
 ## Environment Variables
 
-Start from [.env.example](.env.example). The default Spring profile and supplied Compose service require database, JWT, mail, and storage configuration. The H2 `dev` profile provides development values. Source configuration is in [application.yaml](src/main/resources/application.yaml) and [application-dev.yaml](src/main/resources/application-dev.yaml).
+Use [.env.example](.env.example) for optional local settings and the production runtime variable reference. Compose needs no dotenv file. See [profile usage](../docs/PROFILE_USAGE.md).
 
 ### Core
 
@@ -552,9 +541,9 @@ Start from [.env.example](.env.example). The default Spring profile and supplied
 
 | Variable | Default | Description |
 |---|---|---|
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/uitmerch` | PostgreSQL JDBC URL |
-| `SPRING_DATASOURCE_USERNAME` | `postgres` | DB username |
-| `SPRING_DATASOURCE_PASSWORD` | `postgres` | DB password |
+| `SPRING_DATASOURCE_URL` | Required in production | PostgreSQL JDBC URL |
+| `SPRING_DATASOURCE_USERNAME` | Required in production | DB username |
+| `SPRING_DATASOURCE_PASSWORD` | Required in production | DB password |
 
 ### Mail
 
@@ -565,7 +554,7 @@ Start from [.env.example](.env.example). The default Spring profile and supplied
 | `APP_MAIL_FROM_NAME` | `UITMerch` | Display name shown in email `From:` header |
 | `MAIL_SMTP_AUTH` | `true` | — |
 
-The `dev` and explicitly selected `docker` profiles use `DevEmailService` instead of SMTP. OTPs are readable at `GET /api/v1/dev/otps?email=<email>`. In the default profile, application services queue emails in `background_jobs`; the scheduler sends them after commit and retries failed attempts. SMTP is not called on the request thread.
+The `local` profile uses log-only `DevEmailService`; `docker` uses real SMTP through Mailpit. With `APP_DEV_OTP_ENDPOINT=true`, OTPs are readable at `GET /api/v1/dev/otps?email=<email>`. In production, application services queue emails in `background_jobs`; the scheduler sends them after commit and retries failed attempts. SMTP is not called on the request thread.
 
 ### Supabase Storage
 
@@ -577,7 +566,7 @@ The `dev` and explicitly selected `docker` profiles use `DevEmailService` instea
 | `SUPABASE_STORAGE_S3_SECRET_KEY` | S3 secret key |
 | `SUPABASE_PROJECT_URL` | Public base URL, e.g. `https://<project>.supabase.co` |
 
-> Storage is inactive in `dev` and `docker` profiles — `DevStorageService` returns placeholder URLs.
+> Storage is inactive in `local` and `docker` profiles — `DevStorageService` returns placeholder URLs.
 
 ### AI search
 
@@ -585,6 +574,7 @@ The `dev` and explicitly selected `docker` profiles use `DevEmailService` instea
 |---|---|---|
 | `GEMINI_API_KEYS` | *(empty)* | Comma-separated Gemini API keys for rotation |
 | `GEMINI_API_KEY` | *(empty)* | Single-key fallback when the key list is not configured |
+| `GEMINI_VISION_MODEL` | `gemini-3.5-flash-lite` | Model used to describe uploaded images; override with a model available to your Gemini project |
 
 Keys are optional for starting the application, but required to use Gemini-assisted visual search. PostgreSQL still needs the `vector` extension for Flyway V29.
 
@@ -602,7 +592,7 @@ These are Spring properties; supply them through application configuration or ap
 For example, adjust campaign polling locally:
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev \
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local \
   -Dspring-boot.run.arguments="--app.campaigns.poll-ms=10000"
 ```
 
@@ -618,7 +608,7 @@ openssl rand -base64 48
 ## Database Migrations
 
 Flyway manages schema versions in `src/main/resources/db/migration/`.
-Flyway is **disabled** in the `dev` profile (Hibernate generates schema from entities via `create-drop`).
+Flyway is **disabled** in the `local` profile (Hibernate generates schema from entities via `create-drop`).
 Never modify existing migration files — add a new `VN+1__description.sql` instead.
 
 Current schema version: **V43**. Deployed V33/V34 are restored; see [migration recovery](ENV_SETUP.md#migration-recovery) for the guarded V16 checksum repair. PostgreSQL must support pgvector and extension creation. Upgrade validation covers both empty → V43 and V34 → V43, preserving stock and suppressing announcements for historical publications.
@@ -686,7 +676,7 @@ Full suite using a disposable PostgreSQL database (Bash, Docker, and Java 21 req
 ./scripts/test-postgres.sh -q
 ```
 
-The harness copies backend sources/build configuration into `/tmp/uitmerch-backend-test.*`, creates a fresh database container on a random localhost port, and supplies `UITMERCH_TEST_DATABASE_URL`. It uses `pgvector/pgvector:pg17` by default; override `UITMERCH_TEST_POSTGRES_IMAGE` with a compatible image if needed. The temporary build excludes the project's `.env`. The container is removed on exit, while test reports remain under the printed temporary path in `target/surefire-reports/`.
+The harness copies backend sources/build configuration into `/tmp/uitmerch-backend-test.*`, creates a fresh database container on a random localhost port, and supplies `UITMERCH_TEST_DATABASE_URL`. It uses `pgvector/pgvector:pg17` by default; override `UITMERCH_TEST_POSTGRES_IMAGE` with a compatible image if needed. The temporary build excludes all project `.env*` files, and Maven test configuration disables dotenv loading. Profile regression/startup tests explicitly enable loading only from temporary fixture directories; full startup tests cover every profile with eager bean creation and an HTTP request against H2 or disposable PostgreSQL. The container is removed on exit, while test reports remain under the printed temporary path in `target/surefire-reports/`.
 
 The latest full suite passed **265 tests across 30 classes**, with zero failures, errors and skips on isolated PostgreSQL 17 in Docker. The [3 October validation](../docs/reviews/2026-10-03-docker-validation.md) verifies the rebuilt image, healthy Compose startup, all 17 audited environment variables and the public campaign pagination fix. Environment fixes and migration recovery are recorded in [the environment fix review](../docs/reviews/2026-10-02-backend-environment-fixes.md). The earlier feature-only baseline below is retained for comparison.
 

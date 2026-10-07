@@ -8,7 +8,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-uitmerch.vercel.app-brightgreen?style=for-the-badge&logo=vercel)](https://uitmerch.vercel.app)
 [![Java](https://img.shields.io/badge/Java-21-blue.svg?style=for-the-badge&logo=java)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-green.svg?style=for-the-badge&logo=spring)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.1-green.svg?style=for-the-badge&logo=spring)](https://spring.io/projects/spring-boot)
 [![React](https://img.shields.io/badge/React-18-cyan.svg?style=for-the-badge&logo=react)](https://reactjs.org)
 
 </div>
@@ -122,7 +122,7 @@ See the [backend API reference](backend/README.md#new-feature-apis) and [impleme
 ### Backend
 | Technology | Purpose |
 |---|---|
-| Java 21 + Spring Boot 3.3 | Core API framework (modular monolith) |
+| Java 21 + Spring Boot 4.1.1 | Core API framework (modular monolith) |
 | Spring Security + JWT | Persisted authentication sessions, refresh rotation, revocation, and role/ownership checks |
 | PostgreSQL + pgvector + Flyway | Relational database and migrations V1–V43; pgvector supports AI visual search |
 | Supabase Storage | Image hosting for merch and organization logos |
@@ -146,6 +146,7 @@ See the [backend API reference](backend/README.md#new-feature-apis) and [impleme
 
 - Backend SRS and architecture: [backend/docs/UITMERCH_SRSv2.0.md](backend/docs/UITMERCH_SRSv2.0.md)
 - Backend setup and API reference: [backend/README.md](backend/README.md)
+- Profile selection, frontend routing, and development/production workflow (Vietnamese): [docs/PROFILE_USAGE.md](docs/PROFILE_USAGE.md)
 - Backend feature plan: [docs/reviews/2026-10-01-backend-plan.md](docs/reviews/2026-10-01-backend-plan.md)
 - Implemented backend features: [docs/reviews/2026-10-02-backend-features.md](docs/reviews/2026-10-02-backend-features.md)
 - Recorded backend validation: [docs/reviews/2026-10-02-backend-feature-validation.json](docs/reviews/2026-10-02-backend-feature-validation.json)
@@ -160,47 +161,43 @@ See the [backend API reference](backend/README.md#new-feature-apis) and [impleme
 
 ## Quickstart
 
-**Prerequisites:**
-- Java 21
-- Node.js 22 LTS and npm
-- PostgreSQL with the `vector` extension available (for PostgreSQL runs)
-- Docker (optional for the application; required for the isolated PostgreSQL test harness)
+| Environment | Purpose |
+|---|---|
+| `local` | Backend development (Java 21, disposable H2) |
+| `docker` | FE development and local integration (Docker Compose) |
+| `production` | Real deployment with runtime secrets |
 
-### Backend — Docker (configured PostgreSQL)
+### Backend — Docker for frontend developers
+
+```bash
+docker compose up -d --build
+```
+
+Run at repository root. PostgreSQL with pgvector and Mailpit start automatically.
+API: `http://localhost:8080`; mail inbox: `http://localhost:8025`.
+No Java installation or external credentials needed. AI/storage use development substitutes.
+
+### Backend — Local debug
 
 ```bash
 cd backend
-cp .env.example .env
-# Fill in database, JWT, mail, storage, and CORS values.
-# Set SWAGGER_ENABLED=true in .env to use local Swagger.
-docker compose up --build
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-- API → `http://localhost:8080`
-- Swagger UI → `http://localhost:8080/swagger-ui.html` when enabled
-- Compose runs the backend container and connects to the PostgreSQL database configured in `.env`; it does not create a database container. Flyway applies migrations on startup.
+Optional settings belong in ignored `backend/.env.local` (template: `.env.example`).
+H2 data resets on restart. Use Docker for persistent PostgreSQL and Flyway integration.
+Swagger: `http://localhost:8080/swagger-ui.html`.
 
-### Backend — Dev profile (local, H2 in-memory)
+### Automated tests
 
 ```bash
 cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-# Windows: .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+./mvnw test
+./scripts/test-postgres.sh
 ```
 
-No external database or `.env` is required. Hibernate generates the H2 schema and sample data resets on every restart. Mail and storage use development substitutes. Flyway is disabled in this profile.
-
-Swagger UI: `http://localhost:8080/swagger-ui.html` (enabled automatically in `dev`).
-
-### Backend — Default profile (PostgreSQL + Supabase)
-
-```bash
-cd backend
-cp .env.example .env   # fill in values per backend/README.md
-./mvnw spring-boot:run
-```
-
-The default profile uses PostgreSQL, real SMTP, and Supabase Storage. The database must support pgvector and allow Flyway to create the `vector` extension, including when AI API keys are omitted. Swagger defaults to disabled; set `SWAGGER_ENABLED=true` for local API exploration.
+Tests ignore developer dotenv files; the second command runs PostgreSQL integration coverage in a disposable database.
+See [profile usage](docs/PROFILE_USAGE.md) for production settings and pre-deploy verification.
 
 ### Frontend
 
@@ -247,7 +244,7 @@ Full API reference: [backend/README.md](backend/README.md)
 
 ## Sample Development Credentials
 
-For the updated following, stock reminders, free products, order statuses, and preorder collections, use the opt-in [feature demo guide](docs/reviews/2026-10-03-app-management-refactor.md). Run `python3 backend/scripts/seed-feature-demo.py --database configured` from root. The generated password for `demo.customer@uitmerch.test`, `demo.organizer@uitmerch.test`, and `demo.admin@uitmerch.test` stays in private, ignored `backend/.demo-credentials.json`.
+For the updated following, stock reminders, free products, order statuses, and preorder collections, use the opt-in [feature demo guide](docs/reviews/2026-10-03-app-management-refactor.md). Run `UITMERCH_ENV_FILE=/absolute/path/to/private-db-config python3 backend/scripts/seed-feature-demo.py --database configured` from root. The generated password for `demo.customer@uitmerch.test`, `demo.organizer@uitmerch.test`, and `demo.admin@uitmerch.test` stays in private, ignored `backend/.demo-credentials.json`.
 
 > For local development only. **Do not use in production.**
 
@@ -332,12 +329,15 @@ npm run build
 **Frontend** is deployed on **Vercel**: [https://uitmerch.vercel.app](https://uitmerch.vercel.app)
 
 - The `frontend/vercel.json` catch-all rewrite ensures React Router handles all client-side routes correctly on page refresh.
-- Configure root `frontend`, install `npm ci`, build `npm run build`, output `dist`, and environment-specific `VITE_API_BASE_URL`.
+- Configure root `frontend`, install `npm ci`, build `npm run build`, output `dist`. Local Vite uses `VITE_API_BASE_URL`; the built API client uses same-origin `/api/...` requests through the Vercel rewrite.
+- The current API rewrite points to production. Use local Vite with Docker for integration checks; see [profile usage](docs/PROFILE_USAGE.md).
 - Deploy backend V43 and the campaign context endpoints before this frontend. List exact production/preview origins in backend CORS.
 - GitHub CI runs isolated PostgreSQL backend tests plus frontend unit/browser/build checks before triggering Render on `main`. Vercel Git deployments are independent; its private settings must be checked separately.
 - See [combined validation and deploy findings](docs/reviews/2026-10-02-frontend-validation.md) for the current production mismatch and local results.
 
-**Backend** requires a Java 21 runtime, PostgreSQL with pgvector, SMTP configuration, and Supabase Storage configuration for the default profile. Refer to the [backend environment reference](backend/README.md#environment-variables) for configuration.
+**Backend** requires a Java 21 runtime, PostgreSQL with pgvector, SMTP configuration, and Supabase Storage configuration for the production profile. Refer to the [backend environment reference](backend/README.md#environment-variables) for configuration.
+
+Use `local` for backend debugging, `docker` for FE/integration development, and `production` for deployment. Production secrets come from runtime variables, never dotenv. Automated `test` configuration is separate.
 
 ---
 
