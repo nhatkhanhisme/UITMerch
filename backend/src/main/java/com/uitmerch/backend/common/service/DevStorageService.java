@@ -28,12 +28,7 @@ public class DevStorageService implements StorageService {
                 : UUID.randomUUID().toString();
         String fileUrl = "/dev-storage/" + bucket + "/" + folderPath + "/" + originalFileName;
 
-        return FileUploadResponse.builder()
-                .fileName(originalFileName)
-                .fileUrl(fileUrl)
-                .fileSize(file.getSize())
-                .mimeType(file.getContentType())
-                .build();
+        return new FileUploadResponse(originalFileName, fileUrl, file.getSize(), file.getContentType());
     }
 
     @Override

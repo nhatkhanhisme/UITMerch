@@ -160,29 +160,29 @@ public class OrderService {
     }
 
     private OrderResponse createSingleOrder(UUID userId, InstantOrderRequest request, UUID campaignId) {
-        requirePositiveQuantity(request.getQuantity());
-        checkoutSecurity.quantities(Map.of(request.getMerchId(), request.getQuantity()));
-        var checkout = checkoutSecurity.begin(userId, null, null, request.getRequestId(),
+        requirePositiveQuantity(request.quantity());
+        checkoutSecurity.quantities(Map.of(request.merchId(), request.quantity()));
+        var checkout = checkoutSecurity.begin(userId, null, null, request.requestId(),
             campaignId == null ? "instant" : "campaign:" + campaignId, request);
         if (checkout.replay() != null) return checkout.replay().getFirst();
-        checkoutSecurity.availableProducts(Set.of(request.getMerchId()));
-        MerchItem merch = merchItemRepository.findLockedById(request.getMerchId())
-            .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.getMerchId().toString()));
+        checkoutSecurity.availableProducts(Set.of(request.merchId()));
+        MerchItem merch = merchItemRepository.findLockedById(request.merchId())
+            .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.merchId().toString()));
 
         if (merch.getStatus() != MerchItemStatus.PUBLISHED) {
             throw new ValidationException("This item is not available for purchase.");
         }
         campaignPolicy.validateMerch(merch.getId(), campaignId);
-        if (merch.getStock() < request.getQuantity()) {
+        if (merch.getStock() < request.quantity()) {
             throw new ValidationException(
                 "Insufficient stock for \"" + merch.getName() + "\". Available: " + merch.getStock()
             );
         }
 
         BigDecimal unitPrice = campaignId == null ? merch.getPrice() : campaignPolicy.price(campaignId, merch.getId());
-        BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(request.getQuantity()));
+        BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(request.quantity()));
 
-        if (merchItemRepository.deductStock(merch.getId(), request.getQuantity()) == 0) {
+        if (merchItemRepository.deductStock(merch.getId(), request.quantity()) == 0) {
             throw new ValidationException(
                 "\"" + merch.getName() + "\" just sold out — please try again."
             );
@@ -192,7 +192,7 @@ public class OrderService {
             .userId(userId)
             .orgId(merch.getOrgId())
             .totalAmount(subtotal)
-            .note(request.getNote())
+            .note(request.note())
             .build();
         checkoutSecurity.attach(order, checkout, campaignId != null);
         order = orderRepository.save(order);
@@ -202,7 +202,7 @@ public class OrderService {
             .merchId(merch.getId())
             .merchName(merch.getName())
             .unitPrice(unitPrice)
-            .quantity(request.getQuantity())
+            .quantity(request.quantity())
             .subtotal(subtotal)
             .build();
         orderItem = orderItemRepository.save(orderItem);
@@ -225,33 +225,33 @@ public class OrderService {
 
     @Transactional
     public List<OrderResponse> createPublicOrder(UUID userId, GuestOrderRequest request) {
-        List<GuestOrderItemRequest> items = request.getItems();
+        List<GuestOrderItemRequest> items = request.items();
         if (items == null || items.isEmpty() || items.size() > 100 || items.stream().anyMatch(Objects::isNull)) {
             throw new ValidationException("Order must contain between 1 and 100 valid items.");
         }
-        items.forEach(item -> requirePositiveQuantity(item.getQuantity()));
+        items.forEach(item -> requirePositiveQuantity(item.quantity()));
         Map<UUID,Integer> quantities = new TreeMap<>();
-        items.forEach(item -> quantities.merge(item.getMerchId(), item.getQuantity(), this::sumQuantity));
+        items.forEach(item -> quantities.merge(item.merchId(), item.quantity(), this::sumQuantity));
         checkoutSecurity.quantities(quantities);
         var payload = new LinkedHashMap<String,Object>();
-        payload.put("items",quantities);payload.put("name",request.getGuestName());payload.put("phone",request.getGuestPhone());
-        payload.put("email",request.getGuestEmail());payload.put("note",request.getNote());
-        var checkout = checkoutSecurity.begin(userId, request.getGuestEmail(), request.getGuestCheckoutToken(),
-            request.getRequestId(), "public", payload);
+        payload.put("items",quantities);payload.put("name",request.guestName());payload.put("phone",request.guestPhone());
+        payload.put("email",request.guestEmail());payload.put("note",request.note());
+        var checkout = checkoutSecurity.begin(userId, request.guestEmail(), request.guestCheckoutToken(),
+            request.requestId(), "public", payload);
         if (checkout.replay() != null) return checkout.replay();
         checkoutSecurity.availableProducts(quantities.keySet());
-        List<UUID> merchIds = items.stream().map(GuestOrderItemRequest::getMerchId).toList();
+        List<UUID> merchIds = items.stream().map(GuestOrderItemRequest::merchId).toList();
         Map<UUID, MerchItem> merchMap = merchItemRepository.findAllLockedByIds(merchIds)
             .stream().collect(Collectors.toMap(MerchItem::getId, m -> m));
 
         for (GuestOrderItemRequest item : items) {
-            MerchItem merch = merchMap.get(item.getMerchId());
+            MerchItem merch = merchMap.get(item.merchId());
             if (merch == null || merch.getStatus() != MerchItemStatus.PUBLISHED) {
-                String name = merch != null ? merch.getName() : item.getMerchId().toString();
+                String name = merch != null ? merch.getName() : item.merchId().toString();
                 throw new ValidationException("Item is no longer available: " + name);
             }
             campaignPolicy.validateMerch(merch.getId(), null);
-            if (merch.getStock() < item.getQuantity()) {
+            if (merch.getStock() < item.quantity()) {
                 throw new ValidationException(
                     "Insufficient stock for \"" + merch.getName() + "\". Available: " + merch.getStock()
                 );
@@ -259,7 +259,7 @@ public class OrderService {
         }
 
         Map<UUID, List<GuestOrderItemRequest>> byOrg = items.stream()
-            .collect(Collectors.groupingBy(i -> merchMap.get(i.getMerchId()).getOrgId()));
+            .collect(Collectors.groupingBy(i -> merchMap.get(i.merchId()).getOrgId()));
 
         List<OrderResponse> results = new ArrayList<>();
 
@@ -271,19 +271,19 @@ public class OrderService {
             BigDecimal total = BigDecimal.ZERO;
 
             for (GuestOrderItemRequest item : orgItems) {
-                MerchItem merch = merchMap.get(item.getMerchId());
-                BigDecimal subtotal = merch.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+                MerchItem merch = merchMap.get(item.merchId());
+                BigDecimal subtotal = merch.getPrice().multiply(BigDecimal.valueOf(item.quantity()));
                 total = total.add(subtotal);
 
                 orderItems.add(OrderItem.builder()
                     .merchId(merch.getId())
                     .merchName(merch.getName())
                     .unitPrice(merch.getPrice())
-                    .quantity(item.getQuantity())
+                    .quantity(item.quantity())
                     .subtotal(subtotal)
                     .build());
 
-                if (merchItemRepository.deductStock(merch.getId(), item.getQuantity()) == 0) {
+                if (merchItemRepository.deductStock(merch.getId(), item.quantity()) == 0) {
                     throw new ValidationException(
                         "\"" + merch.getName() + "\" just sold out — please try again."
                     );
@@ -293,11 +293,11 @@ public class OrderService {
             Order order = Order.builder()
                 .userId(userId)
                 .orgId(orgId)
-                .guestName(request.getGuestName())
-                .guestEmail(request.getGuestEmail())
-                .guestPhone(request.getGuestPhone())
+                .guestName(request.guestName())
+                .guestEmail(request.guestEmail())
+                .guestPhone(request.guestPhone())
                 .totalAmount(total)
-                .note(request.getNote())
+                .note(request.note())
                 .build();
             checkoutSecurity.attach(order, checkout, false);
             order = orderRepository.save(order);
@@ -458,16 +458,16 @@ public class OrderService {
     public PickupScheduleResponse createPickupSchedule(UUID ownerId, UUID orgId, PickupScheduleRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
 
-        if (request.getPickupDate() == null || request.getPickupDate().isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")))) {
+        if (request.pickupDate() == null || request.pickupDate().isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")))) {
             throw new ValidationException("Pickup date cannot be in the past.");
         }
-        if (request.getOrderIds() == null || request.getOrderIds().isEmpty()
-            || request.getOrderIds().size() > 100 || request.getOrderIds().stream().anyMatch(Objects::isNull)
-            || new HashSet<>(request.getOrderIds()).size() != request.getOrderIds().size()) {
+        if (request.orderIds() == null || request.orderIds().isEmpty()
+            || request.orderIds().size() > 100 || request.orderIds().stream().anyMatch(Objects::isNull)
+            || new HashSet<>(request.orderIds()).size() != request.orderIds().size()) {
             throw new ValidationException("Pickup orders must be distinct, non-null IDs (maximum 100).");
         }
         // Validate all orders belong to this org and are CONFIRMED
-        List<Order> orders = request.getOrderIds().stream().sorted()
+        List<Order> orders = request.orderIds().stream().sorted()
             .map(id -> orderRepository.findLockedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", id.toString())))
             .toList();
@@ -486,14 +486,14 @@ public class OrderService {
 
         PickupSchedule schedule = pickupScheduleRepository.save(PickupSchedule.builder()
             .orgId(org.getId())
-            .pickupDate(request.getPickupDate())
-            .pickupTimeSlot(request.getPickupTimeSlot())
-            .location(request.getLocation())
-            .notes(request.getNotes())
+            .pickupDate(request.pickupDate())
+            .pickupTimeSlot(request.pickupTimeSlot())
+            .location(request.location())
+            .notes(request.notes())
             .build());
 
         // Move each order CONFIRMED → READY and link to schedule
-        String pickupDateStr = request.getPickupDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String pickupDateStr = request.pickupDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         for (Order order : orders) {
             order.setStatus(OrderStatus.READY);
             order.setPickupScheduleId(schedule.getId());
@@ -574,7 +574,7 @@ public class OrderService {
             );
         }
 
-        applyCancel(order, "customer", request.getCancelReason(), request.getCancelReasonNote());
+        applyCancel(order, "customer", request.cancelReason(), request.cancelReasonNote());
         // saveAndFlush ensures the UPDATE is sent to DB before restoreStockForItems() calls
         // @Modifying(clearAutomatically = true), which would otherwise evict the pending
         // order UPDATE from Hibernate's action queue via session.clear().
@@ -613,7 +613,7 @@ public class OrderService {
         }
 
         OrderStatus previous = order.getStatus();
-        applyCancel(order, "organizer", request.getCancelReason(), request.getCancelReasonNote());
+        applyCancel(order, "organizer", request.cancelReason(), request.cancelReasonNote());
         order = orderRepository.saveAndFlush(order);
         historyService.record(order, ownerId, previous, "ORGANIZER");
 

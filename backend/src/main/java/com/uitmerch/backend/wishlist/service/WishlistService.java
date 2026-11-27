@@ -52,21 +52,18 @@ public class WishlistService {
 
         List<WishlistItemResponse> itemResponses = items.stream()
             .filter(item -> merchById.containsKey(item.getMerchId()))
-            .map(item -> WishlistItemResponse.builder()
-                .id(item.getId())
-                .merch(MerchResponse.from(
+            .map(item -> new WishlistItemResponse(
+                item.getId(),
+                MerchResponse.from(
                     merchById.get(item.getMerchId()),
                     null,
                     imageMap.getOrDefault(item.getMerchId(), List.of())
-                ))
-                .addedAt(item.getCreatedAt())
-                .build())
+                ),
+                item.getCreatedAt()
+            ))
             .toList();
 
-        return WishlistResponse.builder()
-            .id(wishlist.getId())
-            .items(itemResponses)
-            .build();
+        return new WishlistResponse(wishlist.getId(), itemResponses);
     }
 
     @Transactional

@@ -45,11 +45,11 @@ public class AuthService {
     @Transactional
     public void register(RegisterRequest request) {
         registerWithRole(
-                request.getEmail(),
-                request.getPassword(),
-                request.getFullName(),
-                request.getPhone(),
-                request.getAddress(),
+                request.email(),
+                request.password(),
+                request.fullName(),
+                request.phone(),
+                request.address(),
                 UserRole.CUSTOMER
         );
     }
@@ -57,11 +57,11 @@ public class AuthService {
     @Transactional
     public void registerOrganizer(RegisterOrganizerRequest request) {
         registerWithRole(
-                request.getEmail(),
-                request.getPassword(),
-                request.getFullName(),
-                request.getPhone(),
-                request.getAddress(),
+                request.email(),
+                request.password(),
+                request.fullName(),
+                request.phone(),
+                request.address(),
                 UserRole.ORGANIZER
         );
     }
@@ -71,7 +71,7 @@ public class AuthService {
         // Generic error for both unknown email and wrong code — prevents user enumeration
         final InvalidOtpException genericError = new InvalidOtpException("Invalid email or OTP code");
 
-        User user = userRepository.findLockedByEmail(request.getEmail()).orElseThrow(() -> genericError);
+        User user = userRepository.findLockedByEmail(request.email()).orElseThrow(() -> genericError);
         if (!user.isActive()) throw genericError;
 
         OtpToken otp = otpTokenRepository
@@ -89,7 +89,7 @@ public class AuthService {
             throw genericError;
         }
 
-        if (!otp.getOtpCode().equals(request.getOtpCode())) {
+        if (!otp.getOtpCode().equals(request.otpCode())) {
             otp.setAttemptCount(otp.getAttemptCount() + 1);
             if (otp.getAttemptCount() >= OTP_MAX_ATTEMPTS) {
                 otp.setLockedUntil(LocalDateTime.now().plusMinutes(OTP_LOCK_MINUTES));
@@ -110,10 +110,10 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findLockedByEmail(request.getEmail())
+        User user = userRepository.findLockedByEmail(request.email())
                 .orElseThrow(() -> new AuthenticationException("Invalid email or password"));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new AuthenticationException("Invalid email or password");
         }
 
@@ -129,16 +129,8 @@ public class AuthService {
         String accessToken = tokens.accessToken();
         String refreshToken = tokens.refreshToken();
 
-        return AuthResponse.builder()
-            .token(accessToken)
-            .tokenType("Bearer")
-            .refreshToken(refreshToken)
-            .userId(user.getId())
-            .email(user.getEmail())
-            .fullName(user.getFullName())
-            .role(user.getRole())
-            .isVerified(user.isVerified())
-            .build();
+        return new AuthResponse(accessToken, "Bearer", refreshToken,
+            user.getId(), user.getEmail(), user.getFullName(), user.getRole(), user.isVerified());
     }
 
     @Transactional
@@ -161,16 +153,8 @@ public class AuthService {
         String newAccessToken = tokens.accessToken();
         String newRefreshToken = tokens.refreshToken();
 
-        return AuthResponse.builder()
-                .token(newAccessToken)
-                .tokenType("Bearer")
-                .refreshToken(newRefreshToken)
-                .userId(user.getId())
-                .email(user.getEmail())
-                .fullName(user.getFullName())
-                .role(user.getRole())
-                .isVerified(user.isVerified())
-                .build();
+        return new AuthResponse(newAccessToken, "Bearer", newRefreshToken,
+                user.getId(), user.getEmail(), user.getFullName(), user.getRole(), user.isVerified());
     }
 
     @Transactional
@@ -289,7 +273,7 @@ public class AuthService {
     public void resetPassword(ResetPasswordRequest request) {
         final InvalidOtpException genericError = new InvalidOtpException("Invalid email or OTP code");
 
-        User user = userRepository.findLockedByEmail(request.getEmail()).orElseThrow(() -> genericError);
+        User user = userRepository.findLockedByEmail(request.email()).orElseThrow(() -> genericError);
         if (!user.isActive()) throw genericError;
 
         OtpToken otp = otpTokenRepository
@@ -306,7 +290,7 @@ public class AuthService {
             throw genericError;
         }
 
-        if (!otp.getOtpCode().equals(request.getOtpCode())) {
+        if (!otp.getOtpCode().equals(request.otpCode())) {
             otp.setAttemptCount(otp.getAttemptCount() + 1);
             if (otp.getAttemptCount() >= OTP_MAX_ATTEMPTS) {
                 otp.setLockedUntil(LocalDateTime.now().plusMinutes(OTP_LOCK_MINUTES));
@@ -315,13 +299,13 @@ public class AuthService {
             throw genericError;
         }
 
-        validatePassword(request.getNewPassword());
+        validatePassword(request.newPassword());
 
         otp.setUsed(true);
         otpTokenRepository.save(otp);
 
         user.setAuthVersion(user.getAuthVersion() + 1);
-        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
 
         log.info("Password reset successfully for user {}", user.getId());

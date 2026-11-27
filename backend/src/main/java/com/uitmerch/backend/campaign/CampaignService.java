@@ -86,12 +86,10 @@ public class CampaignService {
         Long count=jdbc.queryForObject("SELECT COUNT(*) FROM campaign_reservations WHERE campaign_id=:id",Map.of("id",campaignId),Long.class);
         if(count>=1000) throw new ValidationException("Campaign reservation limit reached.");
         variants.findByCampaignIdAndMerchId(campaignId,request.merchId()).orElseThrow(()->new ValidationException("Invalid campaign variant."));
-        InstantOrderRequest orderRequest=new InstantOrderRequest(); orderRequest.setMerchId(request.merchId());
-        orderRequest.setQuantity(request.quantity()); orderRequest.setNote(request.note());
-        orderRequest.setRequestId(request.requestId());
+        InstantOrderRequest orderRequest = new InstantOrderRequest(request.requestId(), request.merchId(), request.quantity(), request.note());
         var order=orders.createCampaignOrder(user,orderRequest,campaignId);
         CampaignReservation row=new CampaignReservation(); row.setId(UUID.randomUUID()); row.setCampaignId(campaignId);
-        row.setUserId(user); row.setMerchId(request.merchId()); row.setOrderId(order.getId()); row.setQuantity(request.quantity());
+        row.setUserId(user); row.setMerchId(request.merchId()); row.setOrderId(order.id()); row.setQuantity(request.quantity());
         row.setRequestId(request.requestId()); row.setNote(request.note()); row.setCreatedAt(Instant.now()); reservations.saveAndFlush(row);
         return new ReservedOrder(ReservationResponse.from(row),order);
     }

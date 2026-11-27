@@ -25,17 +25,17 @@ public class UserService {
     public UserProfileResponse updateProfile(UUID userId, UpdateProfileRequest request) {
         User user = findOrThrow(userId);
 
-        if (request.getFullName() != null && !request.getFullName().isBlank()) {
-            user.setFullName(request.getFullName());
+        if (request.fullName() != null && !request.fullName().isBlank()) {
+            user.setFullName(request.fullName());
         }
-        if (request.getPhone() != null) {
-            user.setPhone(request.getPhone());
+        if (request.phone() != null) {
+            user.setPhone(request.phone());
         }
-        if (request.getAddress() != null) {
-            user.setAddress(request.getAddress());
+        if (request.address() != null) {
+            user.setAddress(request.address());
         }
-        if (request.getAvatarUrl() != null) {
-            user.setAvatarUrl(request.getAvatarUrl());
+        if (request.avatarUrl() != null) {
+            user.setAvatarUrl(request.avatarUrl());
         }
 
         return UserProfileResponse.from(userRepository.save(user));

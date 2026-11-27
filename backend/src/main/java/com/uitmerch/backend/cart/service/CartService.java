@@ -61,24 +61,24 @@ public class CartService {
     public CartResponse addItem(UUID userId, AddCartItemRequest request) {
         Cart cart = findOrCreateActiveCart(userId);
 
-        if (cartItemRepository.existsByCartIdAndMerchId(cart.getId(), request.getMerchId())) {
+        if (cartItemRepository.existsByCartIdAndMerchId(cart.getId(), request.merchId())) {
             throw new ConflictException(
                 "This item is already in your cart. Use PATCH /items/{itemId} to update the quantity."
             );
         }
 
-        MerchItem merch = merchItemRepository.findById(request.getMerchId())
-            .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.getMerchId().toString()));
+        MerchItem merch = merchItemRepository.findById(request.merchId())
+            .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.merchId().toString()));
 
-        if (request.getQuantity() < 1 || merch.getStatus() != com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED
-            || merch.getStock() < request.getQuantity()) {
+        if (request.quantity() < 1 || merch.getStatus() != com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED
+            || merch.getStock() < request.quantity()) {
             throw new ValidationException("This item is out of stock or unavailable for the requested quantity.");
         }
 
         CartItem item = CartItem.builder()
             .cartId(cart.getId())
-            .merchId(request.getMerchId())
-            .quantity(request.getQuantity())
+            .merchId(request.merchId())
+            .quantity(request.quantity())
             .build();
         cartItemRepository.save(item);
 
@@ -103,13 +103,13 @@ public class CartService {
         MerchItem merch = merchItemRepository.findById(item.getMerchId())
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", item.getMerchId().toString()));
 
-        if (request.getQuantity() < 1 || merch.getStatus() != com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED || merch.getStock() < request.getQuantity()) {
+        if (request.quantity() < 1 || merch.getStatus() != com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED || merch.getStock() < request.quantity()) {
             throw new ValidationException(
                 "Insufficient stock for \"" + merch.getName() + "\". Available: " + merch.getStock()
             );
         }
 
-        item.setQuantity(request.getQuantity());
+        item.setQuantity(request.quantity());
         cartItemRepository.save(item);
 
         return buildCartResponse(cart);
@@ -139,7 +139,7 @@ public class CartService {
 
     @Transactional
     public List<OrderResponse> checkout(UUID userId, CheckoutRequest request) {
-        var checkout = checkoutSecurity.begin(userId,null,null,request.getRequestId(),"cart",request);
+        var checkout = checkoutSecurity.begin(userId,null,null,request.requestId(),"cart",request);
         if (checkout.replay()!=null) return checkout.replay();
         Cart cart = getActiveCartOrThrow(userId);
         List<CartItem> cartItems = cartItemRepository.findByCartId(cart.getId());
@@ -149,15 +149,15 @@ public class CartService {
         }
 
         List<OrderResponse> orders = orderService.createOrdersFromCart(
-            userId, cart, cartItems, request.getNote(),
-            request.getShippingName(), request.getShippingPhone(), request.getShippingAddress()
+            userId, cart, cartItems, request.note(),
+            request.shippingName(), request.shippingPhone(), request.shippingAddress()
         );
 
         cartItemRepository.deleteAll(cartItems);
         cart.setStatus(CartStatus.CHECKED_OUT);
         cartRepository.save(cart);
 
-        orders.forEach(result -> checkoutSecurity.attach(checkoutOrders.findById(result.getId()).orElseThrow(),checkout,false));
+        orders.forEach(result -> checkoutSecurity.attach(checkoutOrders.findById(result.id()).orElseThrow(),checkout,false));
         checkoutSecurity.finish(checkout,orders);
 
         return orders;
@@ -212,31 +212,31 @@ public class CartService {
                 BigDecimal unitPrice = (merch != null && merch.getPrice() != null) ? merch.getPrice() : BigDecimal.ZERO;
                 BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
 
-                return CartItemResponse.builder()
-                    .id(item.getId())
-                    .cartId(item.getCartId())
-                    .merch(merch != null
+                return new CartItemResponse(
+                    item.getId(),
+                    item.getCartId(),
+                    merch != null
                         ? MerchResponse.from(merch, null, imageMap.getOrDefault(merch.getId(), List.of()))
-                        : null)
-                    .quantity(item.getQuantity())
-                    .subtotal(subtotal)
-                    .createdAt(item.getCreatedAt())
-                    .build();
+                        : null,
+                    item.getQuantity(),
+                    subtotal,
+                    item.getCreatedAt()
+                );
             })
             .toList();
 
         BigDecimal totalAmount = itemResponses.stream()
-            .map(CartItemResponse::getSubtotal)
+            .map(CartItemResponse::subtotal)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return CartResponse.builder()
-            .id(cart.getId())
-            .userId(cart.getUserId())
-            .status(cart.getStatus())
-            .items(itemResponses)
-            .totalAmount(totalAmount)
-            .createdAt(cart.getCreatedAt())
-            .updatedAt(cart.getUpdatedAt())
-            .build();
+        return new CartResponse(
+            cart.getId(),
+            cart.getUserId(),
+            cart.getStatus(),
+            itemResponses,
+            totalAmount,
+            cart.getCreatedAt(),
+            cart.getUpdatedAt()
+        );
     }
 }

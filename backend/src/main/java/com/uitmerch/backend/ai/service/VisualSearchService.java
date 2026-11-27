@@ -63,25 +63,21 @@ public class VisualSearchService {
         List<String> terms = searchTerms(aiDescription);
         Map<UUID, MerchWithSimilarity> candidates = new LinkedHashMap<>();
         for (MerchWithSimilarity result : vectorSearch(aiDescription)) {
-            candidates.put(result.getMerch().getId(), result);
+            candidates.put(result.merch().id(), result);
         }
         // Include readable names/logos even when a product has no embedding yet.
         for (String term : terms) {
             for (MerchResponse merch : merchService.listPublished(term, null,
                     PageRequest.of(0, MAX_CANDIDATES)).getContent()) {
-                candidates.putIfAbsent(merch.getId(),
-                    MerchWithSimilarity.builder().merch(merch).similarity(0).build());
+                candidates.putIfAbsent(merch.id(), new MerchWithSimilarity(merch, 0));
             }
         }
         List<MerchWithSimilarity> results = candidates.values().stream()
             .sorted(Comparator.comparingInt((MerchWithSimilarity item) -> rankingScore(item, terms))
-                .reversed().thenComparing(item -> item.getMerch().getId()))
+                .reversed().thenComparing(item -> item.merch().id()))
             .limit(MAX_RESULTS).toList();
 
-        return VisualSearchResponse.builder()
-            .aiDescription(aiDescription)
-            .results(results)
-            .build();
+        return new VisualSearchResponse(aiDescription, results);
     }
 
     private List<MerchWithSimilarity> vectorSearch(String description) {
@@ -99,10 +95,7 @@ public class VisualSearchService {
             ));
 
             return merch.stream()
-                .map(m -> MerchWithSimilarity.builder()
-                    .merch(m)
-                    .similarity(simMap.getOrDefault(m.getId(), 0))
-                    .build())
+                .map(m -> new MerchWithSimilarity(m, simMap.getOrDefault(m.id(), 0)))
                 .toList();
         } catch (Exception e) {
             log.warn("Visual search vector lookup unavailable; using keyword candidates ({})", e.getClass().getSimpleName());
@@ -142,8 +135,8 @@ public class VisualSearchService {
     }
 
     private int rankingScore(MerchWithSimilarity item, List<String> terms) {
-        String name = " " + normalize(item.getMerch().getName()) + " ";
-        int score = item.getSimilarity();
+        String name = " " + normalize(item.merch().name()) + " ";
+        int score = item.similarity();
         for (int i = 0; i < terms.size(); i++) {
             if (name.contains(" " + normalize(terms.get(i)) + " ")) score += i == 0 ? 8 : 200;
         }
