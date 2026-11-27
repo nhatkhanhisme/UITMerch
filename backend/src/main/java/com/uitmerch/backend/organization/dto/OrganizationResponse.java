@@ -2,41 +2,37 @@ package com.uitmerch.backend.organization.dto;
 
 import com.uitmerch.backend.common.model.OrganizationStatus;
 import com.uitmerch.backend.organization.entity.Organization;
-import lombok.Builder;
-import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-@Data
-@Builder
-public class OrganizationResponse {
-
-    private UUID id;
-    private UUID ownerId;
-    private String name;
-    private String description;
-    private String logoUrl;
-    private String coverUrl;
-    private OrganizationStatus status;
-    private long totalMerch;
-    private long followerCount;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-
+public record OrganizationResponse(
+    UUID id,
+    UUID ownerId,
+    String name,
+    String description,
+    String logoUrl,
+    String coverUrl,
+    OrganizationStatus status,
+    long totalMerch,
+    long followerCount,
+    LocalDateTime createdAt,
+    LocalDateTime updatedAt
+) {
     public static OrganizationResponse from(Organization org, long totalMerch) {
-        return OrganizationResponse.builder()
-            .id(org.getId())
-            .ownerId(org.getOwnerId())
-            .name(org.getName())
-            .description(org.getDescription())
-            .logoUrl(org.getLogoUrl())
-            .coverUrl(org.getCoverUrl())
-            .status(org.getStatus())
-            .totalMerch(totalMerch)
-            .createdAt(org.getCreatedAt())
-            .updatedAt(org.getUpdatedAt())
-            .build();
+        return new OrganizationResponse(
+            org.getId(),
+            org.getOwnerId(),
+            org.getName(),
+            org.getDescription(),
+            org.getLogoUrl(),
+            org.getCoverUrl(),
+            org.getStatus(),
+            totalMerch,
+            0L,
+            org.getCreatedAt(),
+            org.getUpdatedAt()
+        );
     }
 
     public static OrganizationResponse from(Organization org) {

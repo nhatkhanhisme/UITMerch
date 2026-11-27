@@ -1,13 +1,11 @@
 package com.uitmerch.backend.cart.dto;
 
-import lombok.Data;
+import java.util.UUID;
 
-@Data
-public class CheckoutRequest {
-    private java.util.UUID requestId;
-
-    private String note;
-    private String shippingName;
-    private String shippingPhone;
-    private String shippingAddress;
-}
+public record CheckoutRequest(
+    UUID requestId,
+    String note,
+    String shippingName,
+    String shippingPhone,
+    String shippingAddress
+) {}

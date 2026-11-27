@@ -1,12 +1,13 @@
 package com.uitmerch.backend.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import lombok.Data;
 
-@Data
-public class RefreshTokenRequest {
-
+public record RefreshTokenRequest(
     @NotBlank(message = "Refresh token is required")
-    @lombok.ToString.Exclude
-    private String refreshToken;
+    String refreshToken
+) {
+    @Override
+    public String toString() {
+        return "RefreshTokenRequest[refreshToken=[REDACTED]]";
+    }
 }
