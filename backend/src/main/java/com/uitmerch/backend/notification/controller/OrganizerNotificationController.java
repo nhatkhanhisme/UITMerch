@@ -1,4 +1,5 @@
 package com.uitmerch.backend.notification.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.model.PaginationMeta;
@@ -36,9 +37,9 @@ public class OrganizerNotificationController {
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "SSE stream — real-time new-order push for the authenticated organizer")
-    public SseEmitter stream(@RequestAttribute("userId") String userId,
-        @RequestAttribute("sessionId") String sessionId, @RequestAttribute("authVersion") long authVersion,
-        @RequestAttribute("accessExpiresAt") java.time.Instant expiresAt) {
+    public SseEmitter stream(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
+        @RequestAttribute(AppConstants.RequestAttr.SESSION_ID) String sessionId, @RequestAttribute(AppConstants.RequestAttr.AUTH_VERSION) long authVersion,
+        @RequestAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT) java.time.Instant expiresAt) {
         return sseEmitterManager.add(UUID.fromString(userId), sessionId, authVersion, expiresAt);
     }
 
@@ -47,7 +48,7 @@ public class OrganizerNotificationController {
     @Operation(summary = "List in-app notifications for the authenticated organizer")
     public ResponseEntity<ApiResponse<java.util.List<NotificationResponse>>> getNotifications(
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<NotificationResponse> page = notificationService.getForUser(UUID.fromString(userId), pageable);
         return ResponseEntity.ok(ApiResponse.success("Notifications retrieved.", page.getContent(), PaginationMeta.from(page)));
@@ -57,7 +58,7 @@ public class OrganizerNotificationController {
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "Get unread notification count")
     public ResponseEntity<ApiResponse<Map<String, Long>>> getUnreadCount(
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         long count = notificationService.countUnread(UUID.fromString(userId));
         return ResponseEntity.ok(ApiResponse.success("Unread count retrieved.", Map.of("unreadCount", count)));
@@ -68,7 +69,7 @@ public class OrganizerNotificationController {
     @Operation(summary = "Mark a notification as read")
     public ResponseEntity<ApiResponse<NotificationResponse>> markRead(
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         NotificationResponse n = notificationService.markRead(UUID.fromString(userId), id);
         return ResponseEntity.ok(ApiResponse.success("Notification marked as read.", n));
@@ -78,7 +79,7 @@ public class OrganizerNotificationController {
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "Mark all notifications as read")
     public ResponseEntity<ApiResponse<Map<String, Integer>>> markAllRead(
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         int updated = notificationService.markAllRead(UUID.fromString(userId));
         return ResponseEntity.ok(ApiResponse.success("All notifications marked as read.", Map.of("updated", updated)));

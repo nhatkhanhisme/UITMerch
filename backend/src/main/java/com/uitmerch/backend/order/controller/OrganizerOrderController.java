@@ -1,4 +1,5 @@
 package com.uitmerch.backend.order.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.model.OrderStatus;
@@ -46,7 +47,7 @@ public class OrganizerOrderController {
         @PathVariable UUID orgId,
         @RequestParam(required = false) OrderStatus status,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<OrderResponse> page = orderService.getOrgOrders(UUID.fromString(userId), orgId, status, pageable);
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
@@ -58,7 +59,7 @@ public class OrganizerOrderController {
     public ResponseEntity<ApiResponse<OrderResponse>> getOrgOrder(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.getOrgOrder(UUID.fromString(userId), orgId, id);
         return ResponseEntity.ok(ApiResponse.success("Order retrieved.", order));
@@ -81,9 +82,9 @@ public class OrganizerOrderController {
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody UpdateOrderStatusRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
-        OrderResponse order = orderService.updateOrderStatus(UUID.fromString(userId), orgId, id, request.getStatus());
+        OrderResponse order = orderService.updateOrderStatus(UUID.fromString(userId), orgId, id, request.status());
         return ResponseEntity.ok(ApiResponse.success("Order status updated.", order));
     }
 
@@ -100,7 +101,7 @@ public class OrganizerOrderController {
     public ResponseEntity<ApiResponse<OrderResponse>> checkIn(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.checkInOrder(UUID.fromString(userId), orgId, id);
         return ResponseEntity.ok(ApiResponse.success("Order checked in.", order));
@@ -123,7 +124,7 @@ public class OrganizerOrderController {
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody CancelOrderRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.cancelOrgOrder(UUID.fromString(userId), orgId, id, request);
         return ResponseEntity.ok(ApiResponse.success("Order cancelled.", order));
@@ -145,7 +146,7 @@ public class OrganizerOrderController {
     public ResponseEntity<ApiResponse<PickupScheduleResponse>> createPickupSchedule(
         @PathVariable UUID orgId,
         @Valid @RequestBody PickupScheduleRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         PickupScheduleResponse schedule = orderService.createPickupSchedule(UUID.fromString(userId), orgId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -158,7 +159,7 @@ public class OrganizerOrderController {
     public ResponseEntity<ApiResponse<List<PickupScheduleResponse>>> getPickupSchedules(
         @PathVariable UUID orgId,
         @ParameterObject @PageableDefault(size = 20, sort = "pickupDate", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<PickupScheduleResponse> page = orderService.getPickupSchedules(UUID.fromString(userId), orgId, pageable);
         return ResponseEntity.ok(ApiResponse.success("Pickup schedules retrieved.", page.getContent(), PaginationMeta.from(page)));
@@ -171,7 +172,7 @@ public class OrganizerOrderController {
     public ResponseEntity<ApiResponse<List<OrderResponse>>> getPickupScheduleOrders(
         @PathVariable UUID orgId,
         @PathVariable UUID scheduleId,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         List<OrderResponse> orders = orderService.getPickupScheduleOrders(UUID.fromString(userId), orgId, scheduleId);
         return ResponseEntity.ok(ApiResponse.success("Check-in list retrieved.", orders));
@@ -188,7 +189,7 @@ public class OrganizerOrderController {
         @PathVariable UUID orgId,
         @PathVariable UUID scheduleId,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<OrderResponse> page = orderService.getPickupScheduleOrderPage(UUID.fromString(userId), orgId, scheduleId, pageable);
         return ResponseEntity.ok(ApiResponse.success("Check-in page retrieved.", page.getContent(), PaginationMeta.from(page)));

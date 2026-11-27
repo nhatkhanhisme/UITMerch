@@ -1,4 +1,5 @@
 package com.uitmerch.backend.merch.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.model.PaginationMeta;
@@ -47,7 +48,7 @@ public class MerchController {
     public ResponseEntity<ApiResponse<MerchResponse>> createMerch(
         @PathVariable UUID orgId,
         @Valid @RequestBody CreateMerchRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         MerchResponse response = merchService.createMerch(UUID.fromString(userId), orgId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -66,7 +67,7 @@ public class MerchController {
     public ResponseEntity<ApiResponse<java.util.List<MerchResponse>>> getOwnMerch(
         @PathVariable UUID orgId,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<MerchResponse> page = merchService.getOwnMerch(UUID.fromString(userId), orgId, pageable);
         return ResponseEntity.ok(ApiResponse.success("Merch items retrieved.", page.getContent(), PaginationMeta.from(page)));
@@ -85,7 +86,7 @@ public class MerchController {
     public ResponseEntity<ApiResponse<MerchResponse>> getOwnMerchItem(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         MerchResponse response = merchService.getOwnMerchItem(UUID.fromString(userId), orgId, id);
         return ResponseEntity.ok(ApiResponse.success("Merch item retrieved.", response));
@@ -106,7 +107,7 @@ public class MerchController {
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody UpdateMerchRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         MerchResponse response = merchService.updateMerch(UUID.fromString(userId), orgId, id, request);
         return ResponseEntity.ok(ApiResponse.success("Merch item updated.", response));
@@ -125,7 +126,7 @@ public class MerchController {
     public ResponseEntity<Void> deleteMerch(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         merchService.deleteMerch(UUID.fromString(userId), orgId, id);
         return ResponseEntity.noContent().build();

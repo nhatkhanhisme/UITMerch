@@ -1,4 +1,5 @@
 package com.uitmerch.backend.campaign;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -19,19 +20,19 @@ public class CampaignContextController {
 
     @GetMapping("/customer/orders/{orderId}/campaign-context")
     @PreAuthorize("hasRole('CUSTOMER')")
-    public ApiResponse<CampaignReadService.OrderContext> customer(@RequestAttribute("userId") String user, @PathVariable UUID orderId) {
+    public ApiResponse<CampaignReadService.OrderContext> customer(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orderId) {
         return ApiResponse.success("Campaign context.", reads.customerOrder(UUID.fromString(user), orderId));
     }
 
     @GetMapping("/organizations/{orgId}/orders/{orderId}/campaign-context")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ApiResponse<CampaignReadService.OrderContext> organizer(@RequestAttribute("userId") String user, @PathVariable UUID orgId, @PathVariable UUID orderId) {
+    public ApiResponse<CampaignReadService.OrderContext> organizer(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId, @PathVariable UUID orderId) {
         return ApiResponse.success("Campaign context.", reads.organizationOrder(UUID.fromString(user), orgId, orderId));
     }
 
     @GetMapping("/organizations/{orgId}/campaigns/{campaignId}")
     @PreAuthorize("hasRole('ORGANIZER')")
-    public ApiResponse<CampaignResponse> detail(@RequestAttribute("userId") String user, @PathVariable UUID orgId, @PathVariable UUID campaignId) {
+    public ApiResponse<CampaignResponse> detail(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId, @PathVariable UUID campaignId) {
         return ApiResponse.success("Campaign.", reads.organizationDetail(UUID.fromString(user), orgId, campaignId));
     }
 }

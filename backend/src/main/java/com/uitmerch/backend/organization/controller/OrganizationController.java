@@ -1,4 +1,5 @@
 package com.uitmerch.backend.organization.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.model.PaginationMeta;
@@ -45,7 +46,7 @@ public class OrganizationController {
     })
     public ResponseEntity<ApiResponse<OrganizationResponse>> createOrganization(
         @Valid @RequestBody CreateOrganizationRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrganizationResponse response = organizationService.createOrganization(
             UUID.fromString(userId), request
@@ -66,7 +67,7 @@ public class OrganizationController {
     })
     public ResponseEntity<ApiResponse<java.util.List<OrganizationResponse>>> getOwnOrganizations(
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<OrganizationResponse> page = organizationService.getOwnOrganizations(UUID.fromString(userId), pageable);
         return ResponseEntity.ok(ApiResponse.success("Organizations retrieved.", page.getContent(), PaginationMeta.from(page)));
@@ -86,7 +87,7 @@ public class OrganizationController {
     public ResponseEntity<ApiResponse<OrganizationResponse>> updateOrganization(
         @PathVariable UUID id,
         @Valid @RequestBody UpdateOrganizationRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrganizationResponse response = organizationService.updateOrganization(
             UUID.fromString(userId), id, request

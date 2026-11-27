@@ -69,7 +69,7 @@ public class AdminController {
         @PathVariable UUID id,
         @Valid @RequestBody UpdateUserRoleRequest request
     ) {
-        UserSummaryResponse response = adminService.updateUserRole(id, request.getRole());
+        UserSummaryResponse response = adminService.updateUserRole(id, request.role());
         return ResponseEntity.ok(ApiResponse.success("User role updated.", response));
     }
 
@@ -126,7 +126,7 @@ public class AdminController {
         @PathVariable UUID id,
         @Valid @RequestBody UpdateOrganizationStatusRequest request
     ) {
-        OrganizationResponse response = adminService.updateOrganizationStatus(id, request.getStatus());
+        OrganizationResponse response = adminService.updateOrganizationStatus(id, request.status());
         return ResponseEntity.ok(ApiResponse.success("Organization status updated.", response));
     }
 

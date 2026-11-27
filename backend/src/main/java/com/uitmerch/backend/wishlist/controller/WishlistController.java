@@ -1,4 +1,5 @@
 package com.uitmerch.backend.wishlist.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.wishlist.dto.WishlistResponse;
@@ -34,7 +35,7 @@ public class WishlistController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
     public ResponseEntity<ApiResponse<WishlistResponse>> getWishlist(
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         return ResponseEntity.ok(
             ApiResponse.success("Wishlist retrieved.", wishlistService.getWishlist(UUID.fromString(userId)))
@@ -54,7 +55,7 @@ public class WishlistController {
     })
     public ResponseEntity<ApiResponse<WishlistResponse>> addItem(
         @PathVariable UUID merchId,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
             ApiResponse.success("Item added to wishlist.", wishlistService.addItem(UUID.fromString(userId), merchId))
@@ -73,7 +74,7 @@ public class WishlistController {
     })
     public ResponseEntity<Void> removeItem(
         @PathVariable UUID merchId,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         wishlistService.removeItem(UUID.fromString(userId), merchId);
         return ResponseEntity.noContent().build();

@@ -1,4 +1,5 @@
 package com.uitmerch.backend.auth.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.auth.dto.*;
 import com.uitmerch.backend.common.exception.ValidationException;
@@ -87,7 +88,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> verifyEmail(
             @Valid @RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest
     ) {
-        limitOtpSubmission(request.getEmail(), httpRequest);
+        limitOtpSubmission(request.email(), httpRequest);
         authService.verifyEmail(request);
         return ResponseEntity.ok(ApiResponse.success("Email verified successfully.", null));
     }
@@ -115,8 +116,8 @@ public class AuthController {
             throw new ValidationException("Too many login attempts. Please try again in 15 minutes.");
         }
         AuthResponse response = authService.login(request);
-        httpRequest.setAttribute("userId",response.getUserId().toString());
-        cookies.write(httpResponse,response.getRefreshToken());
+        httpRequest.setAttribute(AppConstants.RequestAttr.USER_ID,response.userId().toString());
+        cookies.write(httpResponse,response.refreshToken());
         return ResponseEntity.ok(ApiResponse.success("Login successful.", response));
     }
 
@@ -133,8 +134,8 @@ public class AuthController {
     ) {
         cookies.csrf(request);
         AuthResponse response = authService.refreshToken(cookies.refresh(request));
-        request.setAttribute("userId",response.getUserId().toString());
-        cookies.write(httpResponse,response.getRefreshToken());
+        request.setAttribute(AppConstants.RequestAttr.USER_ID,response.userId().toString());
+        cookies.write(httpResponse,response.refreshToken());
         return ResponseEntity.ok(ApiResponse.success("Tokens refreshed successfully.", response));
     }
 
@@ -151,7 +152,7 @@ public class AuthController {
         if (!rateLimiterService.isAllowed("resend-otp:" + ipUtil.extractClientIp(httpRequest), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)) {
             throw new ValidationException("Too many OTP requests. Please try again later.");
         }
-        authService.resendOtp(request.getEmail());
+        authService.resendOtp(request.email());
         return ResponseEntity.ok(ApiResponse.success("If your account is pending verification, a new code has been sent.", null));
     }
 
@@ -168,7 +169,7 @@ public class AuthController {
         if (!rateLimiterService.isAllowed("pwd-reset:" + ipUtil.extractClientIp(httpRequest), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)) {
             throw new ValidationException("Too many password-reset attempts. Please try again later.");
         }
-        authService.forgotPassword(request.getEmail());
+        authService.forgotPassword(request.email());
         return ResponseEntity.ok(ApiResponse.success("If the account exists, a reset code has been sent.", null));
     }
 
@@ -181,7 +182,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request, HttpServletRequest httpRequest
     ) {
-        limitOtpSubmission(request.getEmail(), httpRequest);
+        limitOtpSubmission(request.email(), httpRequest);
         authService.resetPassword(request);
         return ResponseEntity.ok(ApiResponse.success("Password reset successfully. You can now log in.", null));
     }

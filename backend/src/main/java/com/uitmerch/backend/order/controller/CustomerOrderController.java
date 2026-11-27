@@ -1,4 +1,5 @@
 package com.uitmerch.backend.order.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.model.OrderStatus;
@@ -45,7 +46,7 @@ public class CustomerOrderController {
     public ResponseEntity<ApiResponse<java.util.List<OrderResponse>>> getOrders(
         @RequestParam(required = false) OrderStatus status,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<OrderResponse> page = orderService.getCustomerOrders(UUID.fromString(userId), status, pageable);
         return ResponseEntity.ok(ApiResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
@@ -60,7 +61,7 @@ public class CustomerOrderController {
     })
     public ResponseEntity<ApiResponse<OrderResponse>> getOrder(
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.getCustomerOrder(UUID.fromString(userId), id);
         return ResponseEntity.ok(ApiResponse.success("Order retrieved.", order));
@@ -76,7 +77,7 @@ public class CustomerOrderController {
     })
     public ResponseEntity<ApiResponse<OrderResponse>> createInstantOrder(
         @Valid @RequestBody InstantOrderRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.createInstantOrder(UUID.fromString(userId), request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -97,7 +98,7 @@ public class CustomerOrderController {
     public ResponseEntity<ApiResponse<OrderResponse>> cancelOrder(
         @PathVariable UUID id,
         @Valid @RequestBody CancelOrderRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.cancelCustomerOrder(UUID.fromString(userId), id, request);
         return ResponseEntity.ok(ApiResponse.success("Order cancelled.", order));

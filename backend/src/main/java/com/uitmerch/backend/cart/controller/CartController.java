@@ -1,4 +1,5 @@
 package com.uitmerch.backend.cart.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.cart.dto.*;
 import com.uitmerch.backend.cart.service.CartService;
@@ -37,7 +38,7 @@ public class CartController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
     public ResponseEntity<ApiResponse<CartResponse>> getCart(
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         CartResponse cart = cartService.getCart(UUID.fromString(userId));
         return ResponseEntity.ok(ApiResponse.success("Cart retrieved.", cart));
@@ -57,7 +58,7 @@ public class CartController {
     })
     public ResponseEntity<ApiResponse<CartResponse>> addItem(
         @Valid @RequestBody AddCartItemRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         CartResponse cart = cartService.addItem(UUID.fromString(userId), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Item added to cart.", cart));
@@ -77,7 +78,7 @@ public class CartController {
     public ResponseEntity<ApiResponse<CartResponse>> updateItem(
         @PathVariable UUID itemId,
         @Valid @RequestBody UpdateCartItemRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         CartResponse cart = cartService.updateItem(UUID.fromString(userId), itemId, request);
         return ResponseEntity.ok(ApiResponse.success("Cart item updated.", cart));
@@ -95,7 +96,7 @@ public class CartController {
     })
     public ResponseEntity<Void> removeItem(
         @PathVariable UUID itemId,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         cartService.removeItem(UUID.fromString(userId), itemId);
         return ResponseEntity.noContent().build();
@@ -114,10 +115,10 @@ public class CartController {
     })
     public ResponseEntity<ApiResponse<List<OrderResponse>>> checkout(
         @RequestBody(required = false) CheckoutRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         if (request == null) {
-            request = new CheckoutRequest();
+            request = new CheckoutRequest(null, null, null, null, null);
         }
         List<OrderResponse> orders = cartService.checkout(UUID.fromString(userId), request);
         return ResponseEntity.status(HttpStatus.CREATED)

@@ -1,4 +1,5 @@
 package com.uitmerch.backend.user.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.user.dto.UpdateProfileRequest;
@@ -35,7 +36,7 @@ public class UserController {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
     public ResponseEntity<ApiResponse<UserProfileResponse>> getProfile(
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         return ResponseEntity.ok(ApiResponse.success("Profile retrieved.", userService.getProfile(UUID.fromString(userId))));
     }
@@ -52,7 +53,7 @@ public class UserController {
     })
     public ResponseEntity<ApiResponse<UserProfileResponse>> updateProfile(
         @Valid @RequestBody UpdateProfileRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         return ResponseEntity.ok(ApiResponse.success("Profile updated.", userService.updateProfile(UUID.fromString(userId), request)));
     }

@@ -1,4 +1,5 @@
 package com.uitmerch.backend.event.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.model.PaginationMeta;
@@ -49,7 +50,7 @@ public class EventController {
     public ResponseEntity<ApiResponse<EventResponse>> createEvent(
         @PathVariable UUID orgId,
         @Valid @RequestBody CreateEventRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         EventResponse response = eventService.createEvent(UUID.fromString(userId), orgId, request);
         return ResponseEntity
@@ -69,7 +70,7 @@ public class EventController {
     public ResponseEntity<ApiResponse<List<EventResponse>>> getOwnEvents(
         @PathVariable UUID orgId,
         @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<EventResponse> page = eventService.getOwnEvents(UUID.fromString(userId), orgId, pageable);
         return ResponseEntity.ok(
@@ -90,7 +91,7 @@ public class EventController {
     public ResponseEntity<ApiResponse<EventResponse>> getOwnEvent(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         EventResponse response = eventService.getOwnEvent(UUID.fromString(userId), orgId, id);
         return ResponseEntity.ok(ApiResponse.success("Event retrieved.", response));
@@ -111,7 +112,7 @@ public class EventController {
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody UpdateEventRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         EventResponse response = eventService.updateEvent(UUID.fromString(userId), orgId, id, request);
         return ResponseEntity.ok(ApiResponse.success("Event updated.", response));
@@ -129,7 +130,7 @@ public class EventController {
     public ResponseEntity<Void> deleteEvent(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         eventService.deleteEvent(UUID.fromString(userId), orgId, id);
         return ResponseEntity.noContent().build();
@@ -151,9 +152,9 @@ public class EventController {
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody AttachMerchRequest request,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
-        EventResponse response = eventService.attachMerch(UUID.fromString(userId), orgId, id, request.getMerchId());
+        EventResponse response = eventService.attachMerch(UUID.fromString(userId), orgId, id, request.merchId());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Merch attached to event.", response));
     }
 
@@ -171,7 +172,7 @@ public class EventController {
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @PathVariable UUID merchId,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         eventService.detachMerch(UUID.fromString(userId), orgId, id, merchId);
         return ResponseEntity.noContent().build();

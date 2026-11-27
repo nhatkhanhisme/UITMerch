@@ -1,4 +1,5 @@
 package com.uitmerch.backend.pickup;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.exception.RateLimitException;
 import com.uitmerch.backend.common.model.ApiResponse;
@@ -28,19 +29,19 @@ public class PickupController {
 
     @PostMapping("/customer/orders/{orderId}/pickup-token") @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Issue a 30-minute pickup credential; reissue invalidates the previous QR")
-    public ApiResponse<PickupService.IssuedToken> issue(@RequestAttribute("userId") String user, @PathVariable UUID orderId) {
+    public ApiResponse<PickupService.IssuedToken> issue(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orderId) {
         limit("pickup-issue:" + user, 20, 60);
         return ApiResponse.success("Pickup token issued.", pickup.issue(UUID.fromString(user), orderId));
     }
     @PostMapping("/organizations/{orgId}/orders/pickup/verify") @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "Verify a QR for your organization and matching pickup schedule without consuming it")
-    public ApiResponse<OrderResponse> verify(@RequestAttribute("userId") String user, @PathVariable UUID orgId, @Valid @RequestBody ScanRequest request) {
+    public ApiResponse<OrderResponse> verify(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId, @Valid @RequestBody ScanRequest request) {
         limit("pickup-scan:" + user, 120, 60);
         return ApiResponse.success("Pickup token valid.", pickup.verify(UUID.fromString(user), orgId, request.token(), request.pickupScheduleId()));
     }
     @PostMapping("/organizations/{orgId}/orders/pickup/checkin") @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "Consume a QR and complete its order atomically")
-    public ApiResponse<OrderResponse> checkIn(@RequestAttribute("userId") String user, @PathVariable UUID orgId, @Valid @RequestBody ScanRequest request) {
+    public ApiResponse<OrderResponse> checkIn(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId, @Valid @RequestBody ScanRequest request) {
         limit("pickup-scan:" + user, 120, 60);
         return ApiResponse.success("Pickup completed.", pickup.checkIn(UUID.fromString(user), orgId, request.token(), request.pickupScheduleId()));
     }

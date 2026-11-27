@@ -1,4 +1,5 @@
 package com.uitmerch.backend.analytics;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,7 +18,7 @@ public class AnalyticsController {
     private final AnalyticsService service;
     @GetMapping
     @Operation(summary = "Organization analytics; current order status grouped by creation date, separate paid value")
-    public ApiResponse<AnalyticsResponse> report(@RequestAttribute("userId") String user, @PathVariable UUID orgId,
+    public ApiResponse<AnalyticsResponse> report(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ApiResponse.success("Analytics.", service.report(UUID.fromString(user), orgId, from, to));

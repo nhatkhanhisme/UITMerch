@@ -1,4 +1,5 @@
 package com.uitmerch.backend.common.security;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.service.*;
@@ -21,12 +22,12 @@ public class ImageUploadController {
     @Value("${app.storage.avatar-bucket:avatars}") private String avatarBucket;
     @Value("${app.storage.organization-bucket:org-assets}") private String orgBucket;
     @PostMapping("/avatar") @PreAuthorize("isAuthenticated()")
-    public ApiResponse<FileUploadResponse> avatar(@RequestAttribute("userId") String actor,@RequestParam MultipartFile file) {
+    public ApiResponse<FileUploadResponse> avatar(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@RequestParam MultipartFile file) {
         limit(actor);
         return ApiResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),avatarBucket,UUID.fromString(actor).toString()));
     }
     @PostMapping("/organizations/{id}/{kind}") @PreAuthorize("hasRole('ORGANIZER')")
-    public ApiResponse<FileUploadResponse> organization(@RequestAttribute("userId") String actor,@PathVariable UUID id,@PathVariable String kind,@RequestParam MultipartFile file) {
+    public ApiResponse<FileUploadResponse> organization(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@PathVariable UUID id,@PathVariable String kind,@RequestParam MultipartFile file) {
         if(!Set.of("logo","cover","merch","events").contains(kind)) throw new ValidationException("Invalid image purpose.");
         organizations.findByIdAndOwnerId(id,UUID.fromString(actor)).orElseThrow(()->new ResourceNotFoundException("Organization not found for this account."));
         limit(actor);
