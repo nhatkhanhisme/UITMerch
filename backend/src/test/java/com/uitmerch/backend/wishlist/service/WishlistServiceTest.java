@@ -72,8 +72,8 @@ class WishlistServiceTest {
 
         var response = wishlistService.getWishlist(userId);
 
-        assertThat(response.getItems()).hasSize(1);
-        assertThat(response.getId()).isEqualTo(wishlistId);
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.id()).isEqualTo(wishlistId);
     }
 
     @Test
@@ -85,7 +85,7 @@ class WishlistServiceTest {
 
         var response = wishlistService.getWishlist(userId);
 
-        assertThat(response.getItems()).isEmpty();
+        assertThat(response.items()).isEmpty();
         verify(wishlistRepository).save(any());
     }
 

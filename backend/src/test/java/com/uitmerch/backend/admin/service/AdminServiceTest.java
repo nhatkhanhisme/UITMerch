@@ -75,7 +75,7 @@ class AdminServiceTest {
 
         var page = adminService.listUsers("ORGANIZER", Pageable.unpaged());
 
-        assertThat(page.getContent().get(0).getRole()).isEqualTo(UserRole.ORGANIZER);
+        assertThat(page.getContent().get(0).role()).isEqualTo(UserRole.ORGANIZER);
     }
 
     @Test
@@ -95,7 +95,7 @@ class AdminServiceTest {
 
         UserSummaryResponse response = adminService.updateUserRole(userId, UserRole.ORGANIZER);
 
-        assertThat(response.getRole()).isEqualTo(UserRole.ORGANIZER);
+        assertThat(response.role()).isEqualTo(UserRole.ORGANIZER);
         verify(userRepository).save(u);
     }
 

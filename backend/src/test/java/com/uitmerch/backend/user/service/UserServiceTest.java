@@ -44,9 +44,9 @@ class UserServiceTest {
 
         UserProfileResponse response = userService.getProfile(userId);
 
-        assertThat(response.getId()).isEqualTo(userId);
-        assertThat(response.getEmail()).isEqualTo("u@uit.edu.vn");
-        assertThat(response.getFullName()).isEqualTo("Nguyen Van A");
+        assertThat(response.id()).isEqualTo(userId);
+        assertThat(response.email()).isEqualTo("u@uit.edu.vn");
+        assertThat(response.fullName()).isEqualTo("Nguyen Van A");
     }
 
     @Test
@@ -65,8 +65,7 @@ class UserServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(u));
         when(userRepository.save(u)).thenReturn(u);
 
-        UpdateProfileRequest req = new UpdateProfileRequest();
-        req.setFullName("Tran Thi B");
+        UpdateProfileRequest req = new UpdateProfileRequest("Tran Thi B", null, null, null);
         // phone, address, avatarUrl not set — should remain unchanged
 
         userService.updateProfile(userId, req);
@@ -82,11 +81,7 @@ class UserServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(u));
         when(userRepository.save(u)).thenReturn(u);
 
-        UpdateProfileRequest req = new UpdateProfileRequest();
-        req.setFullName("New Name");
-        req.setPhone("0999999999");
-        req.setAddress("New Address");
-        req.setAvatarUrl("https://example.com/avatar.jpg");
+        UpdateProfileRequest req = new UpdateProfileRequest("New Name", "0999999999", "New Address", "https://example.com/avatar.jpg");
 
         userService.updateProfile(userId, req);
 
@@ -100,7 +95,7 @@ class UserServiceTest {
     void updateProfile_userNotFound_throwsResourceNotFound() {
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.updateProfile(userId, new UpdateProfileRequest()))
+        assertThatThrownBy(() -> userService.updateProfile(userId, new UpdateProfileRequest(null, null, null, null)))
             .isInstanceOf(ResourceNotFoundException.class);
     }
 }

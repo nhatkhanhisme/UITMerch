@@ -55,7 +55,7 @@ class PopularMerchReadTest {
         var result = service.getPopularMerch();
         verify(images).findByMerchIdInOrderByPosition(imageIds.capture());
         assertThat(result).hasSize(10);
-        assertThat(imageIds.getValue()).containsExactlyElementsOf(result.stream().map(value -> value.getId()).toList());
+        assertThat(imageIds.getValue()).containsExactlyElementsOf(result.stream().map(value -> value.id()).toList());
     }
 
     @Test

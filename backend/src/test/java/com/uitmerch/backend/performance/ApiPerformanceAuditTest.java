@@ -108,8 +108,7 @@ class ApiPerformanceAuditTest {
             .fullName("Performance User").passwordHash(hash).role(role).isVerified(verified).build());
     }
     String token(User u) {
-        LoginRequest r = new LoginRequest(); r.setEmail(u.getEmail()); r.setPassword("Password1");
-        return auth.login(r).getToken();
+        return auth.login(new LoginRequest(u.getEmail(), "Password1")).token();
     }
     Organization organization() {
         return organizations.save(Organization.builder().ownerId(organizer.getId())
@@ -183,8 +182,7 @@ class ApiPerformanceAuditTest {
                 User u = user(UserRole.CUSTOMER, !p.endsWith("verify-email") && !p.endsWith("resend-otp"));
                 if (p.endsWith("/login")) body = Map.of("email",u.getEmail(),"password","Password1");
                 else if (p.endsWith("/refresh")) {
-                    LoginRequest lr = new LoginRequest(); lr.setEmail(u.getEmail()); lr.setPassword("Password1");
-                    body = Map.of("refreshToken",auth.login(lr).getRefreshToken());
+                    body = Map.of("refreshToken", auth.login(new LoginRequest(u.getEmail(), "Password1")).refreshToken());
                 } else if (p.endsWith("/logout")) t=token(u);
                 else if (p.endsWith("verify-email") || p.endsWith("reset-password")) {
                     otps.save(OtpToken.builder().user(u).otpCode("123456").passwordReset(p.endsWith("reset-password"))

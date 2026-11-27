@@ -69,17 +69,14 @@ class PostgresRegressionTest {
             .role(UserRole.CUSTOMER).isVerified(verified).build());
     }
     private LoginRequest credentials(User user) {
-        LoginRequest request = new LoginRequest();
-        request.setEmail(user.getEmail()); request.setPassword("Password1");
-        return request;
+        return new LoginRequest(user.getEmail(), "Password1");
     }
     @Test
     void wrongOtpAttemptsCommitEvenWhenVerificationThrows() {
         User user = user(false);
         OtpToken otp = otps.save(OtpToken.builder().user(user).otpCode("123456")
             .expiresAt(LocalDateTime.now().plusMinutes(15)).build());
-        VerifyEmailRequest request = new VerifyEmailRequest();
-        request.setEmail(user.getEmail()); request.setOtpCode("654321");
+        VerifyEmailRequest request = new VerifyEmailRequest(user.getEmail(), "654321");
         for (int i = 0; i < 5; i++) {
             assertThatThrownBy(() -> auth.verifyEmail(request)).isInstanceOf(InvalidOtpException.class);
         }
@@ -88,14 +85,14 @@ class PostgresRegressionTest {
         assertThat(persisted.getLockedUntil()).isAfter(LocalDateTime.now());
         auth.resendOtp(user.getEmail());
         assertThat(otps.findById(otp.getId())).isPresent();
-        request.setOtpCode("123456");
-        assertThatThrownBy(() -> auth.verifyEmail(request)).isInstanceOf(InvalidOtpException.class);
+        VerifyEmailRequest expired = new VerifyEmailRequest(user.getEmail(), "123456");
+        assertThatThrownBy(() -> auth.verifyEmail(expired)).isInstanceOf(InvalidOtpException.class);
         assertThat(users.findById(user.getId()).orElseThrow().isVerified()).isFalse();
     }
     @Test
     void deactivatedAccountCannotRefreshExistingToken() {
         User user = user(true);
-        String refresh = auth.login(credentials(user)).getRefreshToken();
+        String refresh = auth.login(credentials(user)).refreshToken();
         user.setActive(false); users.save(user);
         assertThatThrownBy(() -> auth.refreshToken(refresh)).isInstanceOf(AuthenticationException.class);
     }
@@ -123,16 +120,10 @@ class PostgresRegressionTest {
             .status(MerchItemStatus.PUBLISHED).build());
     }
     private com.uitmerch.backend.order.dto.InstantOrderRequest purchase(UUID id, int quantity) {
-        var request = new com.uitmerch.backend.order.dto.InstantOrderRequest();
-        request.setRequestId(UUID.randomUUID());request.setMerchId(id); request.setQuantity(quantity); return request;
+        return new com.uitmerch.backend.order.dto.InstantOrderRequest(UUID.randomUUID(), id, quantity, null);
     }
     private com.uitmerch.backend.order.dto.GuestOrderRequest publicPurchase(UUID id) {
-        var request = new com.uitmerch.backend.order.dto.GuestOrderRequest();
-        request.setRequestId(UUID.randomUUID());
-        var item = new com.uitmerch.backend.order.dto.GuestOrderItemRequest();
-        item.setMerchId(id); item.setQuantity(1);
-        request.setItems(List.of(item)); request.setGuestName("Student"); request.setGuestPhone("0901234567");
-        request.setGuestEmail("receipt@uit.edu.vn"); return request;
+        return new com.uitmerch.backend.order.dto.GuestOrderRequest(UUID.randomUUID(), null, List.of(new com.uitmerch.backend.order.dto.GuestOrderItemRequest(id, 1)), "Student", "0901234567", null, "receipt@uit.edu.vn", null);
     }
     private List<Boolean> parallel(int count, Runnable action) throws Exception {
         try (var executor = java.util.concurrent.Executors.newFixedThreadPool(count)) {
@@ -153,25 +144,25 @@ class PostgresRegressionTest {
     void parallelRefreshConsumesCredentialOnceAndLogoutRevokesItsSession() throws Exception {
         User user = user(true);
         var login = auth.login(credentials(user));
-        List<Boolean> results = parallel(2, () -> auth.refreshToken(login.getRefreshToken()));
+        List<Boolean> results = parallel(2, () -> auth.refreshToken(login.refreshToken()));
         assertThat(results).containsExactlyInAnyOrder(true, false);
         // Rotation preserves session access credentials; logout must revoke all refresh capability.
-        auth.logout(login.getToken());
+        auth.logout(login.token());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/customer/orders")
-            .header("Authorization", "Bearer " + login.getToken())).andExpect(status().isUnauthorized());
-        assertThatThrownBy(() -> auth.refreshToken(login.getRefreshToken())).isInstanceOf(AuthenticationException.class);
+            .header("Authorization", "Bearer " + login.token())).andExpect(status().isUnauthorized());
+        assertThatThrownBy(() -> auth.refreshToken(login.refreshToken())).isInstanceOf(AuthenticationException.class);
     }
     @Test
     void resetAttemptsCommitAndCodesStayBoundToTheirPurpose() {
         User user = user(true);
         OtpToken otp = otps.save(OtpToken.builder().user(user).otpCode("123456").passwordReset(true)
             .expiresAt(LocalDateTime.now().plusMinutes(15)).build());
-        var verification = new VerifyEmailRequest(); verification.setEmail(user.getEmail()); verification.setOtpCode("123456");
+        var verification = new VerifyEmailRequest(user.getEmail(), "123456");
         assertThatThrownBy(() -> auth.verifyEmail(verification)).isInstanceOf(InvalidOtpException.class);
-        var reset = new ResetPasswordRequest(); reset.setEmail(user.getEmail()); reset.setOtpCode("000000"); reset.setNewPassword("NewPassword1");
+        var reset = new ResetPasswordRequest(user.getEmail(), "000000", "NewPassword1");
         assertThatThrownBy(() -> auth.resetPassword(reset)).isInstanceOf(InvalidOtpException.class);
         assertThat(otps.findById(otp.getId()).orElseThrow().getAttemptCount()).isEqualTo(1);
-        reset.setOtpCode("123456"); auth.resetPassword(reset);
+        auth.resetPassword(new ResetPasswordRequest(user.getEmail(), "123456", "NewPassword1"));
         assertThat(users.findById(user.getId()).orElseThrow().getAuthVersion()).isEqualTo(1);
         assertThat(otps.findById(otp.getId()).orElseThrow().isUsed()).isTrue();
     }
@@ -180,36 +171,35 @@ class PostgresRegressionTest {
         User user = user(true); var login = auth.login(credentials(user));
         otps.save(OtpToken.builder().user(user).otpCode("123456").passwordReset(true)
             .expiresAt(LocalDateTime.now().plusMinutes(15)).build());
-        var reset = new ResetPasswordRequest(); reset.setEmail(user.getEmail()); reset.setOtpCode("123456"); reset.setNewPassword("NewPassword1");
-        auth.resetPassword(reset);
-        assertThatThrownBy(() -> auth.refreshToken(login.getRefreshToken())).isInstanceOf(AuthenticationException.class);
+        auth.resetPassword(new ResetPasswordRequest(user.getEmail(), "123456", "NewPassword1"));
+        assertThatThrownBy(() -> auth.refreshToken(login.refreshToken())).isInstanceOf(AuthenticationException.class);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/customer/orders")
-            .header("Authorization", "Bearer " + login.getToken())).andExpect(status().isUnauthorized());
+            .header("Authorization", "Bearer " + login.token())).andExpect(status().isUnauthorized());
         User another = user(true); var second = auth.login(credentials(another));
         admin.updateUserRole(another.getId(), UserRole.ORGANIZER);
-        assertThatThrownBy(() -> auth.refreshToken(second.getRefreshToken())).isInstanceOf(AuthenticationException.class);
+        assertThatThrownBy(() -> auth.refreshToken(second.refreshToken())).isInstanceOf(AuthenticationException.class);
         var third = auth.login(credentials(users.findById(another.getId()).orElseThrow()));
         admin.setUserActive(another.getId(), false);
-        assertThatThrownBy(() -> auth.refreshToken(third.getRefreshToken())).isInstanceOf(AuthenticationException.class);
+        assertThatThrownBy(() -> auth.refreshToken(third.refreshToken())).isInstanceOf(AuthenticationException.class);
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/public/merch")
-            .header("Authorization", "Bearer " + third.getToken())).andExpect(status().isUnauthorized());
+            .header("Authorization", "Bearer " + third.token())).andExpect(status().isUnauthorized());
     }
     @Test
     void refreshTokensCannotAuthorizeRestAndPublicCheckoutUsesVerifiedIdentity() throws Exception {
         var org = organization(); var item = product(org, 5); User user = user(true);
         var login = auth.login(credentials(user)); String body = json.writeValueAsString(publicPurchase(item.getId()));
-        mvc.perform(post("/api/v1/public/orders").header("Authorization", "Bearer " + login.getRefreshToken())
+        mvc.perform(post("/api/v1/public/orders").header("Authorization", "Bearer " + login.refreshToken())
             .contentType("application/json").content(body)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/public/orders").header("Authorization", "Bearer malformed")
             .contentType("application/json").content(body)).andExpect(status().isUnauthorized());
-        String linked = mvc.perform(post("/api/v1/public/orders").header("Authorization", "Bearer " + login.getToken())
+        String linked = mvc.perform(post("/api/v1/public/orders").header("Authorization", "Bearer " + login.token())
             .contentType("application/json").content(body)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         UUID linkedId = UUID.fromString(json.readTree(linked).at("/data/0/id").asText());
         assertThat(orderRepository.findById(linkedId).orElseThrow().getUserId()).isEqualTo(user.getId());
         mvc.perform(post("/api/v1/public/orders").contentType("application/json").content(body))
             .andExpect(status().isUnauthorized());
         User owner = users.findById(org.getOwnerId()).orElseThrow();
-        String organizerToken = auth.login(credentials(owner)).getToken();
+        String organizerToken = auth.login(credentials(owner)).token();
         mvc.perform(post("/api/v1/public/orders").header("Authorization", "Bearer " + organizerToken)
             .contentType("application/json").content(body)).andExpect(status().isForbidden());
         assertThat(merchandise.findById(item.getId()).orElseThrow().getStock()).isEqualTo(4);
@@ -217,8 +207,8 @@ class PostgresRegressionTest {
     @Test
     void parallelCancellationsRestoreStockOnce() throws Exception {
         var org = organization(); var item = product(org, 5); User user = user(true);
-        UUID order = orders.createInstantOrder(user.getId(), purchase(item.getId(), 2)).getId();
-        var request = new com.uitmerch.backend.order.dto.CancelOrderRequest(); request.setCancelReason("Changed mind");
+        UUID order = orders.createInstantOrder(user.getId(), purchase(item.getId(), 2)).id();
+        var request = new com.uitmerch.backend.order.dto.CancelOrderRequest("Changed mind", null);
         assertThat(parallel(2, () -> orders.cancelCustomerOrder(user.getId(), order, request)))
             .containsExactlyInAnyOrder(true, false);
         assertThat(merchandise.findById(item.getId()).orElseThrow().getStock()).isEqualTo(5);
@@ -227,8 +217,8 @@ class PostgresRegressionTest {
     @Test
     void cancellationAndConfirmationCannotBothWin() throws Exception {
         var org = organization(); var item = product(org, 5); User user = user(true);
-        UUID order = orders.createInstantOrder(user.getId(), purchase(item.getId(), 1)).getId();
-        var request = new com.uitmerch.backend.order.dto.CancelOrderRequest(); request.setCancelReason("Changed mind");
+        UUID order = orders.createInstantOrder(user.getId(), purchase(item.getId(), 1)).id();
+        var request = new com.uitmerch.backend.order.dto.CancelOrderRequest("Changed mind", null);
         try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
             var start = new java.util.concurrent.CountDownLatch(1);
             var cancel = executor.submit(() -> { start.await(); try { orders.cancelCustomerOrder(user.getId(), order, request); return true; } catch (ValidationException e) { return false; } });
@@ -253,7 +243,7 @@ class PostgresRegressionTest {
         var editReady = new java.util.concurrent.CountDownLatch(1); var release = new java.util.concurrent.CountDownLatch(1);
         try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
             var edit = executor.submit(() -> transaction.executeWithoutResult(tx -> {
-                var request = new com.uitmerch.backend.merch.dto.UpdateMerchRequest(); request.setDescription("Updated description");
+                var request = new com.uitmerch.backend.merch.dto.UpdateMerchRequest(null, "Updated description", null, null, null, null, null);
                 merchService.updateMerch(org.getOwnerId(), org.getId(), item.getId(), request);
                 editReady.countDown();
                 try { if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("Test release timed out"); }
@@ -276,9 +266,9 @@ class PostgresRegressionTest {
         var result = orders.createOrdersFromCart(user.getId(), null, List.of(a, b), null, null, null, null);
         assertThat(result).hasSize(2);
         for (var order : result) {
-            assertThat(orderRepository.findById(order.getId())).isPresent();
-            assertThat(orderItems.findByOrderId(order.getId())).hasSize(1);
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE related_order_id = ?", Integer.class, order.getId())).isEqualTo(2);
+            assertThat(orderRepository.findById(order.id())).isPresent();
+            assertThat(orderItems.findByOrderId(order.id())).hasSize(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE related_order_id = ?", Integer.class, order.id())).isEqualTo(2);
         }
         assertThat(merchandise.findById(first.getId()).orElseThrow().getStock()).isEqualTo(4);
         assertThat(merchandise.findById(second.getId()).orElseThrow().getStock()).isEqualTo(3);
@@ -310,8 +300,8 @@ class PostgresRegressionTest {
             .title("Regression event").status(EventStatus.PUBLISHED).build());
         eventMerch.save(com.uitmerch.backend.event.entity.EventMerch.builder().eventId(event.getId()).merchId(published.getId()).build());
         eventMerch.save(com.uitmerch.backend.event.entity.EventMerch.builder().eventId(event.getId()).merchId(draft.getId()).build());
-        assertThat(events.getPublicEvent(event.getId()).getMerch()).extracting(com.uitmerch.backend.merch.dto.MerchResponse::getId).containsExactly(published.getId());
-        assertThat(events.getOwnEvent(org.getOwnerId(), org.getId(), event.getId()).getMerch()).hasSize(2);
+        assertThat(events.getPublicEvent(event.getId()).merch()).extracting(com.uitmerch.backend.merch.dto.MerchResponse::id).containsExactly(published.getId());
+        assertThat(events.getOwnEvent(org.getOwnerId(), org.getId(), event.getId()).merch()).hasSize(2);
         // Keep a published row while disabling its org, to verify query-time enforcement independently of archival.
         org.setStatus(OrganizationStatus.INACTIVE); organizations.save(org);
         assertThat(merchandise.findPublicByIds(List.of(published.getId()))).isEmpty();
@@ -322,23 +312,22 @@ class PostgresRegressionTest {
     @Test
     void pickupRejectsDuplicateIdsNullIdsAndPastDates() {
         var org = organization(); var item = product(org, 5); User user = user(true);
-        UUID id = orders.createInstantOrder(user.getId(), purchase(item.getId(), 1)).getId();
+        UUID id = orders.createInstantOrder(user.getId(), purchase(item.getId(), 1)).id();
         orders.updateOrderStatus(org.getOwnerId(), org.getId(), id, OrderStatus.CONFIRMED);
-        var request = new com.uitmerch.backend.order.dto.PickupScheduleRequest();
-        request.setPickupDate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1));
-        request.setPickupTimeSlot("08:00-10:00"); request.setLocation("UIT"); request.setOrderIds(List.of(id, id));
-        assertThatThrownBy(() -> orders.createPickupSchedule(org.getOwnerId(), org.getId(), request)).isInstanceOf(ValidationException.class);
-        request.setOrderIds(Arrays.asList(id, null));
-        assertThatThrownBy(() -> orders.createPickupSchedule(org.getOwnerId(), org.getId(), request)).isInstanceOf(ValidationException.class);
-        request.setOrderIds(List.of(id)); request.setPickupDate(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).minusDays(1));
-        assertThatThrownBy(() -> orders.createPickupSchedule(org.getOwnerId(), org.getId(), request)).isInstanceOf(ValidationException.class);
+        var date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var req1 = new com.uitmerch.backend.order.dto.PickupScheduleRequest(date.plusDays(1), "08:00-10:00", "UIT", null, List.of(id, id));
+        assertThatThrownBy(() -> orders.createPickupSchedule(org.getOwnerId(), org.getId(), req1)).isInstanceOf(ValidationException.class);
+        var req2 = new com.uitmerch.backend.order.dto.PickupScheduleRequest(date.plusDays(1), "08:00-10:00", "UIT", null, Arrays.asList(id, null));
+        assertThatThrownBy(() -> orders.createPickupSchedule(org.getOwnerId(), org.getId(), req2)).isInstanceOf(ValidationException.class);
+        var req3 = new com.uitmerch.backend.order.dto.PickupScheduleRequest(date.minusDays(1), "08:00-10:00", "UIT", null, List.of(id));
+        assertThatThrownBy(() -> orders.createPickupSchedule(org.getOwnerId(), org.getId(), req3)).isInstanceOf(ValidationException.class);
         assertThat(orderRepository.findById(id).orElseThrow().getStatus()).isEqualTo(OrderStatus.CONFIRMED);
     }
     @Test
     void revokedSessionsStopReceivingLiveNotifications() {
         User user = user(true); var login = auth.login(credentials(user));
-        streams.add(user.getId(), jwt.getSessionIdFromToken(login.getToken()), user.getAuthVersion(), jwt.getExpiryFromToken(login.getToken()));
-        auth.logout(login.getToken());
+        streams.add(user.getId(), jwt.getSessionIdFromToken(login.token()), user.getAuthVersion(), jwt.getExpiryFromToken(login.token()));
+        auth.logout(login.token());
         streams.send(user.getId(), Map.of("private", "order update"));
         var connected = (Map<?, ?>) org.springframework.test.util.ReflectionTestUtils.getField(streams, "emitters");
         assertThat(connected.containsKey(user.getId())).isFalse();
@@ -354,13 +343,13 @@ class PostgresRegressionTest {
     void popularityReflectsStockChangesAndArchivalImmediately() {
         product(organization(), 5);
         var popular = merchService.getPopularMerch();
-        var selected = popular.stream().filter(m -> m.getStock() > 0).findFirst().orElseThrow();
-        transaction.executeWithoutResult(tx -> merchandise.deductStock(selected.getId(), 1));
-        assertThat(merchService.getPopularMerch().stream().filter(m -> m.getId().equals(selected.getId())).findFirst().orElseThrow().getStock())
-            .isEqualTo(selected.getStock() - 1);
-        var org = organizations.findById(selected.getOrgId()).orElseThrow();
-        merchService.deleteMerch(org.getOwnerId(), org.getId(), selected.getId());
-        assertThat(merchService.getPopularMerch()).noneMatch(m -> m.getId().equals(selected.getId()));
+        var selected = popular.stream().filter(m -> m.stock() > 0).findFirst().orElseThrow();
+        transaction.executeWithoutResult(tx -> merchandise.deductStock(selected.id(), 1));
+        assertThat(merchService.getPopularMerch().stream().filter(m -> m.id().equals(selected.id())).findFirst().orElseThrow().stock())
+            .isEqualTo(selected.stock() - 1);
+        var org = organizations.findById(selected.orgId()).orElseThrow();
+        merchService.deleteMerch(org.getOwnerId(), org.getId(), selected.id());
+        assertThat(merchService.getPopularMerch()).noneMatch(m -> m.id().equals(selected.id()));
     }
     @Test
     void vectorSearchFiltersEligibilityBeforeLimitingResults() {
@@ -396,7 +385,7 @@ class PostgresRegressionTest {
     @Test
     void expiredAccessHeaderDoesNotPreventRefreshAndLogoutRejectsMissingCredentials() throws Exception {
         User user = user(true); var login = auth.login(credentials(user));
-        String sessionId = jwt.getSessionIdFromToken(login.getToken());
+        String sessionId = jwt.getSessionIdFromToken(login.token());
         String expired;
         long expiry = jwt.getAccessTokenExpiration();
         try {
@@ -405,9 +394,9 @@ class PostgresRegressionTest {
         } finally { org.springframework.test.util.ReflectionTestUtils.setField(jwt, "accessTokenExpiration", expiry); }
         var csrfResponse=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/auth/csrf")).andReturn().getResponse();
         String csrfToken=json.readTree(csrfResponse.getContentAsString()).path("data").path("csrfToken").asText();
-        mvc.perform(post("/api/v1/auth/refresh").cookie(new jakarta.servlet.http.Cookie("uitmerch-refresh",login.getRefreshToken()),
+        mvc.perform(post("/api/v1/auth/refresh").cookie(new jakarta.servlet.http.Cookie("uitmerch-refresh",login.refreshToken()),
                 new jakarta.servlet.http.Cookie("uitmerch-csrf",csrfToken)).header("X-CSRF-TOKEN",csrfToken).header("Authorization", "Bearer " + expired)
-            .contentType("application/json").content(json.writeValueAsString(Map.of("refreshToken", login.getRefreshToken()))))
+            .contentType("application/json").content(json.writeValueAsString(Map.of("refreshToken", login.refreshToken()))))
             .andExpect(status().isOk());
         mvc.perform(post("/api/v1/auth/logout")).andExpect(status().isForbidden());
     }

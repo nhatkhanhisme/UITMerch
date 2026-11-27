@@ -63,8 +63,8 @@ abstract class BackendFeatureTest {
             .stock(stock).price(new BigDecimal("100000")).status(MerchItemStatus.PUBLISHED).build());
     }
     String token(User user) {
-        LoginRequest login = new LoginRequest(); login.setEmail(user.getEmail()); login.setPassword("Password1");
-        return auth.login(login).getToken();
+        LoginRequest login = new LoginRequest(user.getEmail(), "Password1");
+        return auth.login(login).token();
     }
     void drain() {
         for (int i = 0; i < 200; i++) if (!dispatcher.dispatchNext()) return;

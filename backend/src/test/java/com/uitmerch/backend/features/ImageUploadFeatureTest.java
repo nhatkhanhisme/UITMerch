@@ -28,7 +28,7 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
         mvc.perform(multipart(route).file(file).header("Authorization","Bearer "+token(user(UserRole.ORGANIZER)))).andExpect(status().isNotFound());
         verifyNoInteractions(storage);
         when(storage.uploadFile(any(),eq("org-assets"),eq("organizations/"+org.getId()+"/logo")))
-            .thenReturn(FileUploadResponse.builder().fileUrl("https://storage.example.test/image.png").build());
+            .thenReturn(new FileUploadResponse(null, "https://storage.example.test/image.png", null, null));
         mvc.perform(multipart(route).file(file).header("Authorization","Bearer "+token(owner))).andExpect(status().isOk());
         verify(storage).uploadFile(isA(SafeImageFile.class),eq("org-assets"),eq("organizations/"+org.getId()+"/logo"));
     }
@@ -43,7 +43,7 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
         when(storage.uploadFile(any(),eq("avatars"),eq(customer.getId().toString()))).thenAnswer(call->{
             SafeImageFile image=call.getArgument(0);assertThat(new String(image.getBytes(),java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
             assertThat(image.getContentType()).isEqualTo("image/png");
-            return FileUploadResponse.builder().fileUrl("https://storage.example.test/image.png").build();
+            return new FileUploadResponse(null, "https://storage.example.test/image.png", null, null);
         });
         mvc.perform(multipart("/api/v1/uploads/avatar").file(new MockMultipartFile("file","../../image.html","image/png",source.toByteArray()))
             .header("Authorization","Bearer "+access)).andExpect(status().isOk());

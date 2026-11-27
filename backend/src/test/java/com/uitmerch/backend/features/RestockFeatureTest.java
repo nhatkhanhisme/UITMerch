@@ -25,7 +25,7 @@ class RestockFeatureTest extends BackendFeatureTest {
     @Autowired AnnouncementRepository announcements;
     @Autowired OrderService orders;
     private void stock(com.uitmerch.backend.organization.entity.Organization org, UUID id, int quantity) {
-        UpdateMerchRequest request = new UpdateMerchRequest(); request.setStock(quantity);
+        UpdateMerchRequest request = new UpdateMerchRequest(null, null, null, quantity, null, null, null);
         merchandise.updateMerch(org.getOwnerId(), org.getId(), id, request);
     }
     private long alerts(UUID userId) {
@@ -73,10 +73,10 @@ class RestockFeatureTest extends BackendFeatureTest {
     @Test void cancellationRestoresStockAndNotifiesOnceDespiteConcurrentCancel() throws Exception {
         var org = organization(); var item = product(org, 1); var a = user(UserRole.CUSTOMER);
         restock.subscribe(a.getId(), item.getId(), false);
-        InstantOrderRequest purchase = new InstantOrderRequest(); purchase.setRequestId(UUID.randomUUID()); purchase.setMerchId(item.getId()); purchase.setQuantity(1);
+        InstantOrderRequest purchase = new InstantOrderRequest(UUID.randomUUID(), item.getId(), 1, null);
         var order = orders.createInstantOrder(a.getId(), purchase);
-        CancelOrderRequest cancel = new CancelOrderRequest(); cancel.setCancelReason("Changed mind");
-        assertThat(parallel(2, () -> orders.cancelCustomerOrder(a.getId(), order.getId(), cancel))).containsExactlyInAnyOrder(true, false);
+        CancelOrderRequest cancel = new CancelOrderRequest("Changed mind", null);
+        assertThat(parallel(2, () -> orders.cancelCustomerOrder(a.getId(), order.id(), cancel))).containsExactlyInAnyOrder(true, false);
         drain(); assertThat(alerts(a.getId())).isEqualTo(1);
         assertThat(merch.findById(item.getId()).orElseThrow().getStock()).isEqualTo(1);
     }

@@ -113,13 +113,11 @@ class OrderServiceTest {
         when(orderRepository.save(any())).thenReturn(savedOrder);
         when(orderItemRepository.save(any())).thenReturn(savedItem);
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(2);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 2, null);
 
         OrderResponse response = orderService.createInstantOrder(userId, req);
 
-        assertThat(response.getOrgId()).isEqualTo(orgId);
+        assertThat(response.orgId()).isEqualTo(orgId);
         verify(merchItemRepository).deductStock(merchId, 2);
     }
 
@@ -129,9 +127,7 @@ class OrderServiceTest {
         when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(merch));
         when(merchItemRepository.deductStock(eq(merchId), eq(1))).thenReturn(0); // another thread won
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 1, null);
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -142,9 +138,7 @@ class OrderServiceTest {
     void createInstantOrder_outOfStock_throwsValidation() {
         when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(publishedMerch(1)));
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(5); // more than stock
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 5, null); // more than stock
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -164,9 +158,7 @@ class OrderServiceTest {
 
         when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(draft));
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 1, null);
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -177,9 +169,7 @@ class OrderServiceTest {
     void createInstantOrder_merchNotFound_throwsResourceNotFound() {
         when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.empty());
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 1, null);
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -259,7 +249,7 @@ class OrderServiceTest {
 
         OrderResponse response = orderService.getCustomerOrder(userId, orderId);
 
-        assertThat(response.getId()).isEqualTo(orderId);
+        assertThat(response.id()).isEqualTo(orderId);
     }
 
     @Test
@@ -284,9 +274,7 @@ class OrderServiceTest {
     // ── cancelCustomerOrder ──────────────────────────────────────────────────
 
     private CancelOrderRequest cancelRequest() {
-        CancelOrderRequest req = new CancelOrderRequest();
-        req.setCancelReason("Tôi đặt nhầm sản phẩm / số lượng");
-        return req;
+        return new CancelOrderRequest("Tôi đặt nhầm sản phẩm / số lượng", null);
     }
 
     @Test
@@ -367,15 +355,9 @@ class OrderServiceTest {
 
     @Test
     void createGuestOrder_insufficientStock_throwsBeforeCreatingOrder() {
-        GuestOrderItemRequest item = new GuestOrderItemRequest();
-        item.setMerchId(merchId);
-        item.setQuantity(99);
+        GuestOrderItemRequest item = new GuestOrderItemRequest(merchId, 99);
 
-        GuestOrderRequest req = new GuestOrderRequest();
-        req.setItems(List.of(item));
-        req.setGuestName("Guest");
-        req.setGuestPhone("0901");
-        req.setGuestAddress("Addr");
+        GuestOrderRequest req = new GuestOrderRequest(null, null, List.of(item), "Guest", "0901", "Addr", null, null);
 
         MerchItem merch = publishedMerch(1);
         when(merchItemRepository.findAllLockedByIds(any())).thenReturn(List.of(merch));

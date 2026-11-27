@@ -33,30 +33,30 @@ class VisualSearchRegressionTest {
     @Test void readableProductNameOutranksGenericVectorsEvenWithoutItsOwnEmbedding() {
         var generic = product("Áo thun UIT");
         var exact = product("Áo sự kiện Build With AI");
-        when(indexed.findNearest(any(), anyInt())).thenReturn(List.of(new MerchSimilarityEntry(generic.getId(), .98)));
-        when(merch.getPublishedMerchByIds(List.of(generic.getId()))).thenReturn(List.of(generic));
+        when(indexed.findNearest(any(), anyInt())).thenReturn(List.of(new MerchSimilarityEntry(generic.id(), .98)));
+        when(merch.getPublishedMerchByIds(List.of(generic.id()))).thenReturn(List.of(generic));
         when(merch.listPublished(eq("Build with AI"), isNull(), any())).thenReturn(new PageImpl<>(List.of(exact)));
         var result = search.search(image);
-        assertThat(result.getResults()).extracting(r -> r.getMerch().getId()).containsExactly(exact.getId(), generic.getId());
+        assertThat(result.results()).extracting(r -> r.merch().id()).containsExactly(exact.id(), generic.id());
         // Keyword matches must not pretend to have a measured cosine similarity.
-        assertThat(result.getResults().getFirst().getSimilarity()).isZero();
-        assertThat(result.getResults().get(1).getSimilarity()).isEqualTo(98);
+        assertThat(result.results().getFirst().similarity()).isZero();
+        assertThat(result.results().get(1).similarity()).isEqualTo(98);
         verify(merch, never()).listPublished(eq("màu kem"), any(), any());
     }
 
     @Test void overlappingVectorAndKeywordMatchesAreDeduplicatedAndKeepSimilarity() {
         var exact = product("Áo thun Build With AI");
-        when(indexed.findNearest(any(), anyInt())).thenReturn(List.of(new MerchSimilarityEntry(exact.getId(), .81)));
+        when(indexed.findNearest(any(), anyInt())).thenReturn(List.of(new MerchSimilarityEntry(exact.id(), .81)));
         when(merch.getPublishedMerchByIds(any())).thenReturn(List.of(exact));
         when(merch.listPublished(anyString(), isNull(), any())).thenReturn(new PageImpl<>(List.of(exact)));
-        assertThat(search.search(image).getResults()).singleElement().satisfies(r -> assertThat(r.getSimilarity()).isEqualTo(81));
+        assertThat(search.search(image).results()).singleElement().satisfies(r -> assertThat(r.similarity()).isEqualTo(81));
     }
 
     @Test void providerEmbeddingFailureStillFindsReadableNameAndUnknownTextIsIgnored() {
         var exact = product("Áo sự kiện Build With AI");
         when(embedding.embed(anyString())).thenThrow(new IllegalStateException("provider unavailable"));
         when(merch.listPublished(eq("Build with AI"), isNull(), any())).thenReturn(new PageImpl<>(List.of(exact)));
-        assertThat(search.search(image).getResults()).extracting(r -> r.getMerch().getId()).containsExactly(exact.getId());
+        assertThat(search.search(image).results()).extracting(r -> r.merch().id()).containsExactly(exact.id());
         when(vision.describeImage(any(), anyString())).thenReturn("áo thun, trắng, không rõ");
         search.search(image);
         verify(merch, never()).listPublished(eq("không rõ"), any(), any());
@@ -66,9 +66,9 @@ class VisualSearchRegressionTest {
         when(vision.describeImage(any(), anyString())).thenReturn("Áo thun màu kem ngắn tay có in hình.");
         List<MerchResponse> products = java.util.stream.IntStream.range(0, 20).mapToObj(i -> product("Áo thun " + i)).toList();
         when(merch.listPublished(eq("áo thun"), isNull(), any())).thenReturn(new PageImpl<>(products));
-        assertThat(search.search(image).getResults()).hasSize(8);
+        assertThat(search.search(image).results()).hasSize(8);
         verify(merch).listPublished(eq("áo thun"), isNull(), argThat(p -> p.getPageSize() == 24));
     }
 
-    private MerchResponse product(String name) { return MerchResponse.builder().id(UUID.randomUUID()).name(name).build(); }
+    private MerchResponse product(String name) { return new MerchResponse(UUID.randomUUID(), null, name, null, null, 0, null, null, null, null, null, null, null); }
 }

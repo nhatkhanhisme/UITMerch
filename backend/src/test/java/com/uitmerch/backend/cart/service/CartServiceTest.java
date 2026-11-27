@@ -93,9 +93,7 @@ class CartServiceTest {
         when(cartItemRepository.findByCartId(cartId)).thenReturn(Collections.emptyList());
         when(merchItemRepository.findAllById(any())).thenReturn(Collections.emptyList());
 
-        AddCartItemRequest req = new AddCartItemRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(2);
+        AddCartItemRequest req = new AddCartItemRequest(merchId, 2);
 
         assertThatNoException().isThrownBy(() -> cartService.addItem(userId, req));
         verify(cartItemRepository).save(any());
@@ -107,9 +105,7 @@ class CartServiceTest {
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.existsByCartIdAndMerchId(cartId, merchId)).thenReturn(true);
 
-        AddCartItemRequest req = new AddCartItemRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        AddCartItemRequest req = new AddCartItemRequest(merchId, 1);
 
         assertThatThrownBy(() -> cartService.addItem(userId, req))
             .isInstanceOf(ConflictException.class);
@@ -123,9 +119,7 @@ class CartServiceTest {
         when(cartItemRepository.existsByCartIdAndMerchId(cartId, merchId)).thenReturn(false);
         when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(0)));
 
-        AddCartItemRequest req = new AddCartItemRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        AddCartItemRequest req = new AddCartItemRequest(merchId, 1);
 
         assertThatThrownBy(() -> cartService.addItem(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -139,9 +133,7 @@ class CartServiceTest {
         when(cartItemRepository.existsByCartIdAndMerchId(cartId, merchId)).thenReturn(false);
         when(merchItemRepository.findById(merchId)).thenReturn(Optional.empty());
 
-        AddCartItemRequest req = new AddCartItemRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        AddCartItemRequest req = new AddCartItemRequest(merchId, 1);
 
         assertThatThrownBy(() -> cartService.addItem(userId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -158,9 +150,7 @@ class CartServiceTest {
         when(cartItemRepository.findByCartId(cartId)).thenReturn(Collections.emptyList());
         when(merchItemRepository.findAllById(any())).thenReturn(Collections.emptyList());
 
-        AddCartItemRequest req = new AddCartItemRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        AddCartItemRequest req = new AddCartItemRequest(merchId, 1);
 
         assertThatNoException().isThrownBy(() -> cartService.addItem(userId, req));
         verify(cartRepository).save(any());
@@ -179,8 +169,7 @@ class CartServiceTest {
         when(cartItemRepository.findByCartId(cartId)).thenReturn(List.of(item));
         when(merchItemRepository.findAllById(any())).thenReturn(List.of(merch(10)));
 
-        UpdateCartItemRequest req = new UpdateCartItemRequest();
-        req.setQuantity(3);
+        UpdateCartItemRequest req = new UpdateCartItemRequest(3);
 
         assertThatNoException().isThrownBy(() -> cartService.updateItem(userId, itemId, req));
         verify(cartItemRepository).save(eq(item));
@@ -194,8 +183,7 @@ class CartServiceTest {
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
         when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(2)));
 
-        UpdateCartItemRequest req = new UpdateCartItemRequest();
-        req.setQuantity(5); // exceeds stock of 2
+        UpdateCartItemRequest req = new UpdateCartItemRequest(5); // exceeds stock of 2
 
         assertThatThrownBy(() -> cartService.updateItem(userId, itemId, req))
             .isInstanceOf(ValidationException.class)
@@ -210,8 +198,7 @@ class CartServiceTest {
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
 
-        UpdateCartItemRequest req = new UpdateCartItemRequest();
-        req.setQuantity(2);
+        UpdateCartItemRequest req = new UpdateCartItemRequest(2);
 
         assertThatThrownBy(() -> cartService.updateItem(userId, itemId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -221,8 +208,7 @@ class CartServiceTest {
     void updateItem_noActiveCart_throwsResourceNotFound() {
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.empty());
 
-        UpdateCartItemRequest req = new UpdateCartItemRequest();
-        req.setQuantity(1);
+        UpdateCartItemRequest req = new UpdateCartItemRequest(1);
 
         assertThatThrownBy(() -> cartService.updateItem(userId, itemId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -261,7 +247,7 @@ class CartServiceTest {
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByCartId(cartId)).thenReturn(Collections.emptyList());
 
-        CheckoutRequest req = new CheckoutRequest();
+        CheckoutRequest req = new CheckoutRequest(null, null, null, null, null);
 
         assertThatThrownBy(() -> cartService.checkout(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -277,7 +263,7 @@ class CartServiceTest {
         when(orderService.createOrdersFromCart(any(), any(), any(), any(), any(), any(), any())).thenReturn(Collections.emptyList());
         when(cartRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        CheckoutRequest req = new CheckoutRequest();
+        CheckoutRequest req = new CheckoutRequest(null, null, null, null, null);
 
         assertThatNoException().isThrownBy(() -> cartService.checkout(userId, req));
         verify(cartRepository).save(any(Cart.class));

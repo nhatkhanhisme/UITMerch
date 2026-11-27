@@ -28,7 +28,7 @@ class PickupFeatureTest extends BackendFeatureTest {
     @Autowired PickupScheduleRepository schedules;
     @Autowired OrderHistoryService history;
     private OrderResponse order(com.uitmerch.backend.organization.entity.Organization org, UUID user) {
-        InstantOrderRequest request = new InstantOrderRequest(); request.setRequestId(UUID.randomUUID()); request.setMerchId(product(org, 3).getId()); request.setQuantity(1);
+        InstantOrderRequest request = new InstantOrderRequest(UUID.randomUUID(), product(org, 3).getId(), 1, null);
         return orders.createInstantOrder(user, request);
     }
     private void ready(com.uitmerch.backend.organization.entity.Organization org, UUID id) {
@@ -36,65 +36,64 @@ class PickupFeatureTest extends BackendFeatureTest {
         orders.updateOrderStatus(org.getOwnerId(), org.getId(), id, OrderStatus.READY);
     }
     @Test void qrIsHashedAndParallelCheckInCompletesOnceWithAudit() throws Exception {
-        var org = organization(); var customer = user(UserRole.CUSTOMER); var order = order(org, customer.getId()); ready(org, order.getId());
-        var issued = pickup.issue(customer.getId(), order.getId());
+        var org = organization(); var customer = user(UserRole.CUSTOMER); var order = order(org, customer.getId()); ready(org, order.id());
+        var issued = pickup.issue(customer.getId(), order.id());
         assertThat(issued.token()).hasSize(43);
-        assertThat(tokens.findById(order.getId()).orElseThrow().getTokenHash()).hasSize(64).isNotEqualTo(issued.token());
+        assertThat(tokens.findById(order.id()).orElseThrow().getTokenHash()).hasSize(64).isNotEqualTo(issued.token());
         pickup.verify(org.getOwnerId(), org.getId(), issued.token(), null);
-        assertThat(tokens.findById(order.getId()).orElseThrow().getConsumedAt()).isNull();
+        assertThat(tokens.findById(order.id()).orElseThrow().getConsumedAt()).isNull();
         assertThat(parallel(2, () -> pickup.checkIn(org.getOwnerId(), org.getId(), issued.token(), null))).containsExactlyInAnyOrder(true, false);
-        assertThat(orderRepository.findById(order.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.COMPLETED);
-        assertThat(tokens.findById(order.getId()).orElseThrow().getConsumedAt()).isNotNull();
-        assertThat(history.forCustomer(customer.getId(), order.getId(), PageRequest.of(0, 20)).stream()
+        assertThat(orderRepository.findById(order.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(tokens.findById(order.id()).orElseThrow().getConsumedAt()).isNotNull();
+        assertThat(history.forCustomer(customer.getId(), order.id(), PageRequest.of(0, 20)).stream()
             .filter(h -> h.getSource().equals("QR") && h.getToStatus() == OrderStatus.COMPLETED).count()).isEqualTo(1);
     }
     @Test void reissueExpiryAndWrongOrganizationDenyCredentials() {
         var org = organization(); var another = organization(); var customer = user(UserRole.CUSTOMER);
-        var order = order(org, customer.getId()); ready(org, order.getId());
-        var old = pickup.issue(customer.getId(), order.getId()); var current = pickup.issue(customer.getId(), order.getId());
+        var order = order(org, customer.getId()); ready(org, order.id());
+        var old = pickup.issue(customer.getId(), order.id()); var current = pickup.issue(customer.getId(), order.id());
         assertThatThrownBy(() -> pickup.verify(org.getOwnerId(), org.getId(), old.token(), null)).isInstanceOf(ValidationException.class);
         assertThatThrownBy(() -> pickup.verify(another.getOwnerId(), another.getId(), current.token(), null)).isInstanceOf(ValidationException.class);
         assertThatThrownBy(() -> pickup.verify(another.getOwnerId(), org.getId(), current.token(), null)).isInstanceOf(ResourceNotFoundException.class);
-        var entity = tokens.findById(order.getId()).orElseThrow(); entity.setExpiresAt(Instant.now().minusSeconds(1)); tokens.save(entity);
+        var entity = tokens.findById(order.id()).orElseThrow(); entity.setExpiresAt(Instant.now().minusSeconds(1)); tokens.save(entity);
         assertThatThrownBy(() -> pickup.checkIn(org.getOwnerId(), org.getId(), current.token(), null)).isInstanceOf(ValidationException.class);
     }
     @Test void manualCompletionInvalidatesQrAndHistoryIsOwned() {
         var org = organization(); var customer = user(UserRole.CUSTOMER); var another = user(UserRole.CUSTOMER);
-        var order = order(org, customer.getId()); ready(org, order.getId()); var qr = pickup.issue(customer.getId(), order.getId());
-        orders.checkInOrder(org.getOwnerId(), org.getId(), order.getId());
+        var order = order(org, customer.getId()); ready(org, order.id()); var qr = pickup.issue(customer.getId(), order.id());
+        orders.checkInOrder(org.getOwnerId(), org.getId(), order.id());
         assertThatThrownBy(() -> pickup.checkIn(org.getOwnerId(), org.getId(), qr.token(), null)).isInstanceOf(ValidationException.class);
-        assertThat(tokens.findById(order.getId()).orElseThrow().getRevokedAt()).isNotNull();
-        assertThatThrownBy(() -> history.forCustomer(another.getId(), order.getId(), PageRequest.of(0, 20))).isInstanceOf(ResourceNotFoundException.class);
-        assertThat(history.forCustomer(customer.getId(), order.getId(), PageRequest.of(0, 20)).stream()
+        assertThat(tokens.findById(order.id()).orElseThrow().getRevokedAt()).isNotNull();
+        assertThatThrownBy(() -> history.forCustomer(another.getId(), order.id(), PageRequest.of(0, 20))).isInstanceOf(ResourceNotFoundException.class);
+        assertThat(history.forCustomer(customer.getId(), order.id(), PageRequest.of(0, 20)).stream()
             .filter(h -> h.getToStatus() == OrderStatus.COMPLETED).findFirst().orElseThrow().getSource()).isEqualTo("MANUAL");
     }
     @Test void scheduledQrRequiresMatchingScheduleAndCannotBeUsedEarly() {
         var org = organization(); var customer = user(UserRole.CUSTOMER); var order = order(org, customer.getId());
-        orders.updateOrderStatus(org.getOwnerId(), org.getId(), order.getId(), OrderStatus.CONFIRMED);
-        PickupScheduleRequest request = new PickupScheduleRequest(); request.setOrderIds(List.of(order.getId()));
-        request.setPickupDate(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1)); request.setPickupTimeSlot("09:00-10:00"); request.setLocation("UIT");
-        var schedule = orders.createPickupSchedule(org.getOwnerId(), org.getId(), request); var qr = pickup.issue(customer.getId(), order.getId());
-        assertThat(qr.pickupScheduleId()).isEqualTo(schedule.getId());
+        orders.updateOrderStatus(org.getOwnerId(), org.getId(), order.id(), OrderStatus.CONFIRMED);
+        PickupScheduleRequest request = new PickupScheduleRequest(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1), "09:00-10:00", "UIT", null, List.of(order.id()));
+        var schedule = orders.createPickupSchedule(org.getOwnerId(), org.getId(), request); var qr = pickup.issue(customer.getId(), order.id());
+        assertThat(qr.pickupScheduleId()).isEqualTo(schedule.id());
         assertThatThrownBy(() -> pickup.verify(org.getOwnerId(), org.getId(), qr.token(), null)).isInstanceOf(ValidationException.class);
-        assertThatThrownBy(() -> pickup.verify(org.getOwnerId(), org.getId(), qr.token(), schedule.getId())).isInstanceOf(ValidationException.class);
-        var row = schedules.findById(schedule.getId()).orElseThrow(); row.setPickupDate(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))); schedules.save(row);
-        pickup.verify(org.getOwnerId(), org.getId(), qr.token(), schedule.getId());
+        assertThatThrownBy(() -> pickup.verify(org.getOwnerId(), org.getId(), qr.token(), schedule.id())).isInstanceOf(ValidationException.class);
+        var row = schedules.findById(schedule.id()).orElseThrow(); row.setPickupDate(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))); schedules.save(row);
+        pickup.verify(org.getOwnerId(), org.getId(), qr.token(), schedule.id());
     }
     @Test void rollbackPreservesTokenOrderAndAuditTogether() {
-        var org = organization(); var customer = user(UserRole.CUSTOMER); var order = order(org, customer.getId()); ready(org, order.getId());
-        var qr = pickup.issue(customer.getId(), order.getId()); long before = history.forCustomer(customer.getId(), order.getId(), PageRequest.of(0, 20)).getTotalElements();
+        var org = organization(); var customer = user(UserRole.CUSTOMER); var order = order(org, customer.getId()); ready(org, order.id());
+        var qr = pickup.issue(customer.getId(), order.id()); long before = history.forCustomer(customer.getId(), order.id(), PageRequest.of(0, 20)).getTotalElements();
         assertThatThrownBy(() -> tx.executeWithoutResult(s -> { pickup.checkIn(org.getOwnerId(), org.getId(), qr.token(), null); throw new IllegalStateException("rollback"); }))
             .isInstanceOf(IllegalStateException.class);
-        assertThat(tokens.findById(order.getId()).orElseThrow().getConsumedAt()).isNull();
-        assertThat(orderRepository.findById(order.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.READY);
-        assertThat(history.forCustomer(customer.getId(), order.getId(), PageRequest.of(0, 20)).getTotalElements()).isEqualTo(before);
+        assertThat(tokens.findById(order.id()).orElseThrow().getConsumedAt()).isNull();
+        assertThat(orderRepository.findById(order.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.READY);
+        assertThat(history.forCustomer(customer.getId(), order.id(), PageRequest.of(0, 20)).getTotalElements()).isEqualTo(before);
     }
     @Test void issuanceAndScanApisEnforceRolesAndOrderOwnership() throws Exception {
         var org = organization(); var customer = user(UserRole.CUSTOMER); var stranger = user(UserRole.CUSTOMER);
-        var order = order(org, customer.getId()); ready(org, order.getId());
-        mvc.perform(post("/api/v1/customer/orders/" + order.getId() + "/pickup-token")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/customer/orders/" + order.getId() + "/pickup-token").header("Authorization", "Bearer " + token(stranger))).andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/customer/orders/" + order.getId() + "/pickup-token").header("Authorization", "Bearer " + token(customer)))
+        var order = order(org, customer.getId()); ready(org, order.id());
+        mvc.perform(post("/api/v1/customer/orders/" + order.id() + "/pickup-token")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/customer/orders/" + order.id() + "/pickup-token").header("Authorization", "Bearer " + token(stranger))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/customer/orders/" + order.id() + "/pickup-token").header("Authorization", "Bearer " + token(customer)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.token").isString());
         mvc.perform(post("/api/v1/organizations/" + org.getId() + "/orders/pickup/checkin")
             .header("Authorization", "Bearer " + token(customer)).contentType("application/json").content("{\"token\":\"" + "A".repeat(43) + "\"}"))
@@ -102,14 +101,13 @@ class PickupFeatureTest extends BackendFeatureTest {
     }
     @Test void guestMustProveAccessToEmailAndReceiptIsConsumedOnce() throws Exception {
         var org = organization(); var item = product(org, 3);
-        GuestOrderRequest request = new GuestOrderRequest(); request.setRequestId(UUID.randomUUID()); request.setGuestName("Guest"); request.setGuestPhone("0901234567"); request.setGuestEmail("guest@uit.edu.vn");
-        GuestOrderItemRequest line = new GuestOrderItemRequest(); line.setMerchId(item.getId()); line.setQuantity(1); request.setItems(List.of(line));
         var checkoutSecurity = contextCheckoutSecurity();
-        UUID challenge = checkoutSecurity.challenge(request.getGuestEmail());
+        UUID challenge = checkoutSecurity.challenge("guest@uit.edu.vn");
         var otp = json.readValue(jobs.findAll().getFirst().getPayload(), com.uitmerch.backend.common.delivery.BackgroundJobService.MailPayload.class);
-        request.setGuestCheckoutToken(checkoutSecurity.verify(request.getGuestEmail(),challenge,otp.arguments().getFirst()));
-        var order = orders.createGuestOrder(request).getFirst(); ready(org, order.getId()); jobs.deleteAll();
-        String path = "/api/v1/public/orders/" + order.getId();
+        String guestToken = checkoutSecurity.verify("guest@uit.edu.vn", challenge, otp.arguments().getFirst());
+        GuestOrderRequest request = new GuestOrderRequest(UUID.randomUUID(), guestToken, List.of(new GuestOrderItemRequest(item.getId(), 1)), "Guest", "0901234567", null, "guest@uit.edu.vn", null);
+        var order = orders.createGuestOrder(request).getFirst(); ready(org, order.id()); jobs.deleteAll();
+        String path = "/api/v1/public/orders/" + order.id();
         mvc.perform(post(path + "/pickup-receipt").contentType("application/json").content("{\"email\":\"other@uit.edu.vn\"}"))
             .andExpect(status().isAccepted()).andExpect(jsonPath("$.data").doesNotExist());
         assertThat(jobs.count()).isZero();
@@ -120,9 +118,9 @@ class PickupFeatureTest extends BackendFeatureTest {
         String receipt = payload.arguments().getFirst();
         mvc.perform(post(path + "/pickup-token").contentType("application/json").content(json.writeValueAsString(Map.of("receiptToken", "A".repeat(43)))))
             .andExpect(status().isBadRequest());
-        var issued = pickup.issueForGuest(order.getId(), receipt);
-        assertThatThrownBy(() -> pickup.issueForGuest(order.getId(), receipt)).isInstanceOf(ValidationException.class);
+        var issued = pickup.issueForGuest(order.id(), receipt);
+        assertThatThrownBy(() -> pickup.issueForGuest(order.id(), receipt)).isInstanceOf(ValidationException.class);
         pickup.checkIn(org.getOwnerId(), org.getId(), issued.token(), null);
-        assertThat(orderRepository.findById(order.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(orderRepository.findById(order.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.COMPLETED);
     }
 }

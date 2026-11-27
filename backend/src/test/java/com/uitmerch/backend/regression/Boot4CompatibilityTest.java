@@ -41,7 +41,7 @@ class Boot4CompatibilityTest {
         assertThat(converter).isInstanceOf(MappingJackson2HttpMessageConverter.class);
         var output = new MockHttpOutputMessage();
         ((MappingJackson2HttpMessageConverter) converter).write(
-            AuthResponse.builder().token("access-token").refreshToken("private-refresh-token").build(),
+            new AuthResponse("access-token", null, "private-refresh-token", null, null, null, null, false),
             MediaType.APPLICATION_JSON, output);
         assertThat(output.getBodyAsString()).contains("access-token")
             .doesNotContain("refreshToken", "private-refresh-token");

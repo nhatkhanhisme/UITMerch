@@ -72,26 +72,26 @@ class CampaignFeatureTest extends BackendFeatureTest {
         var row=reservations.findByUserIdAndRequestId(user.getId(),request.requestId()).orElseThrow();
         assertThat(merch.findById(item.getId()).orElseThrow().getStock()).isEqualTo(8);
         var replay=campaigns.reserve(user.getId(),c.id(),request);
-        assertThat(replay.order().getId()).isEqualTo(row.getOrderId());
-        assertThat(replay.order().getTotalAmount()).isEqualByComparingTo("200000");
-        assertThat(replay.order().getItems().getFirst().getUnitPrice()).isEqualByComparingTo("100000");
+        assertThat(replay.order().id()).isEqualTo(row.getOrderId());
+        assertThat(replay.order().totalAmount()).isEqualByComparingTo("200000");
+        assertThat(replay.order().items().getFirst().unitPrice()).isEqualByComparingTo("100000");
         assertThatThrownBy(()->campaigns.reserve(user.getId(),c.id(),new CampaignRequests.Reserve(item.getId(),1,request.requestId(),null)))
             .isInstanceOf(AppException.class).hasMessageContaining("different reservation");
         assertThat(campaigns.publicDetail(c.id()).reservedQuantity()).isEqualTo(2);
     }
     @Test void normalCheckoutCannotBypassCampaignAndOrdersCannotProgressEarly() {
         var org=organization(); var item=product(org,10); var c=campaign(org,item,2); var user=user(UserRole.CUSTOMER);
-        InstantOrderRequest instant=new InstantOrderRequest(); instant.setMerchId(item.getId()); instant.setQuantity(1);
+        InstantOrderRequest instant=new InstantOrderRequest(null, item.getId(), 1, null);
         assertThatThrownBy(()->orders.createInstantOrder(user.getId(),instant)).isInstanceOf(ValidationException.class);
-        GuestOrderRequest guest=new GuestOrderRequest(); GuestOrderItemRequest line=new GuestOrderItemRequest(); line.setMerchId(item.getId()); line.setQuantity(1); guest.setItems(List.of(line));
+        GuestOrderRequest guest=new GuestOrderRequest(null, null, List.of(new GuestOrderItemRequest(item.getId(), 1)), null, null, null, null, null);
         assertThatThrownBy(()->orders.createPublicOrder(null,guest)).isInstanceOf(ValidationException.class);
         var cart=new com.uitmerch.backend.cart.entity.Cart();
         var cartLine=new com.uitmerch.backend.cart.entity.CartItem(); cartLine.setMerchId(item.getId()); cartLine.setQuantity(1);
         assertThatThrownBy(()->orders.createOrdersFromCart(user.getId(),cart,List.of(cartLine),null,null,null,null)).isInstanceOf(ValidationException.class);
         var reserved=campaigns.reserve(user.getId(),c.id(),request(item,2));
-        assertThatThrownBy(()->orders.updateOrderStatus(org.getOwnerId(),org.getId(),reserved.order().getId(),OrderStatus.CONFIRMED))
+        assertThatThrownBy(()->orders.updateOrderStatus(org.getOwnerId(),org.getId(),reserved.order().id(),OrderStatus.CONFIRMED))
             .isInstanceOf(ValidationException.class).hasMessageContaining("must succeed");
-        assertThat(orderRepository.findById(reserved.order().getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.PENDING);
+        assertThat(orderRepository.findById(reserved.order().id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.PENDING);
     }
     @Test void successAtDeadlineKeepsReservationsAndAllowsFulfillment() throws Exception {
         var org=organization(); var item=product(org,10); var c=campaign(org,item,2); var user=user(UserRole.CUSTOMER); var request=request(item,2);
@@ -99,8 +99,8 @@ class CampaignFeatureTest extends BackendFeatureTest {
         assertThat(parallel(4,()->campaigns.finalizeDue(c.id()))).containsOnly(true);
         assertThat(campaigns.publicDetail(c.id()).state()).isEqualTo(Campaign.State.SUCCEEDED);
         assertThat(merch.findById(item.getId()).orElseThrow().getStock()).isEqualTo(8);
-        assertThat(campaigns.reserve(user.getId(),c.id(),request).order().getId()).isEqualTo(reserved.order().getId());
-        orders.updateOrderStatus(org.getOwnerId(),org.getId(),reserved.order().getId(),OrderStatus.CONFIRMED);
+        assertThat(campaigns.reserve(user.getId(),c.id(),request).order().id()).isEqualTo(reserved.order().id());
+        orders.updateOrderStatus(org.getOwnerId(),org.getId(),reserved.order().id(),OrderStatus.CONFIRMED);
         assertThatThrownBy(()->campaigns.reserve(user.getId(),c.id(),request(item,1))).isInstanceOf(ValidationException.class);
     }
     @Test void failedCampaignReleasesExactlyOnceAndAuditsSystemCancellation() throws Exception {
@@ -109,9 +109,9 @@ class CampaignFeatureTest extends BackendFeatureTest {
         assertThat(parallel(4,()->campaigns.finalizeDue(c.id()))).containsOnly(true);
         assertThat(campaigns.publicDetail(c.id()).state()).isEqualTo(Campaign.State.FAILED);
         assertThat(merch.findById(item.getId()).orElseThrow().getStock()).isEqualTo(10);
-        var cancelled=orderRepository.findById(order.getId()).orElseThrow();
+        var cancelled=orderRepository.findById(order.id()).orElseThrow();
         assertThat(cancelled.getStatus()).isEqualTo(OrderStatus.CANCELLED); assertThat(cancelled.getCancelledBy()).isEqualTo("campaign");
-        var records=history.forCustomer(user.getId(),order.getId(),PageRequest.of(0,20));
+        var records=history.forCustomer(user.getId(),order.id(),PageRequest.of(0,20));
         assertThat(records.getContent()).hasSize(1); assertThat(records.getContent().getFirst().getSource()).isEqualTo("CAMPAIGN");
         assertThat(records.getContent().getFirst().getActorId()).isNull();
         campaigns.cancel(org.getOwnerId(),org.getId(),c.id());
@@ -120,10 +120,10 @@ class CampaignFeatureTest extends BackendFeatureTest {
     @Test void customerCancellationRacingClosureDoesNotRestoreTwice() throws Exception {
         var org=organization(); var item=product(org,10); var c=campaign(org,item,5); var user=user(UserRole.CUSTOMER);
         var order=campaigns.reserve(user.getId(),c.id(),request(item,3)).order(); due(c.id()); var index=new AtomicInteger();
-        parallel(4,()->{ if(index.getAndIncrement()%2==0) orders.cancelCustomerOrder(user.getId(),order.getId(),new CancelOrderRequest()); else campaigns.finalizeDue(c.id()); });
+        parallel(4,()->{ if(index.getAndIncrement()%2==0) orders.cancelCustomerOrder(user.getId(),order.id(),new CancelOrderRequest(null, null)); else campaigns.finalizeDue(c.id()); });
         assertThat(merch.findById(item.getId()).orElseThrow().getStock()).isEqualTo(10);
         assertThat(campaigns.publicDetail(c.id()).state()).isEqualTo(Campaign.State.FAILED);
-        assertThat(history.forCustomer(user.getId(),order.getId(),PageRequest.of(0,20)).getTotalElements()).isEqualTo(1);
+        assertThat(history.forCustomer(user.getId(),order.id(),PageRequest.of(0,20)).getTotalElements()).isEqualTo(1);
     }
     @Test void reservationsRollbackTogetherWithInventoryAndRejectExpiredCampaigns() {
         var org=organization(); var item=product(org,10); var c=campaign(org,item,2); var user=user(UserRole.CUSTOMER); var request=request(item,2);

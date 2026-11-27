@@ -48,8 +48,7 @@ class ApiObservabilitySecurityTest {
         User user = users.save(User.builder().email(UUID.randomUUID() + "@uit.edu.vn")
             .passwordHash(passwords.encode("Password1")).fullName("Metrics Test")
             .role(role).isVerified(true).build());
-        LoginRequest login = new LoginRequest(); login.setEmail(user.getEmail()); login.setPassword("Password1");
-        return "Bearer " + auth.login(login).getToken();
+        return "Bearer " + auth.login(new LoginRequest(user.getEmail(), "Password1")).token();
     }
 
     @Test

@@ -70,8 +70,7 @@ class EventServiceTest {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
         when(eventRepository.save(any())).thenReturn(event(EventStatus.DRAFT));
 
-        CreateEventRequest req = new CreateEventRequest();
-        req.setTitle("UIT Hackathon 2025");
+        CreateEventRequest req = new CreateEventRequest("UIT Hackathon 2025", null, null, null, null, null);
 
         EventResponse response = eventService.createEvent(ownerId, orgId, req);
 
@@ -88,8 +87,7 @@ class EventServiceTest {
         when(eventRepository.findLockedById(eventId)).thenReturn(Optional.of(event(from)));
         when(eventRepository.save(any())).thenReturn(event(to));
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setStatus(to);
+        UpdateEventRequest req = new UpdateEventRequest(null, null, null, null, null, to);
 
         assertThat(eventService.updateEvent(ownerId, orgId, eventId, req)).isNotNull();
     }
@@ -100,8 +98,7 @@ class EventServiceTest {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
         when(eventRepository.findLockedById(eventId)).thenReturn(Optional.of(event(from)));
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setStatus(to);
+        UpdateEventRequest req = new UpdateEventRequest(null, null, null, null, null, to);
 
         assertThatThrownBy(() -> eventService.updateEvent(ownerId, orgId, eventId, req))
             .isInstanceOf(ValidationException.class);
@@ -112,8 +109,7 @@ class EventServiceTest {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
         when(eventRepository.findLockedById(eventId)).thenReturn(Optional.empty());
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setTitle("New Title");
+        UpdateEventRequest req = new UpdateEventRequest("New Title", null, null, null, null, null);
 
         assertThatThrownBy(() -> eventService.updateEvent(ownerId, orgId, eventId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -124,9 +120,7 @@ class EventServiceTest {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
         when(eventRepository.findLockedById(eventId)).thenReturn(Optional.of(event(EventStatus.DRAFT)));
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setStartsAt(LocalDateTime.of(2026, 6, 2, 10, 0));
-        req.setEndsAt(LocalDateTime.of(2026, 6, 1, 10, 0));
+        UpdateEventRequest req = new UpdateEventRequest(null, null, null, LocalDateTime.of(2026, 6, 2, 10, 0), LocalDateTime.of(2026, 6, 1, 10, 0), null);
 
         assertThatThrownBy(() -> eventService.updateEvent(ownerId, orgId, eventId, req))
             .isInstanceOf(ValidationException.class)
@@ -188,7 +182,7 @@ class EventServiceTest {
 
         EventResponse response = eventService.getPublicEvent(eventId);
 
-        assertThat(response.getId()).isEqualTo(eventId);
+        assertThat(response.id()).isEqualTo(eventId);
     }
 
     @Test

@@ -23,7 +23,7 @@ class FollowingFeatureTest extends BackendFeatureTest {
         return notifications.findByUserIdOrderByCreatedAtDesc(user, PageRequest.of(0, 100)).stream().filter(n -> n.getType() == type).count();
     }
     private void publish(com.uitmerch.backend.organization.entity.Organization org, UUID id) {
-        UpdateMerchRequest p = new UpdateMerchRequest(); p.setStatus(MerchItemStatus.PUBLISHED);
+        UpdateMerchRequest p = new UpdateMerchRequest(null, null, null, null, null, MerchItemStatus.PUBLISHED, null);
         merchandise.updateMerch(org.getOwnerId(), org.getId(), id, p);
     }
     private com.uitmerch.backend.merch.entity.MerchItem draft(com.uitmerch.backend.organization.entity.Organization org) {
@@ -38,7 +38,7 @@ class FollowingFeatureTest extends BackendFeatureTest {
         assertThat(alerts(a.getId(), NotificationType.MERCH_PUBLISHED)).isEqualTo(1);
         assertThat(alerts(b.getId(), NotificationType.MERCH_PUBLISHED)).isZero();
         verify(transport, never()).sendAnnouncement(anyString(), anyString(), anyString());
-        CreateEventRequest event = new CreateEventRequest(); event.setTitle("UIT Event"); event.setStatus(EventStatus.PUBLISHED);
+        CreateEventRequest event = new CreateEventRequest("UIT Event", null, null, null, null, EventStatus.PUBLISHED);
         events.createEvent(org.getOwnerId(), org.getId(), event); drain();
         assertThat(alerts(a.getId(), NotificationType.EVENT_PUBLISHED)).isEqualTo(1);
         assertThat(alerts(b.getId(), NotificationType.EVENT_PUBLISHED)).isEqualTo(1);
@@ -49,13 +49,13 @@ class FollowingFeatureTest extends BackendFeatureTest {
         var org = organization(); var a = user(UserRole.CUSTOMER); follows.follow(a.getId(), org.getId(), null);
         var product = draft(org);
         assertThat(parallel(3, () -> publish(org, product.getId()))).containsOnly(true); drain();
-        UpdateMerchRequest draft = new UpdateMerchRequest(); draft.setStatus(MerchItemStatus.DRAFT);
+        UpdateMerchRequest draft = new UpdateMerchRequest(null, null, null, null, null, MerchItemStatus.DRAFT, null);
         merchandise.updateMerch(org.getOwnerId(), org.getId(), product.getId(), draft); publish(org, product.getId()); drain();
         assertThat(alerts(a.getId(), NotificationType.MERCH_PUBLISHED)).isEqualTo(1);
-        CreateEventRequest request = new CreateEventRequest(); request.setTitle("Event"); request.setStatus(EventStatus.DRAFT);
+        CreateEventRequest request = new CreateEventRequest("Event", null, null, null, null, EventStatus.DRAFT);
         var event = events.createEvent(org.getOwnerId(), org.getId(), request);
-        UpdateEventRequest p = new UpdateEventRequest(); p.setStatus(EventStatus.PUBLISHED);
-        assertThat(parallel(3, () -> events.updateEvent(org.getOwnerId(), org.getId(), event.getId(), p))).containsOnly(true); drain();
+        UpdateEventRequest p = new UpdateEventRequest(null, null, null, null, null, EventStatus.PUBLISHED);
+        assertThat(parallel(3, () -> events.updateEvent(org.getOwnerId(), org.getId(), event.id(), p))).containsOnly(true); drain();
         assertThat(alerts(a.getId(), NotificationType.EVENT_PUBLISHED)).isEqualTo(1);
     }
     @Test void unfollowPreferencesAndLateFollowSuppressPendingAnnouncements() {
