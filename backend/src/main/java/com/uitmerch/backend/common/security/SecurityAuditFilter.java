@@ -1,7 +1,8 @@
 package com.uitmerch.backend.common.security;
+import com.uitmerch.backend.common.constant.AppConstants;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
-import org.slf4j.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -9,9 +10,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Set;
 /** Security outcomes only: never record cookies, headers, bodies, OTPs or query strings. */
+@Slf4j
 @Component @Order(Ordered.HIGHEST_PRECEDENCE+100)
 public class SecurityAuditFilter extends OncePerRequestFilter {
-    private static final Logger log=LoggerFactory.getLogger("uitmerch.security.audit");
     private final org.springframework.beans.factory.ObjectProvider<SecurityAuditStore> store;
     public SecurityAuditFilter(org.springframework.beans.factory.ObjectProvider<SecurityAuditStore> store) { this.store=store; }
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)throws IOException,ServletException {
@@ -23,7 +24,7 @@ public class SecurityAuditFilter extends OncePerRequestFilter {
             if(mutation && path.startsWith("/api/v1/") && (path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/admin/")
                 || path.startsWith("/api/v1/uploads/") || path.startsWith("/api/v1/public/checkout/")
                 || path.contains("/orders/") || path.endsWith("/orders") || path.contains("/campaigns/") || path.endsWith("/campaigns"))) {
-                Object actor=request.getAttribute("userId");
+                Object actor=request.getAttribute(AppConstants.RequestAttr.USER_ID);
                 Object route=request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
                 // A route template contains placeholders, never user-supplied path segments.
                 String safePath=route instanceof String template ? template : fallbackAction(path);

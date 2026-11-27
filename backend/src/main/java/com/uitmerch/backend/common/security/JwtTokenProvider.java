@@ -4,8 +4,7 @@ import jakarta.annotation.PostConstruct;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -18,10 +17,9 @@ import java.util.Map;
 /**
  * JWT token provider for generation and validation.
  */
+@Slf4j
 @Component
 public class JwtTokenProvider {
-
-    private static final Logger logger = LoggerFactory.getLogger(JwtTokenProvider.class);
 
     private static final String ISSUER = "uitmerch";
     private static final String USER_ID_CLAIM = "userId";
@@ -74,7 +72,7 @@ public class JwtTokenProvider {
             getAllClaims(token);
             return true;
         } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) {
-            logger.debug("JWT validation failed: {}", e.getClass().getSimpleName());
+            log.debug("JWT validation failed: {}", e.getClass().getSimpleName());
             return false;
         }
     }

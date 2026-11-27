@@ -6,8 +6,7 @@ import com.uitmerch.backend.common.util.TraceIdUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -15,10 +14,9 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
+@Slf4j
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
-
-    private static final Logger logger = LoggerFactory.getLogger(JwtAuthenticationEntryPoint.class);
 
     @Override
     public void commence(
@@ -26,16 +24,12 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         HttpServletResponse response,
         AuthenticationException authException
     ) throws IOException, ServletException {
-        logger.warn("Unauthorized request: {}", authException.getMessage());
+        log.warn("Unauthorized request: {}", authException.getMessage());
 
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
-        ApiResponse<Void> body = ApiResponse.<Void>builder()
-            .success(false)
-            .message("Unauthorized — please provide a valid JWT token")
-            .traceId(TraceIdUtil.getTraceId())
-            .build();
+        ApiResponse<Void> body = ApiResponse.error("Unauthorized — please provide a valid JWT token");
 
         new ObjectMapper().writeValue(response.getOutputStream(), body);
     }

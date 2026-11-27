@@ -2,8 +2,7 @@ package com.uitmerch.backend.common.service;
 
 import com.uitmerch.backend.common.exception.StorageException;
 import com.uitmerch.backend.common.util.FileUploadResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -36,12 +35,11 @@ import java.util.UUID;
  * NO BLOB STORAGE IN DATABASE:
  * Database stores only the fileUrl returned here, not the file content.
  */
+@Slf4j
 @Service
 @Profile("!(local | docker | test)")
 public class SupabaseStorageServiceImpl implements StorageService {
-    
-    private static final Logger logger = LoggerFactory.getLogger(SupabaseStorageServiceImpl.class);
-    
+
     @Value("${app.storage.public-url:https://your-project.supabase.co/storage/v1/object/public}")
     private String publicUrlBase;
     
@@ -74,21 +72,16 @@ public class SupabaseStorageServiceImpl implements StorageService {
             // Build public URL
             String publicUrl = buildPublicUrl(bucket, filePath);
             
-            logger.info("File uploaded successfully: {} to bucket: {} at path: {}", 
+            log.info("File uploaded successfully: {} to bucket: {} at path: {}",
                 originalFileName, bucket, filePath);
             
-            return FileUploadResponse.builder()
-                .fileName(originalFileName)
-                .fileUrl(publicUrl)
-                .fileSize(file.getSize())
-                .mimeType(file.getContentType())
-                .build();
+            return new FileUploadResponse(originalFileName, publicUrl, file.getSize(), file.getContentType());
                 
         } catch (IOException e) {
-            logger.error("Failed to upload file: {}", originalFileName, e);
+            log.error("Failed to upload file: {}", originalFileName, e);
             throw new StorageException("Failed to upload file: " + originalFileName, e);
         } catch (Exception e) {
-            logger.error("Unexpected error during file upload: {}", originalFileName, e);
+            log.error("Unexpected error during file upload: {}", originalFileName, e);
             throw new StorageException("Unexpected error during file upload", e);
         }
     }
@@ -103,10 +96,10 @@ public class SupabaseStorageServiceImpl implements StorageService {
                 .build();
             
             s3Client.deleteObject(deleteRequest);
-            logger.info("File deleted successfully from bucket: {} at path: {}", bucket, filePath);
+            log.info("File deleted successfully from bucket: {} at path: {}", bucket, filePath);
             
         } catch (Exception e) {
-            logger.error("Failed to delete file from bucket: {} at path: {}", bucket, filePath, e);
+            log.error("Failed to delete file from bucket: {} at path: {}", bucket, filePath, e);
             throw new StorageException("Failed to delete file: " + filePath, e);
         }
     }

@@ -1,4 +1,5 @@
 package com.uitmerch.backend.common.config;
+import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.security.JwtTokenProvider;
 import com.uitmerch.backend.common.service.TokenBlacklistService;
@@ -6,8 +7,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -23,15 +23,13 @@ import java.util.Collection;
  * JWT Authentication Filter.
  * Intercepts every request, extracts JWT from Authorization header,
  * validates token, and sets Spring Security authentication.
- * 
+ *
  * NFR02: Strict role checks at Controller/Route level using @PreAuthorize("hasRole(...)").
  */
+@Slf4j
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-    
-    private static final Logger logger = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
-    private static final String AUTHORIZATION_HEADER = "Authorization";
-    private static final String BEARER_PREFIX = "Bearer ";
+
     
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenBlacklistService tokenBlacklistService;
@@ -100,16 +98,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 
                 // Store userId and role in request attributes for controller access
-                request.setAttribute("userId", userId);
-                request.setAttribute("email", email);
-                request.setAttribute("role", role);
-                request.setAttribute("sessionId", jwtTokenProvider.getSessionIdFromToken(jwt));
-                request.setAttribute("authVersion", user.getAuthVersion());
-                request.setAttribute("accessExpiresAt", jwtTokenProvider.getExpiryFromToken(jwt));
+                request.setAttribute(AppConstants.RequestAttr.USER_ID, userId);
+                request.setAttribute(AppConstants.RequestAttr.EMAIL, email);
+                request.setAttribute(AppConstants.RequestAttr.ROLE, role);
+                request.setAttribute(AppConstants.RequestAttr.SESSION_ID, jwtTokenProvider.getSessionIdFromToken(jwt));
+                request.setAttribute(AppConstants.RequestAttr.AUTH_VERSION, user.getAuthVersion());
+                request.setAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT, jwtTokenProvider.getExpiryFromToken(jwt));
             }
         } catch (Exception e) {
             SecurityContextHolder.clearContext();
-            logger.debug("JWT authentication failed: {}", e.getClass().getSimpleName());
+            log.debug("JWT authentication failed: {}", e.getClass().getSimpleName());
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write("{\"success\":false,\"message\":\"Invalid or expired credentials\"}");
@@ -126,9 +124,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * @return JWT token or null if not found
      */
     private String extractToken(HttpServletRequest request) {
-        String authHeader = request.getHeader(AUTHORIZATION_HEADER);
-        if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
-            return authHeader.substring(BEARER_PREFIX.length());
+        String authHeader = request.getHeader(AppConstants.Http.AUTHORIZATION_HEADER);
+        if (authHeader != null && authHeader.startsWith(AppConstants.Http.BEARER_PREFIX)) {
+            return authHeader.substring(AppConstants.Http.BEARER_PREFIX.length());
         }
         if (authHeader != null) {
             throw new org.springframework.security.authentication.BadCredentialsException("Invalid Authorization header");

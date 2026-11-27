@@ -1,8 +1,7 @@
 package com.uitmerch.backend.common.security;
 
 import io.micrometer.core.instrument.MeterRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,11 +10,11 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /** Durable security metadata only. No request bodies, credentials, emails or IP addresses. */
+@Slf4j
 @Component
 @org.springframework.context.annotation.Lazy(false)
 @Profile("!local")
 public class SecurityAuditStore {
-    private static final Logger log = LoggerFactory.getLogger(SecurityAuditStore.class);
     private final JdbcTemplate jdbc;
     private final MeterRegistry metrics;
     private final int retentionDays;

@@ -7,14 +7,13 @@ import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import java.time.Instant;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class BackgroundJobDispatcher {
-    private static final Logger log = LoggerFactory.getLogger(BackgroundJobDispatcher.class);
     private final BackgroundJobClaimService claims;
     private final EmailService transport;
     private final EmbeddingService embedding;
