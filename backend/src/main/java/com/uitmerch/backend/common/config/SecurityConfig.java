@@ -75,7 +75,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(origin -> !origin.isEmpty()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Requested-With", "X-Guest-Tracking", "X-CSRF-TOKEN"));
-        configuration.setExposedHeaders(List.of("Authorization"));
+        configuration.setExposedHeaders(List.of("Authorization", "X-Trace-Id"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
@@ -84,25 +84,7 @@ public class SecurityConfig {
         return source;
     }
     
-    /**
-     * Main security filter chain configuration.
-     * 
-     * PUBLIC ENDPOINTS:
-     * - POST /api/v1/auth/register (FR01)
-     * - POST /api/v1/auth/login (FR02)
-     * - GET /api/v1/public/merch (FR03)
-     * - GET /swagger-ui/** (documentation)
-     * - GET /v3/api-docs/** (OpenAPI)
-     * 
-     * PROTECTED ENDPOINTS:
-     * - /api/v1/customer/** (requires ROLE_CUSTOMER)
-     * - /api/v1/organizer/** (requires ROLE_ORGANIZER)
-     * - /api/v1/admin/** (requires ROLE_ADMIN)
-     * 
-     * @param http HTTP security builder
-     * @return SecurityFilterChain bean
-     * @throws Exception if configuration fails
-     */
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
