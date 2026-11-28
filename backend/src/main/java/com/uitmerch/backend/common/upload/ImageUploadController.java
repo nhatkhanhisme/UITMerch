@@ -1,10 +1,11 @@
-package com.uitmerch.backend.common.security;
+package com.uitmerch.backend.common.upload;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.model.ApiResponse;
-import com.uitmerch.backend.common.service.*;
+import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.storage.StorageService;
+import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.util.FileUploadResponse;
+import com.uitmerch.backend.common.upload.FileUploadResponse;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;

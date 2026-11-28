@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.util;
+package com.uitmerch.backend.common.upload;
 
 import com.uitmerch.backend.common.exception.ValidationException;
 import javax.imageio.ImageIO;
