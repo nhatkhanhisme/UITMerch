@@ -3,6 +3,7 @@ package com.uitmerch.backend.user.service;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
+import com.uitmerch.backend.common.security.UserCacheService;
 import com.uitmerch.backend.user.dto.UpdateProfileRequest;
 import com.uitmerch.backend.user.dto.UserProfileResponse;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final UserCacheService userCacheService;
 
     public UserProfileResponse getProfile(UUID userId) {
         return UserProfileResponse.from(findOrThrow(userId));
@@ -38,7 +40,9 @@ public class UserService {
             user.setAvatarUrl(request.avatarUrl());
         }
 
-        return UserProfileResponse.from(userRepository.save(user));
+        UserProfileResponse response = UserProfileResponse.from(userRepository.save(user));
+        userCacheService.evict(userId);
+        return response;
     }
 
     private User findOrThrow(UUID userId) {
