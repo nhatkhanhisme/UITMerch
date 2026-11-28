@@ -49,7 +49,9 @@ public class TokenBlacklistService {
     }
 
     public boolean isBlacklisted(String token) {
-        return repository.existsByTokenHashAndExpiresAtAfter(sha256(token), Instant.now());
+        String hash = sha256(token);
+        if (cache.containsKey(hash)) return true;
+        return repository.existsByTokenHashAndExpiresAtAfter(hash, Instant.now());
     }
 
     @Transactional
