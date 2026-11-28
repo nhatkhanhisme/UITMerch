@@ -1,6 +1,7 @@
 package com.uitmerch.backend.common.exception;
 
 import org.springframework.http.HttpStatus;
+import java.io.Serial;
 
 /**
  * Thrown when file upload to Supabase Storage fails.
@@ -10,7 +11,7 @@ import org.springframework.http.HttpStatus;
  */
 public class StorageException extends AppException {
 
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
     
     public StorageException(String message) {

@@ -37,6 +37,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Slf4j
 @Service
@@ -391,7 +394,7 @@ public class OrderService {
 
         campaignPolicy.ensureCanProgress(order.getId());
         if (order.getStatus()==OrderStatus.PENDING && order.getPendingExpiresAt()!=null
-                && !order.getPendingExpiresAt().isAfter(java.time.Instant.now()))
+                && !order.getPendingExpiresAt().isAfter(Instant.now()))
             throw new ValidationException("The pending order has expired.");
         validateStatusTransition(order.getStatus(), newStatus);
 
@@ -458,7 +461,7 @@ public class OrderService {
     public PickupScheduleResponse createPickupSchedule(UUID ownerId, UUID orgId, PickupScheduleRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
 
-        if (request.pickupDate() == null || request.pickupDate().isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")))) {
+        if (request.pickupDate() == null || request.pickupDate().isBefore(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) {
             throw new ValidationException("Pickup date cannot be in the past.");
         }
         if (request.orderIds() == null || request.orderIds().isEmpty()
@@ -655,7 +658,7 @@ public class OrderService {
     public void expirePendingOrder(UUID id) {
         var order=orderRepository.findLockedById(id).orElse(null);
         if (order==null || order.getStatus()!=OrderStatus.PENDING || order.getPendingExpiresAt()==null
-                || order.getPendingExpiresAt().isAfter(java.time.Instant.now())) return;
+                || order.getPendingExpiresAt().isAfter(Instant.now())) return;
         applyCancel(order,"system","Pending checkout expired after 48 hours",null);
         orderRepository.saveAndFlush(order);
         historyService.record(order,null,OrderStatus.PENDING,"SYSTEM");

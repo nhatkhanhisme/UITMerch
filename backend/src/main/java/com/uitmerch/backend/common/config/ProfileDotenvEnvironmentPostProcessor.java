@@ -13,6 +13,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
+import java.util.Locale;
 
 /** Load optional local dotenv only; Docker and production use runtime configuration. */
 public class ProfileDotenvEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
@@ -48,7 +49,7 @@ public class ProfileDotenvEnvironmentPostProcessor implements EnvironmentPostPro
         }
         var source = new SystemEnvironmentPropertySource("uitmerchProfileDotenv", values);
         for (String key : values.keySet()) {
-            String normalized = key.toLowerCase(java.util.Locale.ROOT).replace('_', '.').replace('-', '.');
+            String normalized = key.toLowerCase(Locale.ROOT).replace('_', '.').replace('-', '.');
             if (normalized.startsWith("spring.profiles.") || normalized.startsWith("spring.config.")) {
                 throw new IllegalStateException("Select Spring profiles/configuration outside " + filename + ", using the command line or process environment.");
             }

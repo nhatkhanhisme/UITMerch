@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Set;
+import java.util.UUID;
 /** Security outcomes only: never record cookies, headers, bodies, OTPs or query strings. */
 @Slf4j
 @Component @Order(Ordered.HIGHEST_PRECEDENCE+100)
@@ -30,8 +31,8 @@ public class SecurityAuditFilter extends OncePerRequestFilter {
                 String safePath=route instanceof String template ? template : fallbackAction(path);
                 String trace=response.getHeader("X-Trace-Id");
                 if(trace!=null && !trace.matches("[A-Za-z0-9._-]{1,64}")) trace=null;
-                java.util.UUID actorId=null;
-                try { if(actor!=null) actorId=java.util.UUID.fromString(actor.toString()); } catch(IllegalArgumentException ignored) {}
+                UUID actorId=null;
+                try { if(actor!=null) actorId=UUID.fromString(actor.toString()); } catch(IllegalArgumentException ignored) {}
                 log.info("security_event method={} action={} actor={} status={} trace={}",request.getMethod(),safePath,
                     actorId==null?"anonymous":actorId,completed?response.getStatus():500,trace);
                 var durable=store.getIfAvailable();

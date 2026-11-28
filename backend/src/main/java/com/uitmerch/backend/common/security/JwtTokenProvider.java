@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * JWT token provider for generation and validation.
@@ -136,7 +137,7 @@ public class JwtTokenProvider {
 
         return Jwts.builder()
             .claims(claims)
-            .id(java.util.UUID.randomUUID().toString())
+            .id(UUID.randomUUID().toString())
             .issuer(ISSUER)
             .issuedAt(now)
             .expiration(expiration)

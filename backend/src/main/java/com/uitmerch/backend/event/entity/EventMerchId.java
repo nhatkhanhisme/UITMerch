@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.util.UUID;
+import java.io.Serial;
 
 @Data
 @NoArgsConstructor
@@ -14,7 +15,7 @@ import java.util.UUID;
 @EqualsAndHashCode
 public class EventMerchId implements Serializable {
 
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private UUID eventId;

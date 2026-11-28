@@ -18,6 +18,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * JWT Authentication Filter.
@@ -51,7 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // These endpoints authenticate their own credentials; stale browser access
         // headers must not prevent login or refresh. Cookie-authenticated logout checks CSRF in its handler.
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return java.util.Set.of("/api/v1/auth/logout", "/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/refresh",
+        return Set.of("/api/v1/auth/logout", "/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/refresh",
             "/api/v1/auth/register", "/api/v1/auth/register/organizer",
             "/api/v1/auth/verify-email", "/api/v1/auth/resend-otp",
             "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").contains(path);
@@ -72,7 +74,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 // Extract claims and set authentication
                 String userId = jwtTokenProvider.getUserIdFromToken(jwt);
-                var user = userRepository.findById(java.util.UUID.fromString(userId))
+                var user = userRepository.findById(UUID.fromString(userId))
                     .orElseThrow(() -> new org.springframework.security.authentication.BadCredentialsException("Invalid token"));
                 if (!authSessionService.isActive(jwt, user)) {
                     throw new org.springframework.security.authentication.BadCredentialsException("Invalid session");

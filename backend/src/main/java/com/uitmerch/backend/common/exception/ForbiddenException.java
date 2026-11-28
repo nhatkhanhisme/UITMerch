@@ -1,6 +1,7 @@
 package com.uitmerch.backend.common.exception;
 
 import org.springframework.http.HttpStatus;
+import java.io.Serial;
 
 /**
  * Thrown when user lacks permission to access resource.
@@ -8,7 +9,7 @@ import org.springframework.http.HttpStatus;
  */
 public class ForbiddenException extends AppException {
 
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
     
     public ForbiddenException(String message) {

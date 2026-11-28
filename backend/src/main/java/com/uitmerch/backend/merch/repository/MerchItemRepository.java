@@ -12,14 +12,16 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 
 public interface MerchItemRepository extends JpaRepository<MerchItem, UUID> {
 
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM MerchItem m WHERE m.id = :id")
     Optional<MerchItem> findLockedById(@Param("id") UUID id);
 
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM MerchItem m WHERE m.id IN :ids ORDER BY m.id")
     List<MerchItem> findAllLockedByIds(@Param("ids") List<UUID> ids);
 

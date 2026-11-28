@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
  * In-memory sliding-window rate limiter.
@@ -17,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class RateLimiterService {
     private final SharedRateLimitStore sharedStore;
-    @org.springframework.beans.factory.annotation.Value("${app.rate-limit.shared:true}")
+    @Value("${app.rate-limit.shared:true}")
     private boolean shared;
 
     private final ConcurrentHashMap<String, Deque<Instant>> windowMap = new ConcurrentHashMap<>();

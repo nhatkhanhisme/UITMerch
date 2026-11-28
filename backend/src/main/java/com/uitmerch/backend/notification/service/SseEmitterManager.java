@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.time.Instant;
 
 @Slf4j
 @Component
@@ -26,7 +27,7 @@ public class SseEmitterManager {
     private final com.uitmerch.backend.auth.repository.UserRepository users;
     private final com.uitmerch.backend.auth.repository.AuthSessionRepository sessions;
     private final ConcurrentHashMap<SseEmitter, StreamCredential> credentials = new ConcurrentHashMap<>();
-    private record StreamCredential(UUID sessionId, long authVersion, java.time.Instant expiresAt) {}
+    private record StreamCredential(UUID sessionId, long authVersion, Instant expiresAt) {}
 
     public SseEmitterManager(ObjectMapper objectMapper, com.uitmerch.backend.auth.repository.UserRepository users,
         com.uitmerch.backend.auth.repository.AuthSessionRepository sessions) {
@@ -35,7 +36,7 @@ public class SseEmitterManager {
         this.sessions = sessions;
     }
 
-    public SseEmitter add(UUID userId, String sessionId, long authVersion, java.time.Instant expiresAt) {
+    public SseEmitter add(UUID userId, String sessionId, long authVersion, Instant expiresAt) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         credentials.put(emitter, new StreamCredential(UUID.fromString(sessionId), authVersion, expiresAt));
         emitters.compute(userId, (id, list) -> {
@@ -125,14 +126,14 @@ public class SseEmitterManager {
 
     private boolean isAuthorized(UUID userId, SseEmitter emitter) {
         StreamCredential credential = credentials.get(emitter);
-        if (credential == null || !credential.expiresAt().isAfter(java.time.Instant.now())) return false;
+        if (credential == null || !credential.expiresAt().isAfter(Instant.now())) return false;
         try {
             var user = users.findById(userId);
             var session = sessions.findById(credential.sessionId());
             return user.isPresent() && user.get().isActive() && user.get().isVerified()
                 && user.get().getAuthVersion() == credential.authVersion()
                 && session.isPresent() && session.get().getUserId().equals(userId)
-                && session.get().getRevokedAt() == null && session.get().getExpiresAt().isAfter(java.time.Instant.now());
+                && session.get().getRevokedAt() == null && session.get().getExpiresAt().isAfter(Instant.now());
         } catch (org.springframework.dao.DataAccessException e) {
             log.warn("Closing notification stream after authentication storage failure");
             return false;

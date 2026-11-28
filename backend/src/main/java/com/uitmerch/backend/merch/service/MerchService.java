@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.cache.annotation.CacheEvict;
 
 @Service
 @RequiredArgsConstructor
@@ -52,7 +53,7 @@ public class MerchService {
     //  ORGANIZER
     // ------------------------------------------------------------------ //
 
-    @org.springframework.cache.annotation.CacheEvict(value = "popular-merch", allEntries = true)
+    @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public MerchResponse createMerch(UUID ownerId, UUID orgId, CreateMerchRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
@@ -96,7 +97,7 @@ public class MerchService {
         return MerchResponse.from(item, category, images);
     }
 
-    @org.springframework.cache.annotation.CacheEvict(value = "popular-merch", allEntries = true)
+    @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public MerchResponse updateMerch(UUID ownerId, UUID orgId, UUID merchId, UpdateMerchRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);

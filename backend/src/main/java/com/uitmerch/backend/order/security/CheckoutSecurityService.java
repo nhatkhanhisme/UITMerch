@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.*;
 import java.util.*;
+import jakarta.annotation.PostConstruct;
 
 @Service @RequiredArgsConstructor
 public class CheckoutSecurityService {
@@ -34,7 +35,7 @@ public class CheckoutSecurityService {
     @Value("${app.checkout.max-pending:3}") private int maxPending;
     @Value("${app.checkout.pending-hours:48}") private int pendingHours;
 
-    @jakarta.annotation.PostConstruct
+    @PostConstruct
     void validateConfiguration() {
         if(maxQuantity<1 || maxPending<1 || pendingHours<1) throw new IllegalStateException("Checkout limits must be positive.");
     }

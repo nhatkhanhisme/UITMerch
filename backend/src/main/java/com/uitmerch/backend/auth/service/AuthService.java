@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -142,7 +143,7 @@ public class AuthService {
         }
 
         String userId = jwtTokenProvider.getUserIdFromToken(refreshToken);
-        User user = userRepository.findLockedById(java.util.UUID.fromString(userId))
+        User user = userRepository.findLockedById(UUID.fromString(userId))
                 .orElseThrow(() -> new AuthenticationException("Invalid or expired refresh token"));
 
         if (!user.isActive() || !user.isVerified()) {

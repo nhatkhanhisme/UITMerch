@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Service
 @RequiredArgsConstructor
@@ -20,7 +21,7 @@ public class AuthSessionService {
     public record Tokens(String accessToken, String refreshToken) {}
 
     @Transactional
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3_600_000)
+    @Scheduled(fixedDelay = 3_600_000)
     public void purgeExpiredSessions() {
         sessions.deleteExpiredBefore(Instant.now());
     }

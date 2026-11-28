@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Comparator;
 import java.util.Locale;
 import java.text.Normalizer;
+import java.util.ArrayList;
 
 @Service
 @Slf4j
@@ -105,7 +106,7 @@ public class VisualSearchService {
 
     private List<String> searchTerms(String description) {
         String[] parts = description.split(",", 4);
-        java.util.ArrayList<String> terms = new java.util.ArrayList<>();
+        ArrayList<String> terms = new ArrayList<>();
         String type = cleanTerm(parts[0]);
         // Older providers may return a sentence rather than the requested comma format.
         if (parts.length == 1) {

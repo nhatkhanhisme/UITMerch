@@ -35,10 +35,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component
 @Profile("local | docker | test")
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.dev.seed-data", havingValue = "true")
+@ConditionalOnProperty(name = "app.dev.seed-data", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class DevDataInitializer implements ApplicationRunner {

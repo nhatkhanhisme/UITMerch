@@ -1,6 +1,7 @@
 package com.uitmerch.backend.common.exception;
 
 import org.springframework.http.HttpStatus;
+import java.io.Serial;
 
 /**
  * Thrown when authentication fails (invalid credentials).
@@ -8,7 +9,7 @@ import org.springframework.http.HttpStatus;
  */
 public class AuthenticationException extends AppException {
 
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
     
     public AuthenticationException(String message) {

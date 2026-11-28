@@ -1,6 +1,7 @@
 package com.uitmerch.backend.common.exception;
 
 import org.springframework.http.HttpStatus;
+import java.io.Serial;
 
 /**
  * Thrown when a requested resource is not found.
@@ -8,7 +9,7 @@ import org.springframework.http.HttpStatus;
  */
 public class ResourceNotFoundException extends AppException {
 
-    @java.io.Serial
+    @Serial
     private static final long serialVersionUID = 1L;
     
     public ResourceNotFoundException(String resourceName, String identifier) {

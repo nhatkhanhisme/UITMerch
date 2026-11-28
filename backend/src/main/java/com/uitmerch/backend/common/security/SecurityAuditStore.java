@@ -8,11 +8,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import java.util.UUID;
+import org.springframework.context.annotation.Lazy;
 
 /** Durable security metadata only. No request bodies, credentials, emails or IP addresses. */
 @Slf4j
 @Component
-@org.springframework.context.annotation.Lazy(false)
+@Lazy(false)
 @Profile("!local")
 public class SecurityAuditStore {
     private final JdbcTemplate jdbc;

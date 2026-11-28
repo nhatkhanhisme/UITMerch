@@ -15,6 +15,8 @@ import java.net.http.HttpResponse;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -31,7 +33,7 @@ public class GeminiVisionAiService implements VisionAiService {
     private final GeminiKeyRotator rotator;
     private final ObjectMapper objectMapper;
     private final URI endpoint;
-    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
+    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     public GeminiVisionAiService(GeminiKeyRotator rotator, ObjectMapper objectMapper,
             @Value("${app.ai.model:gemini-3.5-flash-lite}") String model) {
@@ -80,9 +82,9 @@ public class GeminiVisionAiService implements VisionAiService {
 
     private HttpResponse<String> callWithRotation(String requestBody) throws Exception {
         int attempts = Math.min(rotator.keyCount(), 3);
-        java.time.Instant deadline = java.time.Instant.now().plusSeconds(20);
+        Instant deadline = Instant.now().plusSeconds(20);
         for (int i = 0; i < attempts; i++) {
-            java.time.Duration remaining = java.time.Duration.between(java.time.Instant.now(), deadline);
+            Duration remaining = Duration.between(Instant.now(), deadline);
             if (remaining.isNegative() || remaining.isZero()) throw new ValidationException("AI service timed out.");
             String key = (i == 0) ? rotator.currentKey() : rotator.rotateAndGet();
             HttpRequest request = HttpRequest.newBuilder()

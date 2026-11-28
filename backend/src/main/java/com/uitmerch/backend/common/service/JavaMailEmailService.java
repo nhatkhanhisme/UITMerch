@@ -9,10 +9,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Slf4j
 @Service("mailTransport")
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.dev.mock-mail", havingValue = "false", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.dev.mock-mail", havingValue = "false", matchIfMissing = true)
 @RequiredArgsConstructor
 public class JavaMailEmailService implements EmailService {
 

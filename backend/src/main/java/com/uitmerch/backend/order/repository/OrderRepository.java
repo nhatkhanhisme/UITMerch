@@ -8,14 +8,21 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.UUID;
+import jakarta.persistence.LockModeType;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.time.Instant;
 
 public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecificationExecutor<Order> {
-    java.util.List<Order> findTop100ByStatusAndPendingExpiresAtBeforeOrderByPendingExpiresAtAsc(
-        OrderStatus status,java.time.Instant now);
+    List<Order> findTop100ByStatusAndPendingExpiresAtBeforeOrderByPendingExpiresAtAsc(
+        OrderStatus status,Instant now);
 
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @org.springframework.data.jpa.repository.Query("SELECT o FROM Order o WHERE o.id = :id")
-    java.util.Optional<Order> findLockedById(@org.springframework.data.repository.query.Param("id") UUID id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    Optional<Order> findLockedById(@Param("id") UUID id);
 
     Page<Order> findByUserId(UUID userId, Pageable pageable);
 
@@ -27,16 +34,16 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 
     Page<Order> findByStatus(OrderStatus status, Pageable pageable);
 
-    java.util.List<Order> findByPickupScheduleId(UUID pickupScheduleId);
+    List<Order> findByPickupScheduleId(UUID pickupScheduleId);
 
     Page<Order> findByOrgIdAndPickupScheduleId(UUID orgId, UUID pickupScheduleId, Pageable pageable);
 
-    @org.springframework.data.jpa.repository.Query("""
+    @Query("""
         SELECT o.pickupScheduleId, COUNT(o) FROM Order o
         WHERE o.pickupScheduleId IN :scheduleIds GROUP BY o.pickupScheduleId
         """)
-    java.util.List<Object[]> countByPickupScheduleIds(
-        @org.springframework.data.repository.query.Param("scheduleIds") java.util.List<UUID> scheduleIds);
+    List<Object[]> countByPickupScheduleIds(
+        @Param("scheduleIds") List<UUID> scheduleIds);
 
     long countByPickupScheduleId(UUID pickupScheduleId);
 }

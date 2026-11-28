@@ -4,6 +4,7 @@ import com.uitmerch.backend.common.exception.ValidationException;
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 public final class ImageContentValidator {
     private ImageContentValidator() {}
@@ -14,7 +15,7 @@ public final class ImageContentValidator {
                 // The JDK has no WebP decoder. Validate RIFF length and the WebP chunk envelope.
                 if (bytes.length < 30 || !ascii(bytes, 0, 4).equals("RIFF")
                     || !ascii(bytes, 8, 4).equals("WEBP")
-                    || !java.util.Set.of("VP8 ", "VP8L", "VP8X").contains(ascii(bytes, 12, 4))
+                    || !Set.of("VP8 ", "VP8L", "VP8X").contains(ascii(bytes, 12, 4))
                     || unsignedInt(bytes, 4) + 8 != bytes.length) throw invalid();
                 validateWebpChunks(bytes);
                 return;

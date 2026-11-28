@@ -3,11 +3,12 @@ package com.uitmerch.backend.common.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Slf4j
 @Service("mailTransport")
 @Profile("local | docker | test")
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.dev.mock-mail", havingValue = "true")
+@ConditionalOnProperty(name = "app.dev.mock-mail", havingValue = "true")
 public class DevEmailService implements EmailService {
     @Override public void sendAnnouncement(String email, String title, String message) {
         log.info("[DEV] Announcement '{}' to {}", title, email);

@@ -14,6 +14,7 @@ import org.hibernate.type.SqlTypes;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.time.Instant;
 
 @Entity
 @Table(name = "orders")
@@ -52,7 +53,7 @@ public class Order {
     private String checkoutId;
     @Column(length=80)
     private String checkoutActor;
-    private java.time.Instant pendingExpiresAt;
+    private Instant pendingExpiresAt;
 
     @Builder.Default
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
