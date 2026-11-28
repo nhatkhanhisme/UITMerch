@@ -18,12 +18,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Optional;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @RestController
 @RequestMapping("/api/v1/dev")
 @RequiredArgsConstructor
 @Profile("local | docker | test")
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.dev.otp-endpoint", havingValue = "true")
+@ConditionalOnProperty(name = "app.dev.otp-endpoint", havingValue = "true")
 public class DevOtpController {
 
     private final UserRepository userRepository;

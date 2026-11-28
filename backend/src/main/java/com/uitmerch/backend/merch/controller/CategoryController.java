@@ -1,9 +1,9 @@
 package com.uitmerch.backend.merch.controller;
 
-import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.merch.dto.CategoryResponse;
 import com.uitmerch.backend.merch.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -25,10 +25,10 @@ public class CategoryController {
     @GetMapping
     @Operation(summary = "List all categories", description = "Returns all categories ordered by display order.")
     @ApiResponses({
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Categories retrieved"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Unexpected server error")
+        @ApiResponse(responseCode = "200", description = "Categories retrieved"),
+        @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<ApiResponse<List<CategoryResponse>>> listCategories() {
-        return ResponseEntity.ok(ApiResponse.success("Categories retrieved.", categoryService.listAll()));
+    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<CategoryResponse>>> listCategories() {
+        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Categories retrieved.", categoryService.listAll()));
     }
 }

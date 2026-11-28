@@ -1,10 +1,10 @@
 package com.uitmerch.backend.event.controller;
 
-import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.model.PaginationMeta;
 import com.uitmerch.backend.event.dto.EventResponse;
 import com.uitmerch.backend.event.service.EventService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -30,27 +30,27 @@ public class PublicEventController {
     @GetMapping
     @Operation(summary = "List published and ended events")
     @ApiResponses({
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Events retrieved"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Unexpected server error")
+        @ApiResponse(responseCode = "200", description = "Events retrieved"),
+        @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<ApiResponse<List<EventResponse>>> getPublicEvents(
+    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<EventResponse>>> getPublicEvents(
         @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         Page<EventResponse> page = eventService.getPublicEvents(pageable);
         return ResponseEntity.ok(
-            ApiResponse.success("Events retrieved.", page.getContent(), PaginationMeta.from(page))
+            com.uitmerch.backend.common.model.ApiResponse.success("Events retrieved.", page.getContent(), PaginationMeta.from(page))
         );
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a published or ended event by ID")
     @ApiResponses({
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Event retrieved"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Event not found or not publicly visible"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Unexpected server error")
+        @ApiResponse(responseCode = "200", description = "Event retrieved"),
+        @ApiResponse(responseCode = "404", description = "Event not found or not publicly visible"),
+        @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<ApiResponse<EventResponse>> getPublicEvent(@PathVariable UUID id) {
+    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<EventResponse>> getPublicEvent(@PathVariable UUID id) {
         EventResponse response = eventService.getPublicEvent(id);
-        return ResponseEntity.ok(ApiResponse.success("Event retrieved.", response));
+        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Event retrieved.", response));
     }
 }

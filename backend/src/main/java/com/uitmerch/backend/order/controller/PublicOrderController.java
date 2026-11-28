@@ -1,12 +1,12 @@
 package com.uitmerch.backend.order.controller;
 
-import com.uitmerch.backend.common.model.ApiResponse;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.util.IpUtil;
 import com.uitmerch.backend.order.dto.GuestOrderRequest;
 import com.uitmerch.backend.order.dto.OrderResponse;
 import com.uitmerch.backend.order.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,12 +36,12 @@ public class PublicOrderController {
     @PostMapping
     @Operation(summary = "Guest checkout", description = "Places guest orders anonymously or account-linked orders for an authenticated CUSTOMER. Items are grouped by organization.")
     @ApiResponses({
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Guest order placed successfully"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Validation failed — see data for field errors or insufficient stock"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Merch item not found"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500", description = "Unexpected server error")
+        @ApiResponse(responseCode = "201", description = "Guest order placed successfully"),
+        @ApiResponse(responseCode = "400", description = "Validation failed — see data for field errors or insufficient stock"),
+        @ApiResponse(responseCode = "404", description = "Merch item not found"),
+        @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<ApiResponse<List<OrderResponse>>> guestCheckout(
+    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<OrderResponse>>> guestCheckout(
         @Valid @RequestBody GuestOrderRequest request,
         HttpServletRequest httpRequest
     ) {
@@ -59,7 +59,7 @@ public class PublicOrderController {
             orders = orderService.createGuestOrder(request);
         }
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.success("Guest order placed successfully. " + orders.size() + " order(s) created.", orders));
+            .body(com.uitmerch.backend.common.model.ApiResponse.success("Guest order placed successfully. " + orders.size() + " order(s) created.", orders));
     }
 
     @GetMapping("/{orderId}")
@@ -68,10 +68,10 @@ public class PublicOrderController {
         description = "Returns order details for a guest order. Requires the guest email used at checkout for verification."
     )
     @ApiResponses({
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Order found"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Order not found or email does not match")
+        @ApiResponse(responseCode = "200", description = "Order found"),
+        @ApiResponse(responseCode = "404", description = "Order not found or email does not match")
     })
-    public ResponseEntity<ApiResponse<OrderResponse>> trackGuestOrder(
+    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<OrderResponse>> trackGuestOrder(
         @PathVariable UUID orderId,
         @RequestParam String email
     ) {

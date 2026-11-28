@@ -23,6 +23,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.List;
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/v1/customer/notifications")
@@ -39,14 +41,14 @@ public class NotificationController {
     @Operation(summary = "SSE stream — real-time notification push for the authenticated customer")
     public SseEmitter stream(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
         @RequestAttribute(AppConstants.RequestAttr.SESSION_ID) String sessionId, @RequestAttribute(AppConstants.RequestAttr.AUTH_VERSION) long authVersion,
-        @RequestAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT) java.time.Instant expiresAt) {
+        @RequestAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT) Instant expiresAt) {
         return sseEmitterManager.add(UUID.fromString(userId), sessionId, authVersion, expiresAt);
     }
 
     @GetMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "List in-app notifications for the authenticated customer")
-    public ResponseEntity<ApiResponse<java.util.List<NotificationResponse>>> getNotifications(
+    public ResponseEntity<ApiResponse<List<NotificationResponse>>> getNotifications(
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
