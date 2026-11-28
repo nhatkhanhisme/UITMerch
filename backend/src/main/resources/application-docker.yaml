@@ -29,6 +29,12 @@ spring:
           starttls:
             enable: false
             required: false
+spring:
+  data:
+    redis:
+      host: redis
+      port: 6379
+
 springdoc:
   swagger-ui:
     enabled: true

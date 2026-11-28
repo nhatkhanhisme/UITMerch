@@ -5,6 +5,7 @@ import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.enums.UserRole;
+import com.uitmerch.backend.common.security.UserCacheService;
 import com.uitmerch.backend.user.dto.UserSummaryResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,7 @@ import java.util.UUID;
 public class AdminUserService {
 
     private final UserRepository userRepository;
+    private final UserCacheService userCacheService;
 
     public Page<UserSummaryResponse> listUsers(String roleFilter, Pageable pageable) {
         if (roleFilter != null) {
@@ -42,7 +44,9 @@ public class AdminUserService {
         if (user.getRole() != newRole)
             user.setAuthVersion(user.getAuthVersion() + 1);
         user.setRole(newRole);
-        return UserSummaryResponse.from(userRepository.save(user));
+        UserSummaryResponse response = UserSummaryResponse.from(userRepository.save(user));
+        userCacheService.evict(userId);
+        return response;
     }
 
     @Transactional
@@ -53,6 +57,8 @@ public class AdminUserService {
             user.setAuthVersion(user.getAuthVersion() + 1);
         user.setActive(active);
         log.info("User {} {} by admin", userId, active ? "activated" : "deactivated");
-        return UserSummaryResponse.from(userRepository.save(user));
+        UserSummaryResponse response = UserSummaryResponse.from(userRepository.save(user));
+        userCacheService.evict(userId);
+        return response;
     }
 }

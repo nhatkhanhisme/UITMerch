@@ -62,3 +62,9 @@ logging:
     org.flywaydb: INFO
 
 app.auth.cookie-secure: false
+
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration

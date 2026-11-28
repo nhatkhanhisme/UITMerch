@@ -1,10 +1,11 @@
 package com.uitmerch.backend.common.config;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.auth.service.AuthSessionService;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
 import com.uitmerch.backend.common.security.TokenBlacklistService;
+import com.uitmerch.backend.common.security.UserCacheService;
+import com.uitmerch.backend.common.security.UserSecurityContext;
 import org.springframework.security.authentication.BadCredentialsException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -24,6 +25,7 @@ import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
 
+
 /**
  * JWT Authentication Filter.
  * Intercepts every request, extracts JWT from Authorization header,
@@ -35,19 +37,18 @@ import java.util.UUID;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenBlacklistService tokenBlacklistService;
-    private final UserRepository userRepository;
+    private final UserCacheService userCacheService;
     private final AuthSessionService authSessionService;
 
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider,
                                    TokenBlacklistService tokenBlacklistService,
-                                   UserRepository userRepository,
+                                   UserCacheService userCacheService,
                                    AuthSessionService authSessionService) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.tokenBlacklistService = tokenBlacklistService;
-        this.userRepository = userRepository;
+        this.userCacheService = userCacheService;
         this.authSessionService = authSessionService;
     }
 
@@ -75,15 +76,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (!jwtTokenProvider.validateAsAccessToken(jwt) || tokenBlacklistService.isBlacklisted(jwt)) {
                     throw new BadCredentialsException("Invalid token");
                 }
-                // Extract claims and set authentication
                 String userId = jwtTokenProvider.getUserIdFromToken(jwt);
-                var user = userRepository.findById(UUID.fromString(userId))
-                    .orElseThrow(() -> new BadCredentialsException("Invalid token"));
-                if (!authSessionService.isActive(jwt, user)) {
+                UserSecurityContext ctx = userCacheService.findById(UUID.fromString(userId));
+                if (ctx == null) {
+                    throw new BadCredentialsException("Invalid token");
+                }
+                if (!authSessionService.isActive(jwt, ctx)) {
                     throw new BadCredentialsException("Invalid session");
                 }
-                String email = user.getEmail();
-                String role = user.getRole().name();
+                String email = ctx.email();
+                String role = ctx.role().name();
                 
                 // Create authorities with "ROLE_" prefix for hasRole() matching
                 Collection<SimpleGrantedAuthority> authorities = new ArrayList<>();
@@ -107,7 +109,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 request.setAttribute(AppConstants.RequestAttr.EMAIL, email);
                 request.setAttribute(AppConstants.RequestAttr.ROLE, role);
                 request.setAttribute(AppConstants.RequestAttr.SESSION_ID, jwtTokenProvider.getSessionIdFromToken(jwt));
-                request.setAttribute(AppConstants.RequestAttr.AUTH_VERSION, user.getAuthVersion());
+                request.setAttribute(AppConstants.RequestAttr.AUTH_VERSION, ctx.authVersion());
                 request.setAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT, jwtTokenProvider.getExpiryFromToken(jwt));
             }
         } catch (Exception e) {
@@ -132,9 +134,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String authHeader = request.getHeader(AppConstants.Http.AUTHORIZATION_HEADER);
         if (authHeader != null && authHeader.startsWith(AppConstants.Http.BEARER_PREFIX)) {
             return authHeader.substring(AppConstants.Http.BEARER_PREFIX.length());
-        }
-        if (authHeader != null) {
-            throw new BadCredentialsException("Invalid Authorization header");
         }
         return null;
     }

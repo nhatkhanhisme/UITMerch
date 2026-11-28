@@ -14,6 +14,7 @@ import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
 import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.common.security.TokenBlacklistService;
+import com.uitmerch.backend.common.security.UserCacheService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +43,7 @@ public class AuthService {
     private final EmailService emailService;
     private final TokenBlacklistService tokenBlacklistService;
     private final AuthSessionService authSessionService;
+    private final UserCacheService userCacheService;
 
     @Transactional
     public void register(RegisterRequest request) {
@@ -105,6 +107,7 @@ public class AuthService {
 
         user.setVerified(true);
         userRepository.save(user);
+        userCacheService.evict(user.getId());
 
         log.info("Email verified for user: {}", user.getId());
     }
@@ -308,6 +311,7 @@ public class AuthService {
         user.setAuthVersion(user.getAuthVersion() + 1);
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        userCacheService.evict(user.getId());
 
         log.info("Password reset successfully for user {}", user.getId());
     }
