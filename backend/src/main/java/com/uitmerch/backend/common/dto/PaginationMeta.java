@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.model;
+package com.uitmerch.backend.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;

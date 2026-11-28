@@ -1,14 +1,16 @@
-package com.uitmerch.backend.common.delivery;
+package com.uitmerch.backend.background;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uitmerch.backend.ai.service.*;
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
+import com.uitmerch.backend.notification.announcement.AnnouncementDispatcher;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import lombok.extern.slf4j.Slf4j;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Slf4j
@@ -20,12 +22,12 @@ public class BackgroundJobDispatcher {
     private final MerchEmbeddingService merchEmbedding;
     private final MerchItemRepository merch;
     private final ObjectMapper json;
-    private final com.uitmerch.backend.notification.announcement.AnnouncementDispatcher announcements;
+    private final AnnouncementDispatcher announcements;
     private final ObjectProvider<GeminiKeyRotator> geminiKeys;
 
     public BackgroundJobDispatcher(BackgroundJobClaimService claims, @Qualifier("mailTransport") EmailService transport,
         EmbeddingService embedding, MerchEmbeddingService merchEmbedding, MerchItemRepository merch, ObjectMapper json,
-        com.uitmerch.backend.notification.announcement.AnnouncementDispatcher announcements,
+        AnnouncementDispatcher announcements,
         ObjectProvider<GeminiKeyRotator> geminiKeys) {
         this.claims = claims; this.transport = transport; this.embedding = embedding;
         this.merchEmbedding = merchEmbedding; this.merch = merch; this.json = json;
@@ -67,7 +69,7 @@ public class BackgroundJobDispatcher {
         var mail = json.readValue(job.getPayload(), BackgroundJobService.MailPayload.class);
         var args = mail.arguments();
         if (("OTP".equals(mail.template()) || "RESET".equals(mail.template()) || "PICKUP_RECEIPT".equals(mail.template()))
-            && job.getCreatedAt().plusSeconds(15 * 60).isBefore(Instant.now())) return;
+            && job.getCreatedAt().plusSeconds(15 * 60).isBefore(LocalDateTime.now())) return;
         switch (mail.template()) {
             case "ANNOUNCEMENT" -> transport.sendAnnouncement(mail.recipient(), args.get(0), args.get(1));
             case "PICKUP_RECEIPT" -> transport.sendAnnouncement(mail.recipient(), "Xác minh nhận hàng",

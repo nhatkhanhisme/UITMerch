@@ -1,6 +1,6 @@
-package com.uitmerch.backend.common.delivery;
+package com.uitmerch.backend.background;
 
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.common.email.EmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;

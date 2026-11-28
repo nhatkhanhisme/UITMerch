@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.model;
+package com.uitmerch.backend.common.enums;
 
 /**
  * Organization approval status as per SRS.

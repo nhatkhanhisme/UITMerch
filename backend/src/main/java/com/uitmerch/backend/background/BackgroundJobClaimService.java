@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.delivery;
+package com.uitmerch.backend.background;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;

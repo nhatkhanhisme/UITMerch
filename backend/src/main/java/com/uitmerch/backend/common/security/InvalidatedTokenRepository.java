@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.repository;
+package com.uitmerch.backend.common.security;
 
 import com.uitmerch.backend.common.entity.InvalidatedToken;
 import org.springframework.data.jpa.repository.JpaRepository;

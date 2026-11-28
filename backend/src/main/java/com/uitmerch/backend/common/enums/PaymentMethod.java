@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.model;
+package com.uitmerch.backend.common.enums;
 
 /**
  * Payment methods as per SRS.

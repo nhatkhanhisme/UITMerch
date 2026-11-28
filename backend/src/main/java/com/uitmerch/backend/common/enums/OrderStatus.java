@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.model;
+package com.uitmerch.backend.common.enums;
 
 /**
  * Campus-pickup order lifecycle. Terminal states: COMPLETED, CANCELLED.
