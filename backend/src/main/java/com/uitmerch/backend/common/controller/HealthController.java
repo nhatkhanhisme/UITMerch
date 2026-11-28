@@ -1,4 +1,4 @@
-package com.uitmerch.backend.common.config;
+package com.uitmerch.backend.common.controller;
 
 import com.uitmerch.backend.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Hidden;
