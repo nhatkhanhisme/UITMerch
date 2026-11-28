@@ -9,10 +9,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(
-    name = "wishlist_items",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"wishlist_id", "merch_id"})
-)
+@Table(name = "wishlist_items", uniqueConstraints = @UniqueConstraint(columnNames = { "wishlist_id", "merch_id" }))
 @Getter
 @Setter
 @NoArgsConstructor
