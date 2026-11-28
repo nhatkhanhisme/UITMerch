@@ -1,13 +1,10 @@
 package com.uitmerch.backend.order.entity;
 
+import com.uitmerch.backend.common.entity.AuditableEntity;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -17,13 +14,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class PickupSchedule {
-
-    @Id
-    @GeneratedValue
-    @UuidGenerator
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class PickupSchedule extends AuditableEntity {
 
     @Column(name = "org_id", nullable = false)
     private UUID orgId;
@@ -39,12 +30,4 @@ public class PickupSchedule {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 }

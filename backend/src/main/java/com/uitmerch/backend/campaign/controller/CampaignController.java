@@ -1,6 +1,9 @@
 package com.uitmerch.backend.campaign.controller;
+import com.uitmerch.backend.campaign.dto.CampaignRequests;
+import com.uitmerch.backend.campaign.dto.CampaignResponse;
+import com.uitmerch.backend.campaign.service.CampaignService;
 import com.uitmerch.backend.common.constant.AppConstants;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

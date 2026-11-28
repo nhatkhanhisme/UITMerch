@@ -1,6 +1,6 @@
 package com.uitmerch.backend.order.dto;
 
-import com.uitmerch.backend.common.model.OrderStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
 import jakarta.validation.constraints.NotNull;
 
 public record UpdateOrderStatusRequest(

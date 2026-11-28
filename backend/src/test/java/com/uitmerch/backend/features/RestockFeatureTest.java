@@ -1,6 +1,7 @@
 package com.uitmerch.backend.features;
 
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.merch.dto.UpdateMerchRequest;
 import com.uitmerch.backend.restock.*;
 import com.uitmerch.backend.notification.repository.NotificationRepository;
@@ -108,7 +109,7 @@ class RestockFeatureTest extends BackendFeatureTest {
         tx.executeWithoutResult(s -> jobs.save(newJob(event.getId()))); drain();
         for (var id : audience) assertThat(alerts(id)).isEqualTo(1);
     }
-    private com.uitmerch.backend.common.delivery.BackgroundJob newJob(UUID event) {
-        var job = new com.uitmerch.backend.common.delivery.BackgroundJob(); job.setKind("ANNOUNCEMENT"); job.setPayload(event.toString()); return job;
+    private com.uitmerch.backend.background.BackgroundJob newJob(UUID event) {
+        var job = new com.uitmerch.backend.background.BackgroundJob(); job.setKind("ANNOUNCEMENT"); job.setPayload(event.toString()); return job;
     }
 }

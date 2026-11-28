@@ -1,6 +1,6 @@
 package com.uitmerch.backend.event.dto;
 
-import com.uitmerch.backend.common.model.EventStatus;
+import com.uitmerch.backend.common.enums.EventStatus;
 import jakarta.validation.constraints.NotBlank;
 
 import java.time.LocalDateTime;

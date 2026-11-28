@@ -1,6 +1,6 @@
 package com.uitmerch.backend.user.dto;
 
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import jakarta.validation.constraints.NotNull;
 
 public record UpdateUserRoleRequest(

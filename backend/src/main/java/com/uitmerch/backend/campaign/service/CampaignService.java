@@ -1,8 +1,17 @@
 package com.uitmerch.backend.campaign.service;
 
+import com.uitmerch.backend.campaign.entity.Campaign;
+import com.uitmerch.backend.campaign.entity.CampaignReservation;
+import com.uitmerch.backend.campaign.entity.CampaignVariant;
+import com.uitmerch.backend.campaign.repository.CampaignRepository;
+import com.uitmerch.backend.campaign.repository.CampaignReservationRepository;
+import com.uitmerch.backend.campaign.repository.CampaignVariantRepository;
+import com.uitmerch.backend.campaign.dto.CampaignRequests;
+import com.uitmerch.backend.campaign.dto.CampaignResponse;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.order.dto.InstantOrderRequest;

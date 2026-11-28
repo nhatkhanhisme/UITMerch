@@ -10,7 +10,7 @@ import com.uitmerch.backend.cart.repository.CartRepository;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.CartStatus;
+import com.uitmerch.backend.common.enums.CartStatus;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchImageRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
@@ -76,7 +76,7 @@ class CartServiceTest {
             .id(merchId)
             .name("Test Merch")
             .price(BigDecimal.valueOf(50_000))
-            .status(com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED)
+            .status(com.uitmerch.backend.common.enums.MerchItemStatus.PUBLISHED)
             .stock(stock)
             .build();
     }

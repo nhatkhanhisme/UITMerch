@@ -1,7 +1,7 @@
 package com.uitmerch.backend.user.dto;
 
 import com.uitmerch.backend.auth.entity.User;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 
 import java.time.LocalDateTime;
 import java.util.UUID;

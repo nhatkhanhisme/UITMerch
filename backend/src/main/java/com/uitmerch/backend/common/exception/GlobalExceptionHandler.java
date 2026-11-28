@@ -1,6 +1,6 @@
 package com.uitmerch.backend.common.exception;
 
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

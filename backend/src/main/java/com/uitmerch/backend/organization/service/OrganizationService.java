@@ -1,8 +1,9 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.following.repository.FollowRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
@@ -26,7 +27,7 @@ public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
     private final MerchItemRepository merchItemRepository;
-    private final com.uitmerch.backend.following.FollowRepository followRepository;
+    private final FollowRepository followRepository;
 
     @Transactional
     public OrganizationResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {

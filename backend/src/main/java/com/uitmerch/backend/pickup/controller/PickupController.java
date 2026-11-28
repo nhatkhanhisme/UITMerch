@@ -1,9 +1,10 @@
 package com.uitmerch.backend.pickup.controller;
 
+import com.uitmerch.backend.pickup.service.PickupService;
 import com.uitmerch.backend.common.constant.AppConstants;
 
 import com.uitmerch.backend.common.exception.RateLimitException;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.util.IpUtil;
 import com.uitmerch.backend.order.dto.OrderResponse;

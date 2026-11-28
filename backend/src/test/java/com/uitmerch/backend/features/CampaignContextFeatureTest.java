@@ -2,7 +2,8 @@ package com.uitmerch.backend.features;
 
 import com.uitmerch.backend.campaign.*;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.order.dto.InstantOrderRequest;
 import com.uitmerch.backend.order.service.OrderService;
 import org.junit.jupiter.api.Test;

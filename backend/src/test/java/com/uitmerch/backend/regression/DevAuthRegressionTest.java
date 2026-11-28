@@ -4,7 +4,7 @@ import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.auth.service.AuthService;
 import com.uitmerch.backend.auth.dto.LoginRequest;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.common.exception.AuthenticationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;

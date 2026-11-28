@@ -2,7 +2,8 @@ package com.uitmerch.backend.features;
 
 import com.uitmerch.backend.campaign.*;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.order.dto.*;
 import com.uitmerch.backend.order.service.OrderService;
 import com.uitmerch.backend.order.repository.OrderRepository;

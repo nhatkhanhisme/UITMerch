@@ -1,8 +1,8 @@
 package com.uitmerch.backend.regression;
 
 import com.uitmerch.backend.common.security.JwtTokenProvider;
-import com.uitmerch.backend.common.service.JavaMailEmailService;
-import com.uitmerch.backend.common.util.ImageContentValidator;
+import com.uitmerch.backend.common.email.JavaMailEmailService;
+import com.uitmerch.backend.common.upload.ImageContentValidator;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.ai.service.*;
 import org.junit.jupiter.api.Test;

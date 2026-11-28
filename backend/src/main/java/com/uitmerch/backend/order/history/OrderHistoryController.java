@@ -1,6 +1,6 @@
 package com.uitmerch.backend.order.history;
 import com.uitmerch.backend.common.constant.AppConstants;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;

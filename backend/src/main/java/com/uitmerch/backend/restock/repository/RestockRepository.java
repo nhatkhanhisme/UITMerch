@@ -1,5 +1,7 @@
 package com.uitmerch.backend.restock.repository;
 
+import com.uitmerch.backend.restock.entity.RestockSubscription;
+import com.uitmerch.backend.restock.dto.RestockDetails;
 import com.uitmerch.backend.notification.announcement.AnnouncementAudience;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.*;
@@ -14,8 +16,8 @@ public interface RestockRepository extends JpaRepository<RestockSubscription, UU
 
     @Query("""
             SELECT new com.uitmerch.backend.restock.RestockDetails(s.merchId, m.name, o.name,
-                CASE WHEN m.stock > 0 AND m.status = :#{T(com.uitmerch.backend.common.model.MerchItemStatus).PUBLISHED}
-                    AND o.status = :#{T(com.uitmerch.backend.common.model.OrganizationStatus).ACTIVE} THEN true ELSE false END,
+                CASE WHEN m.stock > 0 AND m.status = :#{T(com.uitmerch.backend.common.enums.MerchItemStatus).PUBLISHED}
+                    AND o.status = :#{T(com.uitmerch.backend.common.enums.OrganizationStatus).ACTIVE} THEN true ELSE false END,
                 s.emailEnabled, s.subscribedAt)
             FROM RestockSubscription s JOIN MerchItem m ON m.id = s.merchId JOIN Organization o ON o.id = m.orgId
             WHERE s.userId = :userId AND s.enabled = true

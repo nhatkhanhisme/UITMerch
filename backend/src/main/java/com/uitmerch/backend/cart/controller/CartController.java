@@ -37,11 +37,11 @@ public class CartController {
         @ApiResponse(responseCode = "403", description = "Forbidden — CUSTOMER role required"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<CartResponse>> getCart(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<CartResponse>> getCart(
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         CartResponse cart = cartService.getCart(UUID.fromString(userId));
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Cart retrieved.", cart));
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Cart retrieved.", cart));
     }
 
     @PostMapping("/items")
@@ -56,12 +56,12 @@ public class CartController {
         @ApiResponse(responseCode = "409", description = "Item already in cart — use PATCH /items/{itemId} to update quantity"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<CartResponse>> addItem(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<CartResponse>> addItem(
         @Valid @RequestBody AddCartItemRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         CartResponse cart = cartService.addItem(UUID.fromString(userId), request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(com.uitmerch.backend.common.model.ApiResponse.success("Item added to cart.", cart));
+        return ResponseEntity.status(HttpStatus.CREATED).body(com.uitmerch.backend.common.dto.ApiResponse.success("Item added to cart.", cart));
     }
 
     @PatchMapping("/items/{itemId}")
@@ -75,13 +75,13 @@ public class CartController {
         @ApiResponse(responseCode = "404", description = "Cart item not found"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<CartResponse>> updateItem(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<CartResponse>> updateItem(
         @PathVariable UUID itemId,
         @Valid @RequestBody UpdateCartItemRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         CartResponse cart = cartService.updateItem(UUID.fromString(userId), itemId, request);
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Cart item updated.", cart));
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Cart item updated.", cart));
     }
 
     @DeleteMapping("/items/{itemId}")
@@ -113,7 +113,7 @@ public class CartController {
         @ApiResponse(responseCode = "404", description = "Merch item in cart no longer exists"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<OrderResponse>>> checkout(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> checkout(
         @RequestBody(required = false) CheckoutRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
@@ -122,6 +122,6 @@ public class CartController {
         }
         List<OrderResponse> orders = cartService.checkout(UUID.fromString(userId), request);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(com.uitmerch.backend.common.model.ApiResponse.success("Checkout successful. " + orders.size() + " order(s) created.", orders));
+            .body(com.uitmerch.backend.common.dto.ApiResponse.success("Checkout successful. " + orders.size() + " order(s) created.", orders));
     }
 }

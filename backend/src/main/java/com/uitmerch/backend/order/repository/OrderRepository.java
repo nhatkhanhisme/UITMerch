@@ -1,6 +1,6 @@
 package com.uitmerch.backend.order.repository;
 
-import com.uitmerch.backend.common.model.OrderStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.order.entity.Order;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

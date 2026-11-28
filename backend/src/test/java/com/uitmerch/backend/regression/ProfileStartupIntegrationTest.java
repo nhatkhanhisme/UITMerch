@@ -1,8 +1,8 @@
 package com.uitmerch.backend.regression;
 
 import com.uitmerch.backend.BackendApplication;
-import com.uitmerch.backend.common.service.DevEmailService;
-import com.uitmerch.backend.common.service.JavaMailEmailService;
+import com.uitmerch.backend.common.email.DevEmailService;
+import com.uitmerch.backend.common.email.JavaMailEmailService;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;

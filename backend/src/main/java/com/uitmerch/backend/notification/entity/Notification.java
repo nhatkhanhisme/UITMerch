@@ -1,14 +1,12 @@
 package com.uitmerch.backend.notification.entity;
 
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.common.entity.BaseEntity;
+import com.uitmerch.backend.common.enums.NotificationType;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -18,13 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Notification {
-
-    @Id
-    @GeneratedValue
-    @UuidGenerator
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class Notification extends BaseEntity {
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
@@ -52,8 +44,4 @@ public class Notification {
     @Column(name = "related_org_id") private UUID relatedOrgId;
     @Column(name = "related_event_id") private UUID relatedEventId;
     @Column(name = "delivery_event_id") private UUID deliveryEventId;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
 }

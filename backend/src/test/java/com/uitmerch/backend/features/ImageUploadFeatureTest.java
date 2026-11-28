@@ -1,8 +1,8 @@
 package com.uitmerch.backend.features;
-import com.uitmerch.backend.common.model.UserRole;
-import com.uitmerch.backend.common.security.SafeImageFile;
-import com.uitmerch.backend.common.service.StorageService;
-import com.uitmerch.backend.common.util.FileUploadResponse;
+import com.uitmerch.backend.common.enums.UserRole;
+import com.uitmerch.backend.common.upload.SafeImageFile;
+import com.uitmerch.backend.common.storage.StorageService;
+import com.uitmerch.backend.common.upload.FileUploadResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.Test;

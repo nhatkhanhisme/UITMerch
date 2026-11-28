@@ -2,8 +2,8 @@ package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
 import com.uitmerch.backend.organization.entity.Organization;

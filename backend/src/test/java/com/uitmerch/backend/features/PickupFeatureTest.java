@@ -1,6 +1,7 @@
 package com.uitmerch.backend.features;
 
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.common.exception.*;
 import com.uitmerch.backend.pickup.*;
 import com.uitmerch.backend.order.dto.*;
@@ -103,7 +104,7 @@ class PickupFeatureTest extends BackendFeatureTest {
         var org = organization(); var item = product(org, 3);
         var checkoutSecurity = contextCheckoutSecurity();
         UUID challenge = checkoutSecurity.challenge("guest@uit.edu.vn");
-        var otp = json.readValue(jobs.findAll().getFirst().getPayload(), com.uitmerch.backend.common.delivery.BackgroundJobService.MailPayload.class);
+        var otp = json.readValue(jobs.findAll().getFirst().getPayload(), com.uitmerch.backend.background.BackgroundJobService.MailPayload.class);
         String guestToken = checkoutSecurity.verify("guest@uit.edu.vn", challenge, otp.arguments().getFirst());
         GuestOrderRequest request = new GuestOrderRequest(UUID.randomUUID(), guestToken, List.of(new GuestOrderItemRequest(item.getId(), 1)), "Guest", "0901234567", null, "guest@uit.edu.vn", null);
         var order = orders.createGuestOrder(request).getFirst(); ready(org, order.id()); jobs.deleteAll();
@@ -113,7 +114,7 @@ class PickupFeatureTest extends BackendFeatureTest {
         assertThat(jobs.count()).isZero();
         mvc.perform(post(path + "/pickup-receipt").contentType("application/json").content("{\"email\":\"guest@uit.edu.vn\"}"))
             .andExpect(status().isAccepted()).andExpect(jsonPath("$.data").doesNotExist());
-        var payload = json.readValue(jobs.findAll().getFirst().getPayload(), com.uitmerch.backend.common.delivery.BackgroundJobService.MailPayload.class);
+        var payload = json.readValue(jobs.findAll().getFirst().getPayload(), com.uitmerch.backend.background.BackgroundJobService.MailPayload.class);
         assertThat(payload.recipient()).isEqualTo("guest@uit.edu.vn");
         String receipt = payload.arguments().getFirst();
         mvc.perform(post(path + "/pickup-token").contentType("application/json").content(json.writeValueAsString(Map.of("receiptToken", "A".repeat(43)))))

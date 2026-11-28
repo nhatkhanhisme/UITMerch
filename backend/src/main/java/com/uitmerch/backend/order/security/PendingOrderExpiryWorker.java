@@ -1,5 +1,5 @@
 package com.uitmerch.backend.order.security;
-import com.uitmerch.backend.common.model.OrderStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.order.service.OrderService;
 import lombok.RequiredArgsConstructor;

@@ -1,7 +1,9 @@
 package com.uitmerch.backend.campaign.controller;
+import com.uitmerch.backend.campaign.dto.CampaignResponse;
+import com.uitmerch.backend.campaign.service.CampaignReadService;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;

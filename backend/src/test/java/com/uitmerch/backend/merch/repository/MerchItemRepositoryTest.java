@@ -2,9 +2,9 @@ package com.uitmerch.backend.merch.repository;
 
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;

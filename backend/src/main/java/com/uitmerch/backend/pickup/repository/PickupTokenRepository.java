@@ -1,5 +1,6 @@
 package com.uitmerch.backend.pickup.repository;
 
+import com.uitmerch.backend.pickup.entity.PickupToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.*;
 import org.springframework.data.jpa.repository.Query;

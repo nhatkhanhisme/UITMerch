@@ -1,6 +1,7 @@
 package com.uitmerch.backend.restock.dto;
 
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.restock.repository.RestockRepository;
+import com.uitmerch.backend.common.enums.NotificationType;
 import com.uitmerch.backend.notification.announcement.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;

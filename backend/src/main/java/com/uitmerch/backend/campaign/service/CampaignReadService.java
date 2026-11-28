@@ -1,8 +1,14 @@
 package com.uitmerch.backend.campaign.service;
 
+import com.uitmerch.backend.campaign.entity.Campaign;
+import com.uitmerch.backend.campaign.entity.CampaignVariant;
+import com.uitmerch.backend.campaign.repository.CampaignRepository;
+import com.uitmerch.backend.campaign.repository.CampaignReservationRepository;
+import com.uitmerch.backend.campaign.repository.CampaignVariantRepository;
+import com.uitmerch.backend.campaign.dto.CampaignResponse;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;

@@ -1,15 +1,12 @@
 package com.uitmerch.backend.organization.entity;
 
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.entity.AuditableEntity;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -19,13 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Organization {
-
-    @Id
-    @GeneratedValue
-    @UuidGenerator
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class Organization extends AuditableEntity {
 
     @Column(name = "owner_id", nullable = false, updatable = false)
     private UUID ownerId;
@@ -47,12 +38,4 @@ public class Organization {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrganizationStatus status = OrganizationStatus.PENDING;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 }

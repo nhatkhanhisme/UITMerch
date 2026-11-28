@@ -8,8 +8,12 @@ import com.uitmerch.backend.cart.repository.CartRepository;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.CartStatus;
+import com.uitmerch.backend.auth.repository.UserRepository;
+import com.uitmerch.backend.common.enums.CartStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.merch.dto.MerchResponse;
+import com.uitmerch.backend.order.repository.OrderRepository;
+import com.uitmerch.backend.order.security.CheckoutSecurityService;
 import com.uitmerch.backend.merch.entity.MerchImage;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchImageRepository;
@@ -30,15 +34,15 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class CartService {
-    private final com.uitmerch.backend.order.security.CheckoutSecurityService checkoutSecurity;
-    private final com.uitmerch.backend.order.repository.OrderRepository checkoutOrders;
+    private final CheckoutSecurityService checkoutSecurity;
+    private final OrderRepository checkoutOrders;
 
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
     private final MerchItemRepository merchItemRepository;
     private final MerchImageRepository merchImageRepository;
     private final OrderService orderService;
-    private final com.uitmerch.backend.auth.repository.UserRepository userRepository;
+    private final UserRepository userRepository;
 
     // ------------------------------------------------------------------ //
     //  GET CART
@@ -70,7 +74,7 @@ public class CartService {
         MerchItem merch = merchItemRepository.findById(request.merchId())
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.merchId().toString()));
 
-        if (request.quantity() < 1 || merch.getStatus() != com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED
+        if (request.quantity() < 1 || merch.getStatus() != MerchItemStatus.PUBLISHED
             || merch.getStock() < request.quantity()) {
             throw new ValidationException("This item is out of stock or unavailable for the requested quantity.");
         }
@@ -103,7 +107,7 @@ public class CartService {
         MerchItem merch = merchItemRepository.findById(item.getMerchId())
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", item.getMerchId().toString()));
 
-        if (request.quantity() < 1 || merch.getStatus() != com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED || merch.getStock() < request.quantity()) {
+        if (request.quantity() < 1 || merch.getStatus() != MerchItemStatus.PUBLISHED || merch.getStock() < request.quantity()) {
             throw new ValidationException(
                 "Insufficient stock for \"" + merch.getName() + "\". Available: " + merch.getStock()
             );

@@ -1,8 +1,11 @@
 package com.uitmerch.backend.common.config;
 import com.uitmerch.backend.common.constant.AppConstants;
 
+import com.uitmerch.backend.auth.repository.UserRepository;
+import com.uitmerch.backend.auth.service.AuthSessionService;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
-import com.uitmerch.backend.common.service.TokenBlacklistService;
+import com.uitmerch.backend.common.security.TokenBlacklistService;
+import org.springframework.security.authentication.BadCredentialsException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,13 +38,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenBlacklistService tokenBlacklistService;
-    private final com.uitmerch.backend.auth.repository.UserRepository userRepository;
-    private final com.uitmerch.backend.auth.service.AuthSessionService authSessionService;
+    private final UserRepository userRepository;
+    private final AuthSessionService authSessionService;
 
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider,
                                    TokenBlacklistService tokenBlacklistService,
-                                   com.uitmerch.backend.auth.repository.UserRepository userRepository,
-                                   com.uitmerch.backend.auth.service.AuthSessionService authSessionService) {
+                                   UserRepository userRepository,
+                                   AuthSessionService authSessionService) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.tokenBlacklistService = tokenBlacklistService;
         this.userRepository = userRepository;
@@ -70,14 +73,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             
             if (jwt != null) {
                 if (!jwtTokenProvider.validateAsAccessToken(jwt) || tokenBlacklistService.isBlacklisted(jwt)) {
-                    throw new org.springframework.security.authentication.BadCredentialsException("Invalid token");
+                    throw new BadCredentialsException("Invalid token");
                 }
                 // Extract claims and set authentication
                 String userId = jwtTokenProvider.getUserIdFromToken(jwt);
                 var user = userRepository.findById(UUID.fromString(userId))
-                    .orElseThrow(() -> new org.springframework.security.authentication.BadCredentialsException("Invalid token"));
+                    .orElseThrow(() -> new BadCredentialsException("Invalid token"));
                 if (!authSessionService.isActive(jwt, user)) {
-                    throw new org.springframework.security.authentication.BadCredentialsException("Invalid session");
+                    throw new BadCredentialsException("Invalid session");
                 }
                 String email = user.getEmail();
                 String role = user.getRole().name();
@@ -131,7 +134,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return authHeader.substring(AppConstants.Http.BEARER_PREFIX.length());
         }
         if (authHeader != null) {
-            throw new org.springframework.security.authentication.BadCredentialsException("Invalid Authorization header");
+            throw new BadCredentialsException("Invalid Authorization header");
         }
         return null;
     }

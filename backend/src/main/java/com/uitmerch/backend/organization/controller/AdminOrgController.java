@@ -1,6 +1,6 @@
 package com.uitmerch.backend.organization.controller;
 
-import com.uitmerch.backend.common.model.PaginationMeta;
+import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
 import com.uitmerch.backend.organization.dto.UpdateOrganizationStatusRequest;
 import com.uitmerch.backend.organization.service.AdminOrgService;
@@ -41,12 +41,12 @@ public class AdminOrgController {
             @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<OrganizationResponse>>> listOrganizations(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrganizationResponse>>> listOrganizations(
             @RequestParam(required = false) String status,
             @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<OrganizationResponse> page = adminOrgService.listOrganizations(status, pageable);
         return ResponseEntity.ok(
-                com.uitmerch.backend.common.model.ApiResponse.success("Organizations retrieved.", page.getContent(), PaginationMeta.from(page)));
+                com.uitmerch.backend.common.dto.ApiResponse.success("Organizations retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @PatchMapping("/{id}/status")
@@ -60,10 +60,10 @@ public class AdminOrgController {
             @ApiResponse(responseCode = "404", description = "Organization not found"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<OrganizationResponse>> updateOrganizationStatus(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrganizationResponse>> updateOrganizationStatus(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateOrganizationStatusRequest request) {
         OrganizationResponse response = adminOrgService.updateOrganizationStatus(id, request.status());
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Organization status updated.", response));
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Organization status updated.", response));
     }
 }

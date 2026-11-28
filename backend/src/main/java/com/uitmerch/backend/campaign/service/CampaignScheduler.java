@@ -1,4 +1,6 @@
 package com.uitmerch.backend.campaign.service;
+import com.uitmerch.backend.campaign.repository.CampaignRepository;
+import com.uitmerch.backend.campaign.service.CampaignService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

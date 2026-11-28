@@ -1,6 +1,7 @@
 package com.uitmerch.backend.following.dto;
 
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.following.repository.FollowRepository;
+import com.uitmerch.backend.common.enums.NotificationType;
 import com.uitmerch.backend.notification.announcement.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;

@@ -1,6 +1,6 @@
 package com.uitmerch.backend.cart.dto;
 
-import com.uitmerch.backend.common.model.CartStatus;
+import com.uitmerch.backend.common.enums.CartStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

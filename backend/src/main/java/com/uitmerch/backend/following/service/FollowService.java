@@ -1,8 +1,13 @@
 package com.uitmerch.backend.following.service;
 
+import com.uitmerch.backend.following.entity.OrganizationFollow;
+import com.uitmerch.backend.following.dto.FollowDetails;
+import com.uitmerch.backend.following.dto.FollowPreferences;
+import com.uitmerch.backend.following.repository.FollowRepository;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;

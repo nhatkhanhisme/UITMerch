@@ -1,6 +1,6 @@
 package com.uitmerch.backend.merch.dto;
 
-import com.uitmerch.backend.common.model.MerchItemStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;

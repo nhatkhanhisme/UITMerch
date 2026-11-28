@@ -1,7 +1,7 @@
 package com.uitmerch.backend.auth.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 
 import java.util.UUID;
 

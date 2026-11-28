@@ -1,5 +1,6 @@
 package com.uitmerch.backend.analytics.service;
 
+import com.uitmerch.backend.analytics.dto.AnalyticsResponse;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;

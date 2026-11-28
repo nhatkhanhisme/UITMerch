@@ -10,10 +10,10 @@ import com.uitmerch.backend.common.exception.InvalidOtpException;
 import com.uitmerch.backend.common.exception.UnverifiedEmailException;
 import com.uitmerch.backend.common.exception.UserAlreadyExistsException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
-import com.uitmerch.backend.common.service.EmailService;
-import com.uitmerch.backend.common.service.TokenBlacklistService;
+import com.uitmerch.backend.common.email.EmailService;
+import com.uitmerch.backend.common.security.TokenBlacklistService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

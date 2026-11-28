@@ -1,7 +1,7 @@
 package com.uitmerch.backend.features;
 
 import com.uitmerch.backend.auth.service.AuthCookieService;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;

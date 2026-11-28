@@ -40,7 +40,7 @@ public class AiMerchSearchController {
         @ApiResponse(responseCode = "200", description = "Search completed"),
         @ApiResponse(responseCode = "400", description = "Invalid file type, size, or AI error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<VisualSearchResponse>> visualSearch(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<VisualSearchResponse>> visualSearch(
         @RequestPart("image") MultipartFile image, HttpServletRequest request
     ) {
         if (!rateLimiter.isAllowed("visual-search:ip:" + ipUtil.extractClientIp(request), 5, Duration.ofMinutes(1))
@@ -48,6 +48,6 @@ public class AiMerchSearchController {
             throw new RateLimitException("Too many image searches. Please try again later.", 60);
         }
         VisualSearchResponse result = visualSearchService.search(image);
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Tìm kiếm thành công.", result));
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Tìm kiếm thành công.", result));
     }
 }

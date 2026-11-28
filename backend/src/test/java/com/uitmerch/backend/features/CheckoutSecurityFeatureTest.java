@@ -1,7 +1,8 @@
 package com.uitmerch.backend.features;
 
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.common.security.SecurityCredentials;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.order.dto.*;

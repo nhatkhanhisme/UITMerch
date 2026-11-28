@@ -1,7 +1,7 @@
 package com.uitmerch.backend.common.service;
 
 import com.uitmerch.backend.common.entity.InvalidatedToken;
-import com.uitmerch.backend.common.repository.InvalidatedTokenRepository;
+import com.uitmerch.backend.common.security.InvalidatedTokenRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

@@ -1,6 +1,6 @@
 package com.uitmerch.backend.order.security;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.security.SecurityCredentials;
 import com.uitmerch.backend.common.util.IpUtil;

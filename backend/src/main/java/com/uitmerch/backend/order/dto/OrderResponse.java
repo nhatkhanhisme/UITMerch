@@ -1,8 +1,8 @@
 package com.uitmerch.backend.order.dto;
 
-import com.uitmerch.backend.common.model.OrderStatus;
-import com.uitmerch.backend.common.model.PaymentMethod;
-import com.uitmerch.backend.common.model.PaymentStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
+import com.uitmerch.backend.common.enums.PaymentMethod;
+import com.uitmerch.backend.common.enums.PaymentStatus;
 import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.order.entity.OrderItem;
 import com.uitmerch.backend.order.entity.PickupSchedule;

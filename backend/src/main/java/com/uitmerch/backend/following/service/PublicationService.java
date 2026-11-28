@@ -1,6 +1,7 @@
 package com.uitmerch.backend.following.service;
 
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.event.entity.Event;
 import com.uitmerch.backend.notification.announcement.AnnouncementService;

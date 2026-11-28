@@ -1,6 +1,6 @@
 package com.uitmerch.backend.notification.dto;
 
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.common.enums.NotificationType;
 import com.uitmerch.backend.notification.entity.Notification;
 
 import java.time.LocalDateTime;

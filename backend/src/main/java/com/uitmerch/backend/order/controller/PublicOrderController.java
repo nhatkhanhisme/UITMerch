@@ -41,7 +41,7 @@ public class PublicOrderController {
         @ApiResponse(responseCode = "404", description = "Merch item not found"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<OrderResponse>>> guestCheckout(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> guestCheckout(
         @Valid @RequestBody GuestOrderRequest request,
         HttpServletRequest httpRequest
     ) {
@@ -59,7 +59,7 @@ public class PublicOrderController {
             orders = orderService.createGuestOrder(request);
         }
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(com.uitmerch.backend.common.model.ApiResponse.success("Guest order placed successfully. " + orders.size() + " order(s) created.", orders));
+            .body(com.uitmerch.backend.common.dto.ApiResponse.success("Guest order placed successfully. " + orders.size() + " order(s) created.", orders));
     }
 
     @GetMapping("/{orderId}")
@@ -71,7 +71,7 @@ public class PublicOrderController {
         @ApiResponse(responseCode = "200", description = "Order found"),
         @ApiResponse(responseCode = "404", description = "Order not found or email does not match")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<OrderResponse>> trackGuestOrder(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> trackGuestOrder(
         @PathVariable UUID orderId,
         @RequestParam String email
     ) {

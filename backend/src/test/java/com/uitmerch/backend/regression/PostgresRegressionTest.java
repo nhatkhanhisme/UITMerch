@@ -6,8 +6,9 @@ import com.uitmerch.backend.auth.entity.*;
 import com.uitmerch.backend.auth.repository.*;
 import com.uitmerch.backend.auth.service.AuthService;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.*;
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
+import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.ai.service.MerchEmbeddingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -356,7 +357,7 @@ class PostgresRegressionTest {
         var organization = organization(); var visible = product(organization, 5); var hidden = product(organization, 5);
         hidden.setStatus(MerchItemStatus.ARCHIVED); merchandise.save(hidden);
         var service = new com.uitmerch.backend.ai.service.ProdMerchEmbeddingService(jdbc,
-            org.mockito.Mockito.mock(com.uitmerch.backend.common.delivery.BackgroundJobService.class));
+            org.mockito.Mockito.mock(com.uitmerch.backend.background.BackgroundJobService.class));
         float[] exact = new float[768]; exact[0] = 1;
         float[] near = new float[768]; near[0] = 0.98f; near[1] = 0.02f;
         service.store(hidden.getId(), exact); service.store(visible.getId(), near);

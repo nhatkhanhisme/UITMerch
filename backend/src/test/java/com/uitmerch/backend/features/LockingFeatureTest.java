@@ -1,5 +1,6 @@
 package com.uitmerch.backend.features;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.order.dto.*;
 import com.uitmerch.backend.order.service.OrderService;

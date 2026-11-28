@@ -1,6 +1,6 @@
 package com.uitmerch.backend.following.dto;
 
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import java.time.Instant;
 import java.util.UUID;
 

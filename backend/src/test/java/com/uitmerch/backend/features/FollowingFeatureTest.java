@@ -1,6 +1,7 @@
 package com.uitmerch.backend.features;
 import com.uitmerch.backend.following.*;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.merch.dto.UpdateMerchRequest;
 import com.uitmerch.backend.event.dto.*;
 import com.uitmerch.backend.event.service.EventService;

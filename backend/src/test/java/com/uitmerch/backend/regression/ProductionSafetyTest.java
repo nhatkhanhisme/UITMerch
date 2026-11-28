@@ -3,7 +3,7 @@ package com.uitmerch.backend.regression;
 import com.uitmerch.backend.common.config.ProductionSafetyRunListener;
 import com.uitmerch.backend.auth.controller.DevOtpController;
 import com.uitmerch.backend.common.config.DevDataInitializer;
-import com.uitmerch.backend.common.service.DevEmailService;
+import com.uitmerch.backend.common.email.DevEmailService;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;

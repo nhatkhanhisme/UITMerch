@@ -1,7 +1,7 @@
 package com.uitmerch.backend.regression;
 
-import com.uitmerch.backend.common.delivery.*;
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.background.*;
+import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.ai.service.*;
 import com.uitmerch.backend.common.exception.ValidationException;
 import org.junit.jupiter.api.*;
@@ -132,11 +132,11 @@ class DeliveryRegressionTest {
     }
     @Test void embeddingJobsRollbackAndUseCurrentCommittedProductText() {
         var user = users.save(com.uitmerch.backend.auth.entity.User.builder().email(UUID.randomUUID() + "@uit.edu.vn")
-            .passwordHash("not-used").fullName("Embedding test").role(com.uitmerch.backend.common.model.UserRole.ORGANIZER).build());
+            .passwordHash("not-used").fullName("Embedding test").role(com.uitmerch.backend.common.enums.UserRole.ORGANIZER).build());
         var org = organizations.save(com.uitmerch.backend.organization.entity.Organization.builder().ownerId(user.getId())
-            .name("Embedding test").status(com.uitmerch.backend.common.model.OrganizationStatus.ACTIVE).build());
+            .name("Embedding test").status(com.uitmerch.backend.common.enums.OrganizationStatus.ACTIVE).build());
         var item = products.save(com.uitmerch.backend.merch.entity.MerchItem.builder().orgId(org.getId()).name("Original title")
-            .price(java.math.BigDecimal.ONE).stock(1).status(com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED).build());
+            .price(java.math.BigDecimal.ONE).stock(1).status(com.uitmerch.backend.common.enums.MerchItemStatus.PUBLISHED).build());
         var productionQueue = new ProdMerchEmbeddingService(jdbc, jobs);
         assertThatThrownBy(() -> transaction.executeWithoutResult(tx -> {
             productionQueue.storeAsync(item.getId(), "Original title");

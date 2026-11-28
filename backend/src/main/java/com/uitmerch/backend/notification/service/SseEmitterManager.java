@@ -15,7 +15,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import com.uitmerch.backend.auth.repository.AuthSessionRepository;
+import com.uitmerch.backend.auth.repository.UserRepository;
 import java.time.Instant;
+import org.springframework.dao.DataAccessException;
 
 @Slf4j
 @Component
@@ -24,13 +27,13 @@ public class SseEmitterManager {
 
     private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<SseEmitter>> emitters = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper;
-    private final com.uitmerch.backend.auth.repository.UserRepository users;
-    private final com.uitmerch.backend.auth.repository.AuthSessionRepository sessions;
+    private final UserRepository users;
+    private final AuthSessionRepository sessions;
     private final ConcurrentHashMap<SseEmitter, StreamCredential> credentials = new ConcurrentHashMap<>();
     private record StreamCredential(UUID sessionId, long authVersion, Instant expiresAt) {}
 
-    public SseEmitterManager(ObjectMapper objectMapper, com.uitmerch.backend.auth.repository.UserRepository users,
-        com.uitmerch.backend.auth.repository.AuthSessionRepository sessions) {
+    public SseEmitterManager(ObjectMapper objectMapper, UserRepository users,
+        AuthSessionRepository sessions) {
         this.objectMapper = objectMapper;
         this.users = users;
         this.sessions = sessions;
@@ -134,7 +137,7 @@ public class SseEmitterManager {
                 && user.get().getAuthVersion() == credential.authVersion()
                 && session.isPresent() && session.get().getUserId().equals(userId)
                 && session.get().getRevokedAt() == null && session.get().getExpiresAt().isAfter(Instant.now());
-        } catch (org.springframework.dao.DataAccessException e) {
+        } catch (DataAccessException e) {
             log.warn("Closing notification stream after authentication storage failure");
             return false;
         }

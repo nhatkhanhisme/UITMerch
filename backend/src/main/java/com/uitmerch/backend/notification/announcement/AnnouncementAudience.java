@@ -1,6 +1,6 @@
 package com.uitmerch.backend.notification.announcement;
 
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.common.enums.NotificationType;
 import org.springframework.data.domain.Pageable;
 import java.util.*;
 

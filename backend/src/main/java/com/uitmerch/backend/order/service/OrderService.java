@@ -1,14 +1,16 @@
 package com.uitmerch.backend.order.service;
 
 import com.uitmerch.backend.auth.repository.UserRepository;
+import com.uitmerch.backend.campaign.service.CampaignOrderPolicy;
 import com.uitmerch.backend.cart.entity.Cart;
+import com.uitmerch.backend.merch.service.InventoryService;
 import com.uitmerch.backend.cart.entity.CartItem;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.NotificationType;
-import com.uitmerch.backend.common.model.OrderStatus;
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.NotificationType;
+import com.uitmerch.backend.common.enums.OrderStatus;
+import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.notification.service.NotificationService;
@@ -19,7 +21,9 @@ import com.uitmerch.backend.order.entity.OrderItem;
 import com.uitmerch.backend.order.entity.PickupSchedule;
 import com.uitmerch.backend.order.repository.OrderItemRepository;
 import com.uitmerch.backend.order.repository.OrderRepository;
+import com.uitmerch.backend.order.history.OrderHistoryService;
 import com.uitmerch.backend.order.repository.PickupScheduleRepository;
+import com.uitmerch.backend.order.security.CheckoutSecurityService;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;
@@ -45,11 +49,11 @@ import java.time.ZoneId;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
-    private final com.uitmerch.backend.order.security.CheckoutSecurityService checkoutSecurity;
-    private final com.uitmerch.backend.merch.service.InventoryService inventoryService;
-    private final com.uitmerch.backend.order.history.OrderHistoryService historyService;
+    private final CheckoutSecurityService checkoutSecurity;
+    private final InventoryService inventoryService;
+    private final OrderHistoryService historyService;
 
-    private final com.uitmerch.backend.campaign.CampaignOrderPolicy campaignPolicy;
+    private final CampaignOrderPolicy campaignPolicy;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final MerchItemRepository merchItemRepository;

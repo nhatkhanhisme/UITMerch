@@ -1,7 +1,7 @@
 package com.uitmerch.backend.order.history;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.OrderStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.organization.service.OrganizationService;

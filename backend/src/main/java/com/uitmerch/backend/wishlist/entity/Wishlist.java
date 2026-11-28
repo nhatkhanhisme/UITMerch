@@ -1,11 +1,9 @@
 package com.uitmerch.backend.wishlist.entity;
 
+import com.uitmerch.backend.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -15,18 +13,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Wishlist {
-
-    @Id
-    @GeneratedValue
-    @UuidGenerator
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class Wishlist extends BaseEntity {
 
     @Column(name = "user_id", unique = true, nullable = false, updatable = false)
     private UUID userId;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
 }

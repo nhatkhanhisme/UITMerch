@@ -2,7 +2,9 @@ package com.uitmerch.backend.ai.service;
 
 import com.uitmerch.backend.ai.dto.MerchWithSimilarity;
 import com.uitmerch.backend.ai.dto.VisualSearchResponse;
+import com.uitmerch.backend.common.exception.RateLimitException;
 import com.uitmerch.backend.common.exception.ValidationException;
+import com.uitmerch.backend.common.upload.ImageContentValidator;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.service.MerchService;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import java.util.Comparator;
 import java.util.Locale;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.concurrent.Semaphore;
 
 @Service
 @Slf4j
@@ -36,12 +39,12 @@ public class VisualSearchService {
     private final EmbeddingService embeddingService;
     private final MerchEmbeddingService merchEmbeddingService;
     private final MerchService merchService;
-    private final java.util.concurrent.Semaphore searches = new java.util.concurrent.Semaphore(2);
+    private final Semaphore searches = new Semaphore(2);
 
     public VisualSearchResponse search(MultipartFile file) {
         validateFile(file);
         if (!searches.tryAcquire()) {
-            throw new com.uitmerch.backend.common.exception.RateLimitException("Image search is busy. Please try again later.", 1);
+            throw new RateLimitException("Image search is busy. Please try again later.", 1);
         }
         try {
             return searchValidated(file);
@@ -58,7 +61,7 @@ public class VisualSearchService {
             throw new ValidationException("Không thể đọc file ảnh.");
         }
 
-        com.uitmerch.backend.common.util.ImageContentValidator.validate(bytes, file.getContentType());
+        ImageContentValidator.validate(bytes, file.getContentType());
         String aiDescription = visionAiService.describeImage(bytes, file.getContentType());
 
         List<String> terms = searchTerms(aiDescription);

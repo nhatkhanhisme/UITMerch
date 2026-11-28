@@ -1,7 +1,9 @@
 package com.uitmerch.backend.analytics.controller;
+import com.uitmerch.backend.analytics.dto.AnalyticsResponse;
+import com.uitmerch.backend.analytics.service.AnalyticsService;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;

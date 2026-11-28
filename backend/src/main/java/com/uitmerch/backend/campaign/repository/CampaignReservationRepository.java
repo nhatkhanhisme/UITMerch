@@ -1,4 +1,7 @@
 package com.uitmerch.backend.campaign.repository;
+import com.uitmerch.backend.campaign.entity.Campaign;
+import com.uitmerch.backend.campaign.entity.CampaignReservation;
+import com.uitmerch.backend.campaign.entity.CampaignVariant;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.*;

@@ -1,5 +1,5 @@
 package com.uitmerch.backend.order.security;
-import com.uitmerch.backend.common.delivery.BackgroundJobService;
+import com.uitmerch.backend.background.BackgroundJobService;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.security.SecurityCredentials;
 import com.uitmerch.backend.order.dto.OrderResponse;

@@ -3,7 +3,7 @@ package com.uitmerch.backend.event.service;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.EventStatus;
+import com.uitmerch.backend.common.enums.EventStatus;
 import com.uitmerch.backend.event.dto.CreateEventRequest;
 import com.uitmerch.backend.event.dto.EventResponse;
 import com.uitmerch.backend.event.dto.UpdateEventRequest;
@@ -56,7 +56,7 @@ class EventServiceTest {
     private final UUID merchId  = UUID.randomUUID();
 
     private Organization org() {
-        return Organization.builder().id(orgId).ownerId(ownerId).status(com.uitmerch.backend.common.model.OrganizationStatus.ACTIVE).build();
+        return Organization.builder().id(orgId).ownerId(ownerId).status(com.uitmerch.backend.common.enums.OrganizationStatus.ACTIVE).build();
     }
 
     private Event event(EventStatus status) {

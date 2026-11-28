@@ -1,5 +1,7 @@
 package com.uitmerch.backend.following.repository;
 
+import com.uitmerch.backend.following.entity.OrganizationFollow;
+import com.uitmerch.backend.following.dto.FollowDetails;
 import com.uitmerch.backend.notification.announcement.AnnouncementAudience;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.repository.*;
@@ -23,7 +25,7 @@ public interface FollowRepository extends JpaRepository<OrganizationFollow, UUID
     @Query("""
             SELECT f.orgId, COUNT(f) FROM OrganizationFollow f JOIN User u ON u.id = f.userId
             WHERE f.orgId IN :orgIds AND f.enabled = true AND u.isActive = true AND u.isVerified = true
-            AND u.role = :#{T(com.uitmerch.backend.common.model.UserRole).CUSTOMER}
+            AND u.role = :#{T(com.uitmerch.backend.common.enums.UserRole).CUSTOMER}
             GROUP BY f.orgId
             """)
     List<Object[]> countFollowers(@Param("orgIds") Collection<UUID> orgIds);

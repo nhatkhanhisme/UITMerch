@@ -1,6 +1,6 @@
 package com.uitmerch.backend.event.controller;
 
-import com.uitmerch.backend.common.model.PaginationMeta;
+import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.event.dto.EventResponse;
 import com.uitmerch.backend.event.service.EventService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,12 +33,12 @@ public class PublicEventController {
         @ApiResponse(responseCode = "200", description = "Events retrieved"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<EventResponse>>> getPublicEvents(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<EventResponse>>> getPublicEvents(
         @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         Page<EventResponse> page = eventService.getPublicEvents(pageable);
         return ResponseEntity.ok(
-            com.uitmerch.backend.common.model.ApiResponse.success("Events retrieved.", page.getContent(), PaginationMeta.from(page))
+            com.uitmerch.backend.common.dto.ApiResponse.success("Events retrieved.", page.getContent(), PaginationMeta.from(page))
         );
     }
 
@@ -49,8 +49,8 @@ public class PublicEventController {
         @ApiResponse(responseCode = "404", description = "Event not found or not publicly visible"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<EventResponse>> getPublicEvent(@PathVariable UUID id) {
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<EventResponse>> getPublicEvent(@PathVariable UUID id) {
         EventResponse response = eventService.getPublicEvent(id);
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Event retrieved.", response));
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Event retrieved.", response));
     }
 }

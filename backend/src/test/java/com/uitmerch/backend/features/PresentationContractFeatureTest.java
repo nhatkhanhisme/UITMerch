@@ -2,7 +2,8 @@ package com.uitmerch.backend.features;
 
 import com.uitmerch.backend.following.*;
 import com.uitmerch.backend.restock.RestockService;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;

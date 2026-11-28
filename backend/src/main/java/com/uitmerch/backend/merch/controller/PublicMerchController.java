@@ -1,6 +1,6 @@
 package com.uitmerch.backend.merch.controller;
 
-import com.uitmerch.backend.common.model.PaginationMeta;
+import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.service.MerchService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,13 +34,13 @@ public class PublicMerchController {
         @ApiResponse(responseCode = "404", description = "Category slug not found"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<MerchResponse>>> listMerch(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<MerchResponse>>> listMerch(
         @RequestParam(required = false) String keyword,
         @RequestParam(required = false) String category,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
         Page<MerchResponse> page = merchService.listPublished(keyword, category, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Merch items retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Merch items retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @GetMapping("/popular")
@@ -49,8 +49,8 @@ public class PublicMerchController {
         @ApiResponse(responseCode = "200", description = "Popular merch retrieved"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<MerchResponse>>> getPopular() {
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Popular merch retrieved.", merchService.getPopularMerch()));
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<MerchResponse>>> getPopular() {
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Popular merch retrieved.", merchService.getPopularMerch()));
     }
 
     @GetMapping("/{id}")
@@ -60,7 +60,7 @@ public class PublicMerchController {
         @ApiResponse(responseCode = "404", description = "Merch item not found or not published"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<MerchResponse>> getMerch(@PathVariable UUID id) {
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Merch item retrieved.", merchService.getPublishedMerch(id)));
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<MerchResponse>> getMerch(@PathVariable UUID id) {
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Merch item retrieved.", merchService.getPublishedMerch(id)));
     }
 }

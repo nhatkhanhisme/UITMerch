@@ -1,4 +1,8 @@
 package com.uitmerch.backend.campaign.service;
+import com.uitmerch.backend.campaign.entity.Campaign;
+import com.uitmerch.backend.campaign.repository.CampaignRepository;
+import com.uitmerch.backend.campaign.repository.CampaignReservationRepository;
+import com.uitmerch.backend.campaign.repository.CampaignVariantRepository;
 import com.uitmerch.backend.common.exception.ValidationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

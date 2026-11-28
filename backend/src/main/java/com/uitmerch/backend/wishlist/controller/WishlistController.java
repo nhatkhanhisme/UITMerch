@@ -35,10 +35,10 @@ public class WishlistController {
             @ApiResponse(responseCode = "403", description = "Forbidden — CUSTOMER role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<WishlistResponse>> getWishlist(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<WishlistResponse>> getWishlist(
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
         return ResponseEntity.ok(
-                com.uitmerch.backend.common.model.ApiResponse.success("Wishlist retrieved.",
+                com.uitmerch.backend.common.dto.ApiResponse.success("Wishlist retrieved.",
                         wishlistService.getWishlist(UUID.fromString(userId))));
     }
 
@@ -53,11 +53,11 @@ public class WishlistController {
             @ApiResponse(responseCode = "409", description = "Item already in wishlist"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<WishlistResponse>> addItem(
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<WishlistResponse>> addItem(
             @PathVariable UUID merchId,
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                com.uitmerch.backend.common.model.ApiResponse.success("Item added to wishlist.",
+                com.uitmerch.backend.common.dto.ApiResponse.success("Item added to wishlist.",
                         wishlistService.addItem(UUID.fromString(userId), merchId)));
     }
 

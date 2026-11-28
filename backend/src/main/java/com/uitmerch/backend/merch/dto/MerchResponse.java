@@ -1,6 +1,6 @@
 package com.uitmerch.backend.merch.dto;
 
-import com.uitmerch.backend.common.model.MerchItemStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.merch.entity.Category;
 import com.uitmerch.backend.merch.entity.MerchItem;
 

@@ -1,7 +1,7 @@
 package com.uitmerch.backend.common.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import com.uitmerch.backend.common.util.TraceIdUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

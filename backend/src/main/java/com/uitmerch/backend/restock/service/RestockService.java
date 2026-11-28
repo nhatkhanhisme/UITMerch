@@ -1,8 +1,12 @@
 package com.uitmerch.backend.restock.service;
 
+import com.uitmerch.backend.restock.entity.RestockSubscription;
+import com.uitmerch.backend.restock.repository.RestockRepository;
+import com.uitmerch.backend.restock.dto.RestockDetails;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.notification.announcement.AnnouncementService;

@@ -1,8 +1,8 @@
 package com.uitmerch.backend.notification.controller;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.model.ApiResponse;
-import com.uitmerch.backend.common.model.PaginationMeta;
+import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.notification.dto.NotificationResponse;
 import com.uitmerch.backend.notification.service.NotificationService;
 import com.uitmerch.backend.notification.service.SseEmitterManager;

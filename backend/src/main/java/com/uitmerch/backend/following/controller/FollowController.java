@@ -1,7 +1,11 @@
 package com.uitmerch.backend.following.controller;
 
+import com.uitmerch.backend.following.dto.FollowDetails;
+import com.uitmerch.backend.following.dto.FollowPreferences;
+import com.uitmerch.backend.following.service.FollowService;
+import com.uitmerch.backend.following.entity.OrganizationFollow;
 import com.uitmerch.backend.common.constant.AppConstants;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;

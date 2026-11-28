@@ -1,6 +1,6 @@
 package com.uitmerch.backend.event.dto;
 
-import com.uitmerch.backend.common.model.EventStatus;
+import com.uitmerch.backend.common.enums.EventStatus;
 import com.uitmerch.backend.event.entity.Event;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 

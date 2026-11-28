@@ -28,7 +28,7 @@ public class CategoryController {
         @ApiResponse(responseCode = "200", description = "Categories retrieved"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.model.ApiResponse<List<CategoryResponse>>> listCategories() {
-        return ResponseEntity.ok(com.uitmerch.backend.common.model.ApiResponse.success("Categories retrieved.", categoryService.listAll()));
+    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<CategoryResponse>>> listCategories() {
+        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Categories retrieved.", categoryService.listAll()));
     }
 }

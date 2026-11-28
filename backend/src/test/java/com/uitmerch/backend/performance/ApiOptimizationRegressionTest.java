@@ -8,7 +8,7 @@ import com.uitmerch.backend.cart.repository.CartRepository;
 import com.uitmerch.backend.cart.service.CartService;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.merch.entity.Category;
 import com.uitmerch.backend.merch.repository.CategoryRepository;
 import com.uitmerch.backend.merch.service.CategoryService;

@@ -2,6 +2,7 @@ package com.uitmerch.backend.wishlist.service;
 
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
+import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.entity.MerchImage;
 import com.uitmerch.backend.merch.entity.MerchItem;
@@ -31,7 +32,7 @@ public class WishlistService {
     private final WishlistItemRepository wishlistItemRepository;
     private final MerchItemRepository merchItemRepository;
     private final MerchImageRepository merchImageRepository;
-    private final com.uitmerch.backend.auth.repository.UserRepository userRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public WishlistResponse getWishlist(UUID userId) {

@@ -3,7 +3,7 @@ package com.uitmerch.backend.user.service;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.user.dto.UpdateProfileRequest;
 import com.uitmerch.backend.user.dto.UserProfileResponse;
 import org.junit.jupiter.api.Test;
