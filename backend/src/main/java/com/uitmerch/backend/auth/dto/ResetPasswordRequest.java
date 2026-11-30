@@ -13,6 +13,6 @@ public record ResetPasswordRequest(
     String otpCode,
 
     @NotBlank(message = "New password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters and include uppercase, lowercase, and a number")
+    @Size(min = 8, max = 128, message = "Password must be at least 8 characters and include uppercase, lowercase, and a number")
     String newPassword
 ) {}

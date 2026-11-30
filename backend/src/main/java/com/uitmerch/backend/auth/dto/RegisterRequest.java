@@ -13,7 +13,7 @@ public record RegisterRequest(
     String email,
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters and include uppercase, lowercase, and a number")
+    @Size(min = 8, max = 128, message = "Password must be at least 8 characters and include uppercase, lowercase, and a number")
     @Schema(example = "Password1", description = "Min 8 chars, must include uppercase, lowercase, and digit")
     String password,
 
