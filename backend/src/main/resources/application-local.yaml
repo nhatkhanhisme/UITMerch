@@ -28,6 +28,10 @@ spring:
     port: 25
     username: dev@localhost
     password: dev
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
 
 app:
   environment: ${APP_ENVIRONMENT:local}
@@ -41,6 +45,8 @@ app:
     access-key: dev
     secret-key: dev
     public-url: http://localhost/dev-storage
+  auth:
+    cookie-secure: false
 
 management:
   health:
@@ -60,11 +66,3 @@ logging:
     org.hibernate.SQL: INFO
     org.hibernate.type.descriptor.sql.BasicBinder: INFO
     org.flywaydb: INFO
-
-app.auth.cookie-secure: false
-
-spring:
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
