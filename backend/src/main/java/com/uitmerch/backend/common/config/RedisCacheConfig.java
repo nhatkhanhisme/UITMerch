@@ -30,7 +30,10 @@ public class RedisCacheConfig {
                 .findAndRegisterModules()
                 .activateDefaultTyping(
                         BasicPolymorphicTypeValidator.builder()
-                                .allowIfBaseType(Object.class)
+                                .allowIfBaseType("com.uitmerch.backend.")
+                                .allowIfBaseType("java.util.")
+                                .allowIfBaseType("java.lang.")
+                                .allowIfBaseType("org.springframework.data.domain.")
                                 .build(),
                         ObjectMapper.DefaultTyping.NON_FINAL
                 );
