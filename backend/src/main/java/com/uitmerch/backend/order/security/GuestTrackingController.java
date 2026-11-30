@@ -1,5 +1,5 @@
 package com.uitmerch.backend.order.security;
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.exception.RateLimitException;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.util.IpUtil;
@@ -22,11 +22,11 @@ public class GuestTrackingController {
             || !rates.isAllowed("tracking-mail-order:"+id,3,Duration.ofMinutes(15))) throw new RateLimitException("Too many tracking requests.",900);
         tracking.request(id,request.email());
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
-            .body(ApiResponse.success("If the details match, a tracking code was emailed.",null));
+            .body(BaseResponse.success("If the details match, a tracking code was emailed.",null));
     }
     @GetMapping("/tracking")
     public ResponseEntity<?> read(@PathVariable UUID id,@RequestHeader(value="X-Guest-Tracking",required=false) String token,HttpServletRequest http) {
         if (!rates.isAllowed("tracking-ip:"+ips.extractClientIp(http),30,Duration.ofMinutes(1))) throw new RateLimitException("Too many tracking requests.",60);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success("Order retrieved.",tracking.read(id,token)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(BaseResponse.success("Order retrieved.",tracking.read(id,token)));
     }
 }

@@ -1,7 +1,7 @@
 package com.uitmerch.backend.common.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.util.TraceIdUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,7 +34,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         response.setCharacterEncoding("UTF-8");
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
-        ApiResponse<Void> body = ApiResponse.error("Unauthorized — please provide a valid JWT token");
+        BaseResponse<Void> body = BaseResponse.error("Unauthorized — please provide a valid JWT token");
 
         objectMapper.writeValue(response.getOutputStream(), body);
     }

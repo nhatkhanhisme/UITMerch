@@ -15,7 +15,7 @@ public interface FollowRepository extends JpaRepository<OrganizationFollow, UUID
     Page<OrganizationFollow> findByUserIdAndEnabledTrue(UUID userId, Pageable page);
 
     @Query("""
-            SELECT new com.uitmerch.backend.following.FollowDetails(
+            SELECT new com.uitmerch.backend.following.dto.FollowDetails(
                 f.orgId, o.name, o.logoUrl, o.status, f.notifyMerch, f.notifyEvents, f.emailEnabled, f.followedAt)
             FROM OrganizationFollow f JOIN Organization o ON o.id = f.orgId
             WHERE f.userId = :userId AND f.enabled = true

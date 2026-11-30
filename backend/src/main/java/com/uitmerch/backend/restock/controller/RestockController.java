@@ -5,7 +5,7 @@ import com.uitmerch.backend.restock.dto.RestockDetails;
 import com.uitmerch.backend.restock.service.RestockService;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -38,25 +38,25 @@ public class RestockController {
 
     @PostMapping
     @Operation(summary = "Subscribe to future restock alerts; repeated calls update preferences")
-    public ApiResponse<SubscriptionResponse> subscribe(
+    public BaseResponse<SubscriptionResponse> subscribe(
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
             @Valid @RequestBody SubscribeRequest request) {
-        return ApiResponse.success("Restock subscription saved.", SubscriptionResponse
+        return BaseResponse.success("Restock subscription saved.", SubscriptionResponse
                 .from(service.subscribe(UUID.fromString(userId), request.getMerchId(), request.isEmailEnabled())));
     }
 
     @GetMapping
     @Operation(summary = "List your enabled restock subscriptions")
-    public ApiResponse<Page<RestockDetails>> list(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
+    public BaseResponse<Page<RestockDetails>> list(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
             Pageable page) {
-        return ApiResponse.success("Restock subscriptions.", service.listDetails(UUID.fromString(userId), page));
+        return BaseResponse.success("Restock subscriptions.", service.listDetails(UUID.fromString(userId), page));
     }
 
     @DeleteMapping("/{merchId}")
     @Operation(summary = "Unsubscribe from future restock alerts")
-    public ApiResponse<Void> unsubscribe(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
+    public BaseResponse<Void> unsubscribe(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
             @PathVariable UUID merchId) {
         service.unsubscribe(UUID.fromString(userId), merchId);
-        return ApiResponse.success("Unsubscribed.", null);
+        return BaseResponse.success("Unsubscribed.", null);
     }
 }

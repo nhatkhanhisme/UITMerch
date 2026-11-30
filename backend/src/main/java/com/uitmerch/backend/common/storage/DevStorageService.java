@@ -26,7 +26,8 @@ public class DevStorageService implements StorageService {
         String originalFileName = file.getOriginalFilename() != null
                 ? file.getOriginalFilename()
                 : UUID.randomUUID().toString();
-        String fileUrl = "/dev-storage/" + bucket + "/" + folderPath + "/" + originalFileName;
+        String safeFileName = UUID.randomUUID() + getExtension(originalFileName);
+        String fileUrl = "/dev-storage/" + bucket + "/" + folderPath + "/" + safeFileName;
 
         return new FileUploadResponse(originalFileName, fileUrl, file.getSize(), file.getContentType());
     }
@@ -34,5 +35,10 @@ public class DevStorageService implements StorageService {
     @Override
     public void deleteFile(String bucket, String filePath) {
         // no-op in dev
+    }
+
+    private String getExtension(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return dot > 0 ? fileName.substring(dot) : "";
     }
 }

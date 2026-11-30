@@ -190,10 +190,10 @@ Backend controller snippet (Spring Boot):
 public class PublicMerchController {
 
     @Operation(summary = "List popular merch items")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200")
+    @ApiResponse(responseCode = "200")
     @GetMapping("/popular")
-    public ResponseEntity<ApiResponse<List<MerchItemResponse>>> getPopularMerch() {
-        return ResponseEntity.ok(ApiResponse.success(merchService.getPopularMerch()));
+    public ResponseEntity<BaseResponse<List<MerchItemResponse>>> getPopularMerch() {
+        return ResponseEntity.ok(BaseResponse.success(merchService.getPopularMerch()));
     }
 }
 ```

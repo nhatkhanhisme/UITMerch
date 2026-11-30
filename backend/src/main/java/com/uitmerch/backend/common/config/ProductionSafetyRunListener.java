@@ -1,5 +1,6 @@
 package com.uitmerch.backend.common.config;
 
+import java.net.URI;
 import java.util.Set;
 import org.springframework.boot.bootstrap.ConfigurableBootstrapContext;
 import org.springframework.boot.SpringApplication;
@@ -53,7 +54,7 @@ public class ProductionSafetyRunListener implements SpringApplicationRunListener
         if(origins.isBlank()) throw new IllegalStateException("Deployed environments require explicit HTTPS frontend origins.");
         for(String value:origins.split(",")) {
             try {
-                java.net.URI origin=java.net.URI.create(value.trim());
+                URI origin=URI.create(value.trim());
                 if(!"https".equals(origin.getScheme()) || origin.getHost()==null || origin.getUserInfo()!=null
                     || (origin.getRawPath()!=null && !origin.getRawPath().isEmpty()) || origin.getQuery()!=null || origin.getFragment()!=null)
                     throw new IllegalArgumentException();

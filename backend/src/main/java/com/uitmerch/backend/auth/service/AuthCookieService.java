@@ -3,6 +3,7 @@ package com.uitmerch.backend.auth.service;
 import com.uitmerch.backend.common.exception.*;
 import com.uitmerch.backend.common.security.*;
 import jakarta.servlet.http.*;
+import java.security.GeneralSecurityException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
@@ -87,7 +88,7 @@ public class AuthCookieService {
         try {
             Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(signingKey,"HmacSHA256"));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(("uitmerch-csrf:"+value).getBytes(StandardCharsets.UTF_8)));
-        } catch (java.security.GeneralSecurityException ex) { throw new IllegalStateException(ex); }
+        } catch (GeneralSecurityException ex) { throw new IllegalStateException(ex); }
     }
     private boolean equal(String a,String b) { return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8),b.getBytes(StandardCharsets.UTF_8)); }
     private AppException forbidden() { return new AppException("Invalid request verification",HttpStatus.FORBIDDEN,"CSRF_REJECTED"); }

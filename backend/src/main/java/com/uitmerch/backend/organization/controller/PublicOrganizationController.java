@@ -1,5 +1,6 @@
 package com.uitmerch.backend.organization.controller;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.event.dto.EventResponse;
 import com.uitmerch.backend.event.service.EventService;
@@ -39,11 +40,11 @@ public class PublicOrganizationController {
             @ApiResponse(responseCode = "200", description = "Organizations retrieved"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrganizationResponse>>> listOrganizations(
+    public ResponseEntity<BaseResponse<List<OrganizationResponse>>> listOrganizations(
             @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<OrganizationResponse> page = organizationService.listActiveOrganizations(pageable);
         return ResponseEntity.ok(
-                com.uitmerch.backend.common.dto.ApiResponse.success("Organizations retrieved.", page.getContent(),
+                BaseResponse.success("Organizations retrieved.", page.getContent(),
                         PaginationMeta.from(page)));
     }
 
@@ -54,11 +55,11 @@ public class PublicOrganizationController {
             @ApiResponse(responseCode = "404", description = "Organization not found"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrganizationResponse>> getOrganization(
+    public ResponseEntity<BaseResponse<OrganizationResponse>> getOrganization(
             @PathVariable UUID id) {
         OrganizationResponse response = organizationService.getOrganization(id);
         return ResponseEntity
-                .ok(com.uitmerch.backend.common.dto.ApiResponse.success("Organization retrieved.", response));
+                .ok(BaseResponse.success("Organization retrieved.", response));
     }
 
     @GetMapping("/{id}/merch")
@@ -68,11 +69,11 @@ public class PublicOrganizationController {
             @ApiResponse(responseCode = "404", description = "Organization not found"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<MerchResponse>>> getOrgMerch(
+    public ResponseEntity<BaseResponse<List<MerchResponse>>> getOrgMerch(
             @PathVariable UUID id,
             @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<MerchResponse> page = merchService.listByOrganization(id, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Merch items retrieved.",
+        return ResponseEntity.ok(BaseResponse.success("Merch items retrieved.",
                 page.getContent(), PaginationMeta.from(page)));
     }
 
@@ -83,11 +84,11 @@ public class PublicOrganizationController {
             @ApiResponse(responseCode = "404", description = "Organization not found"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<EventResponse>>> getOrgEvents(
+    public ResponseEntity<BaseResponse<List<EventResponse>>> getOrgEvents(
             @PathVariable UUID id,
             @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<EventResponse> page = eventService.getPublicEventsByOrg(id, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Events retrieved.",
+        return ResponseEntity.ok(BaseResponse.success("Events retrieved.",
                 page.getContent(), PaginationMeta.from(page)));
     }
 }

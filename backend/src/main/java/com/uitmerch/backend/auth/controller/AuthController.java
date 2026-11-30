@@ -3,6 +3,7 @@ package com.uitmerch.backend.auth.controller;
 import com.uitmerch.backend.auth.service.AuthCookieService;
 import com.uitmerch.backend.common.constant.AppConstants;
 import com.uitmerch.backend.auth.dto.*;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.exception.RateLimitException;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.auth.service.AuthService;
@@ -48,7 +49,7 @@ public class AuthController {
         @ApiResponse(responseCode = "409", description = "Email already registered"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Void>> register(
+    public ResponseEntity<BaseResponse<Void>> register(
             @Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest
     ) {
@@ -58,7 +59,7 @@ public class AuthController {
         authService.register(request);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(com.uitmerch.backend.common.dto.ApiResponse.success("Registration successful. Please check your email for the OTP.", null));
+                .body(BaseResponse.success("Registration successful. Please check your email for the OTP.", null));
     }
 
     @PostMapping("/register/organizer")
@@ -69,7 +70,7 @@ public class AuthController {
         @ApiResponse(responseCode = "409", description = "Email already registered"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Void>> registerOrganizer(
+    public ResponseEntity<BaseResponse<Void>> registerOrganizer(
             @Valid @RequestBody RegisterOrganizerRequest request,
             HttpServletRequest httpRequest
     ) {
@@ -79,7 +80,7 @@ public class AuthController {
         authService.registerOrganizer(request);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(com.uitmerch.backend.common.dto.ApiResponse.success("Organizer registration successful. Please check your email for the OTP.", null));
+                .body(BaseResponse.success("Organizer registration successful. Please check your email for the OTP.", null));
     }
 
     @PostMapping("/verify-email")
@@ -90,17 +91,17 @@ public class AuthController {
         @ApiResponse(responseCode = "404", description = "User not found"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Void>> verifyEmail(
+    public ResponseEntity<BaseResponse<Void>> verifyEmail(
             @Valid @RequestBody VerifyEmailRequest request, HttpServletRequest httpRequest
     ) {
         limitOtpSubmission(request.email(), httpRequest);
         authService.verifyEmail(request);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Email verified successfully.", null));
+        return ResponseEntity.ok(BaseResponse.success("Email verified successfully.", null));
     }
 
     @GetMapping("/csrf")
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Map<String,String>>> csrf(HttpServletRequest request, HttpServletResponse response) {
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Request verification ready.", Map.of("csrfToken",cookies.issueCsrf(request,response))));
+    public ResponseEntity<BaseResponse<Map<String,String>>> csrf(HttpServletRequest request, HttpServletResponse response) {
+        return ResponseEntity.ok(BaseResponse.success("Request verification ready.", Map.of("csrfToken",cookies.issueCsrf(request,response))));
     }
 
     @PostMapping("/login")
@@ -112,7 +113,7 @@ public class AuthController {
         @ApiResponse(responseCode = "403", description = "Email not yet verified"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<AuthResponse>> login(
+    public ResponseEntity<BaseResponse<AuthResponse>> login(
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest, HttpServletResponse httpResponse
     ) {
@@ -123,7 +124,7 @@ public class AuthController {
         AuthResponse response = authService.login(request);
         httpRequest.setAttribute(AppConstants.RequestAttr.USER_ID,response.userId().toString());
         cookies.write(httpResponse,response.refreshToken());
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Login successful.", response));
+        return ResponseEntity.ok(BaseResponse.success("Login successful.", response));
     }
 
     @PostMapping("/refresh")
@@ -134,14 +135,14 @@ public class AuthController {
         @ApiResponse(responseCode = "401", description = "Refresh token is invalid or expired"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<AuthResponse>> refresh(
+    public ResponseEntity<BaseResponse<AuthResponse>> refresh(
             HttpServletRequest request, HttpServletResponse httpResponse
     ) {
         cookies.csrf(request);
         AuthResponse response = authService.refreshToken(cookies.refresh(request));
         request.setAttribute(AppConstants.RequestAttr.USER_ID,response.userId().toString());
         cookies.write(httpResponse,response.refreshToken());
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Tokens refreshed successfully.", response));
+        return ResponseEntity.ok(BaseResponse.success("Tokens refreshed successfully.", response));
     }
 
     @PostMapping("/resend-otp")
@@ -150,7 +151,7 @@ public class AuthController {
         @ApiResponse(responseCode = "200", description = "If the account is pending verification, a new OTP has been sent"),
         @ApiResponse(responseCode = "400", description = "Validation failed")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Void>> resendOtp(
+    public ResponseEntity<BaseResponse<Void>> resendOtp(
             @Valid @RequestBody ResendOtpRequest request,
             HttpServletRequest httpRequest
     ) {
@@ -158,7 +159,7 @@ public class AuthController {
             throw new ValidationException("Too many OTP requests. Please try again later.");
         }
         authService.resendOtp(request.email());
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("If your account is pending verification, a new code has been sent.", null));
+        return ResponseEntity.ok(BaseResponse.success("If your account is pending verification, a new code has been sent.", null));
     }
 
     @PostMapping("/forgot-password")
@@ -167,7 +168,7 @@ public class AuthController {
         @ApiResponse(responseCode = "200", description = "If the account exists, an OTP has been sent"),
         @ApiResponse(responseCode = "400", description = "Validation failed")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Void>> forgotPassword(
+    public ResponseEntity<BaseResponse<Void>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request,
             HttpServletRequest httpRequest
     ) {
@@ -175,7 +176,7 @@ public class AuthController {
             throw new ValidationException("Too many password-reset attempts. Please try again later.");
         }
         authService.forgotPassword(request.email());
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("If the account exists, a reset code has been sent.", null));
+        return ResponseEntity.ok(BaseResponse.success("If the account exists, a reset code has been sent.", null));
     }
 
     @PostMapping("/reset-password")
@@ -184,12 +185,12 @@ public class AuthController {
         @ApiResponse(responseCode = "200", description = "Password reset successfully"),
         @ApiResponse(responseCode = "400", description = "Invalid or expired OTP, or weak password")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Void>> resetPassword(
+    public ResponseEntity<BaseResponse<Void>> resetPassword(
             @Valid @RequestBody ResetPasswordRequest request, HttpServletRequest httpRequest
     ) {
         limitOtpSubmission(request.email(), httpRequest);
         authService.resetPassword(request);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Password reset successfully. You can now log in.", null));
+        return ResponseEntity.ok(BaseResponse.success("Password reset successfully. You can now log in.", null));
     }
 
     private void limitOtpSubmission(String email, HttpServletRequest request) {
@@ -206,9 +207,9 @@ public class AuthController {
         @ApiResponse(responseCode = "200", description = "Logged out successfully"),
         @ApiResponse(responseCode = "401", description = "Missing or invalid token")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
+    public ResponseEntity<BaseResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
         cookies.csrf(request);
         cookies.logout(request,response);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Logged out successfully.", null));
+        return ResponseEntity.ok(BaseResponse.success("Logged out successfully.", null));
     }
 }

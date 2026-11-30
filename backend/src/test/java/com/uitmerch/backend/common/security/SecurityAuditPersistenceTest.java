@@ -1,6 +1,7 @@
 package com.uitmerch.backend.common.security;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.ObjectProvider;
@@ -23,7 +24,7 @@ class SecurityAuditPersistenceTest {
             admin.execute("CREATE DATABASE "+name);
             try {
                 var jdbc=new JdbcTemplate(new DriverManagerDataSource(base.substring(0,base.lastIndexOf('/')+1)+name,"postgres","uitmerch_test_only"));
-                String migration=new String(getClass().getResourceAsStream("/db/migration/V50__durable_security_audit.sql").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                String migration=new String(getClass().getResourceAsStream("/db/migration/V50__durable_security_audit.sql").readAllBytes(),StandardCharsets.UTF_8);
                 jdbc.execute(migration);
                 var metrics=new SimpleMeterRegistry();
                 var store=new SecurityAuditStore(jdbc,metrics,90);

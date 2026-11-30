@@ -3,6 +3,9 @@ import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.common.upload.SafeImageFile;
 import com.uitmerch.backend.common.storage.StorageService;
 import com.uitmerch.backend.common.upload.FileUploadResponse;
+import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
+import javax.imageio.ImageIO;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.Test;
@@ -17,7 +20,7 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
     @MockitoBean StorageService storage;
     private byte[] png() throws Exception {
         var output=new ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1,1,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",output);
+        ImageIO.write(new BufferedImage(1,1,BufferedImage.TYPE_INT_RGB),"png",output);
         return output.toByteArray();
     }
     @Test void uploadsRequireAuthenticationRoleAndOrganizationOwnership() throws Exception {
@@ -41,7 +44,7 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
         verifyNoInteractions(storage);
         var source=new ByteArrayOutputStream();source.write(png());source.write("<script>injected</script>".getBytes());
         when(storage.uploadFile(any(),eq("avatars"),eq(customer.getId().toString()))).thenAnswer(call->{
-            SafeImageFile image=call.getArgument(0);assertThat(new String(image.getBytes(),java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
+            SafeImageFile image=call.getArgument(0);assertThat(new String(image.getBytes(),StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
             assertThat(image.getContentType()).isEqualTo("image/png");
             return new FileUploadResponse(null, "https://storage.example.test/image.png", null, null);
         });

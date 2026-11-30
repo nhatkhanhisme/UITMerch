@@ -49,25 +49,6 @@ public class JwtTokenProvider {
         }
     }
 
-    public String generateAccessToken(String userId, String email, String role) {
-        return generateToken(
-            Map.of(
-                USER_ID_CLAIM, userId,
-                EMAIL_CLAIM, email,
-                ROLE_CLAIM, role,
-                TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE
-            ),
-            accessTokenExpiration
-        );
-    }
-
-    public String generateRefreshToken(String userId) {
-        return generateToken(
-            Map.of(USER_ID_CLAIM, userId, TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE),
-            refreshTokenExpiration
-        );
-    }
-
     public boolean validateToken(String token) {
         try {
             getAllClaims(token);
@@ -80,6 +61,17 @@ public class JwtTokenProvider {
 
     public boolean validateAsAccessToken(String token) {
         return validateToken(token) && ACCESS_TOKEN_TYPE.equals(getClaim(token, TOKEN_TYPE_CLAIM, String.class));
+    }
+
+    // Test-only helpers — production code uses generateSessionAccessToken / generateSessionRefreshToken
+    public String generateAccessToken(String userId, String email, String role) {
+        return generateToken(Map.of(USER_ID_CLAIM, userId, EMAIL_CLAIM, email, ROLE_CLAIM, role,
+            TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE), accessTokenExpiration);
+    }
+
+    public String generateRefreshToken(String userId) {
+        return generateToken(Map.of(USER_ID_CLAIM, userId, TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE),
+            refreshTokenExpiration);
     }
 
     public String generateSessionAccessToken(String userId, String email, String role, String sessionId, long version) {
@@ -121,14 +113,6 @@ public class JwtTokenProvider {
     public Instant getExpiryFromToken(String token) {
         Date expiry = getAllClaims(token).getExpiration();
         return expiry.toInstant();
-    }
-
-    public long getAccessTokenExpiration() {
-        return accessTokenExpiration;
-    }
-
-    public Instant getAccessTokenExpiryInstant() {
-        return Instant.now().plusMillis(accessTokenExpiration);
     }
 
     private String generateToken(Map<String, ?> claims, long expirationMs) {

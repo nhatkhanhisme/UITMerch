@@ -2,6 +2,7 @@ package com.uitmerch.backend.ai.controller;
 
 import com.uitmerch.backend.ai.dto.VisualSearchResponse;
 import com.uitmerch.backend.ai.service.VisualSearchService;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -40,7 +41,7 @@ public class AiMerchSearchController {
         @ApiResponse(responseCode = "200", description = "Search completed"),
         @ApiResponse(responseCode = "400", description = "Invalid file type, size, or AI error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<VisualSearchResponse>> visualSearch(
+    public ResponseEntity<BaseResponse<VisualSearchResponse>> visualSearch(
         @RequestPart("image") MultipartFile image, HttpServletRequest request
     ) {
         if (!rateLimiter.isAllowed("visual-search:ip:" + ipUtil.extractClientIp(request), 5, Duration.ofMinutes(1))
@@ -48,6 +49,6 @@ public class AiMerchSearchController {
             throw new RateLimitException("Too many image searches. Please try again later.", 60);
         }
         VisualSearchResponse result = visualSearchService.search(image);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Tìm kiếm thành công.", result));
+        return ResponseEntity.ok(BaseResponse.success("Tìm kiếm thành công.", result));
     }
 }

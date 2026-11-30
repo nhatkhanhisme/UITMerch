@@ -1,6 +1,7 @@
 package com.uitmerch.backend.order.controller;
 import com.uitmerch.backend.common.constant.AppConstants;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.order.dto.CancelOrderRequest;
@@ -44,13 +45,13 @@ public class CustomerOrderController {
         @ApiResponse(responseCode = "401", description = "Unauthorized"),
         @ApiResponse(responseCode = "403", description = "CUSTOMER role required")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> getOrders(
+    public ResponseEntity<BaseResponse<List<OrderResponse>>> getOrders(
         @RequestParam(required = false) OrderStatus status,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<OrderResponse> page = orderService.getCustomerOrders(UUID.fromString(userId), status, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(BaseResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @GetMapping("/{id}")
@@ -60,12 +61,12 @@ public class CustomerOrderController {
         @ApiResponse(responseCode = "200", description = "Order retrieved"),
         @ApiResponse(responseCode = "404", description = "Order not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> getOrder(
+    public ResponseEntity<BaseResponse<OrderResponse>> getOrder(
         @PathVariable UUID id,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.getCustomerOrder(UUID.fromString(userId), id);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Order retrieved.", order));
+        return ResponseEntity.ok(BaseResponse.success("Order retrieved.", order));
     }
 
     @PostMapping("/instant")
@@ -76,13 +77,13 @@ public class CustomerOrderController {
         @ApiResponse(responseCode = "400", description = "Validation failed or insufficient stock"),
         @ApiResponse(responseCode = "404", description = "Merch item not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> createInstantOrder(
+    public ResponseEntity<BaseResponse<OrderResponse>> createInstantOrder(
         @Valid @RequestBody InstantOrderRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.createInstantOrder(UUID.fromString(userId), request);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(com.uitmerch.backend.common.dto.ApiResponse.success("Order placed successfully.", order));
+            .body(BaseResponse.success("Order placed successfully.", order));
     }
 
     @PatchMapping("/{id}/cancel")
@@ -96,12 +97,12 @@ public class CustomerOrderController {
         @ApiResponse(responseCode = "400", description = "Order not PENDING or missing reason"),
         @ApiResponse(responseCode = "404", description = "Order not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> cancelOrder(
+    public ResponseEntity<BaseResponse<OrderResponse>> cancelOrder(
         @PathVariable UUID id,
         @Valid @RequestBody CancelOrderRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.cancelCustomerOrder(UUID.fromString(userId), id, request);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Order cancelled.", order));
+        return ResponseEntity.ok(BaseResponse.success("Order cancelled.", order));
     }
 }

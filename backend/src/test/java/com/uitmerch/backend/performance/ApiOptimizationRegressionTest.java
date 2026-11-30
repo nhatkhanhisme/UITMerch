@@ -16,6 +16,8 @@ import com.uitmerch.backend.merch.service.MerchService;
 import com.uitmerch.backend.order.dto.OrderResponse;
 import com.uitmerch.backend.order.service.OrderService;
 import jakarta.persistence.EntityManagerFactory;
+import java.util.HashSet;
+import java.util.stream.IntStream;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -243,11 +245,11 @@ class ApiOptimizationRegressionTest {
         User user = user(UserRole.CUSTOMER);
         CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(4)) {
-            var tasks = java.util.stream.IntStream.range(0, 4).mapToObj(i -> executor.submit(() -> {
+            var tasks = IntStream.range(0, 4).mapToObj(i -> executor.submit(() -> {
                 start.await(); return carts.getCart(user.getId()).id();
             })).toList();
             start.countDown();
-            var ids = new java.util.HashSet<UUID>();
+            var ids = new HashSet<UUID>();
             for (var task : tasks) ids.add(task.get(15, TimeUnit.SECONDS));
             assertThat(ids).hasSize(1);
             assertThat(cartRepository.findByUserId(user.getId())).hasSize(1);

@@ -3,6 +3,7 @@ package com.uitmerch.backend.common.email;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import java.io.UnsupportedEncodingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,6 +11,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.web.util.HtmlUtils;
 
 @Slf4j
 @Service("mailTransport")
@@ -98,7 +100,7 @@ public class JavaMailEmailService implements EmailService {
                                                String pickupDate, String pickupTimeSlot,
                                                String location, String notes) {
         String notesHtml = (notes != null && !notes.isBlank())
-            ? "<p style=\"color:#444;\"><strong>Ghi chú:</strong> " + org.springframework.web.util.HtmlUtils.htmlEscape(notes) + "</p>"
+            ? "<p style=\"color:#444;\"><strong>Ghi chú:</strong> " + HtmlUtils.htmlEscape(notes) + "</p>"
             : "";
         String body = """
             <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px;
@@ -153,13 +155,13 @@ public class JavaMailEmailService implements EmailService {
             helper.setText(html, true);
             mailSender.send(message);
             log.info("Email '{}' sent to {}", subject, toEmail);
-        } catch (MessagingException | java.io.UnsupportedEncodingException e) {
+        } catch (MessagingException | UnsupportedEncodingException e) {
             throw new IllegalStateException("Email transport failed", e);
         }
     }
 
     private static String escape(String value) {
-        return value == null ? "" : org.springframework.web.util.HtmlUtils.htmlEscape(value);
+        return value == null ? "" : HtmlUtils.htmlEscape(value);
     }
 
     private String buildOtpHtml(String title, String description, String otpCode, String footer) {

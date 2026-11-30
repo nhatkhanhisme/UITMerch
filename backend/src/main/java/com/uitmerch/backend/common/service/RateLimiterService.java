@@ -1,5 +1,6 @@
 package com.uitmerch.backend.common.service;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +24,7 @@ public class RateLimiterService {
 
     private final ConcurrentHashMap<String, Deque<Instant>> windowMap = new ConcurrentHashMap<>();
 
-    public RateLimiterService(org.springframework.beans.factory.ObjectProvider<SharedRateLimitStore> sharedStore) {
+    public RateLimiterService(ObjectProvider<SharedRateLimitStore> sharedStore) {
         this.sharedStore = sharedStore.getIfAvailable();
     }
 

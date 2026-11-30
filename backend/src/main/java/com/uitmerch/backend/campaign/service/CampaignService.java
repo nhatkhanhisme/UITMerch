@@ -22,6 +22,8 @@ import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,7 +89,7 @@ public class CampaignService {
         if(previous.isPresent()) {
             var r=previous.get();
             if(!campaignId.equals(r.getCampaignId()) || !request.merchId().equals(r.getMerchId()) || request.quantity()!=r.getQuantity() || !Objects.equals(request.note(),r.getNote()))
-                throw new AppException("Request ID has already been used for a different reservation.",org.springframework.http.HttpStatus.CONFLICT,"IDEMPOTENCY_CONFLICT");
+                throw new AppException("Request ID has already been used for a different reservation.",HttpStatus.CONFLICT,"IDEMPOTENCY_CONFLICT");
             return new ReservedOrder(ReservationResponse.from(r),orders.getCustomerOrder(user,r.getOrderId()));
         }
         if(campaign.getState()!=Campaign.State.ACTIVE || !campaign.getDeadline().isAfter(Instant.now()) || !activeOrg(campaign.getOrgId()))
@@ -168,7 +170,7 @@ public class CampaignService {
         jdbc.query("""
             SELECT r.campaign_id, SUM(r.quantity) AS quantity FROM campaign_reservations r JOIN orders o ON o.id=r.order_id
             WHERE r.campaign_id IN (:ids) AND o.status<>'CANCELLED' GROUP BY r.campaign_id
-            """,Map.of("ids",ids),(org.springframework.jdbc.core.RowCallbackHandler)rs->result.put(rs.getObject("campaign_id",UUID.class),rs.getLong("quantity")));
+            """,Map.of("ids",ids),(RowCallbackHandler)rs->result.put(rs.getObject("campaign_id",UUID.class),rs.getLong("quantity")));
         return result;
     }
 }

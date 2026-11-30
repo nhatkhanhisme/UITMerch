@@ -5,7 +5,7 @@ import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.OtpTokenRepository;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import jakarta.validation.constraints.Email;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -31,18 +31,18 @@ public class DevOtpController {
     private final OtpTokenRepository otpTokenRepository;
 
     @GetMapping("/otps")
-    public ResponseEntity<ApiResponse<OtpInfo>> getLatestOtp(@RequestParam @Email String email) {
+    public ResponseEntity<BaseResponse<OtpInfo>> getLatestOtp(@RequestParam @Email String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", email));
 
         Optional<OtpToken> otpOpt = otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user);
         if (otpOpt.isEmpty()) {
-            return ResponseEntity.ok(ApiResponse.success("No OTP found for this user.", null));
+            return ResponseEntity.ok(BaseResponse.success("No OTP found for this user.", null));
         }
 
         OtpToken otp = otpOpt.get();
         OtpInfo info = new OtpInfo(otp.getOtpCode(), otp.getExpiresAt().toString(), otp.isUsed());
-        return ResponseEntity.ok(ApiResponse.success("OTP retrieved.", info));
+        return ResponseEntity.ok(BaseResponse.success("OTP retrieved.", info));
     }
 
     @Data

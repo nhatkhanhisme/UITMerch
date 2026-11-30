@@ -1,6 +1,6 @@
 package com.uitmerch.backend.common.controller;
 
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,7 +14,7 @@ import java.util.Map;
 public class HealthController {
 
     @GetMapping("/")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> health() {
+    public ResponseEntity<BaseResponse<Map<String, Object>>> health() {
         Map<String, Object> data = Map.of(
             "status", "UP",
             "app", "UITMerch Backend",
@@ -25,6 +25,6 @@ public class HealthController {
                 "frontend", "https://uitmerch.vercel.app"
             )
         );
-        return ResponseEntity.ok(ApiResponse.success("UITMerch Backend is running", data));
+        return ResponseEntity.ok(BaseResponse.success("UITMerch Backend is running", data));
     }
 }

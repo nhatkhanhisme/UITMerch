@@ -32,7 +32,7 @@ Throw only from Service — never from Controller.
 
 ## Response shape
 
-Every response uses `ApiResponse<T>`:
+Every response uses `BaseResponse<T>`:
 
 ```json
 {
@@ -46,7 +46,7 @@ Every response uses `ApiResponse<T>`:
 
 - `meta` is `null` for non-paginated responses.
 - `traceId` comes from `TraceIdInterceptor` (MDC) — never pass manually.
-- Use the static factory methods: `ApiResponse.success(message, data)` / `ApiResponse.success(message, data, meta)` / `ApiResponse.error(message)`.
+- Use the static factory methods: `BaseResponse.success(message, data)` / `BaseResponse.success(message, data, meta)` / `BaseResponse.error(message)`.
 
 ## HTTP status semantics
 

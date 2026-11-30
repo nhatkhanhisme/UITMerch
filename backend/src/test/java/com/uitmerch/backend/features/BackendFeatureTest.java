@@ -1,5 +1,6 @@
 package com.uitmerch.backend.features;
 
+import com.uitmerch.backend.ai.service.MerchEmbeddingService;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.dto.LoginRequest;
 import com.uitmerch.backend.auth.repository.UserRepository;
@@ -8,12 +9,17 @@ import com.uitmerch.backend.common.enums.*;
 import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.background.*;
+import com.uitmerch.backend.common.exception.AppException;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.merch.service.MerchService;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -47,7 +53,7 @@ abstract class BackendFeatureTest {
     @Autowired ObjectMapper json;
     @Autowired MockMvc mvc;
     @MockitoBean(name = "mailTransport") EmailService transport;
-    @MockitoBean com.uitmerch.backend.ai.service.MerchEmbeddingService embeddings;
+    @MockitoBean MerchEmbeddingService embeddings;
 
     @BeforeEach void clearQueuedJobs() { jobs.deleteAll(); }
     User user(UserRole role) {
@@ -72,16 +78,16 @@ abstract class BackendFeatureTest {
         throw new AssertionError("Job queue did not drain");
     }
     List<Boolean> parallel(int count, Runnable operation) throws Exception {
-        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(count)) {
-            var start = new java.util.concurrent.CountDownLatch(1);
-            List<java.util.concurrent.Future<Boolean>> futures = new ArrayList<>();
+        try (var executor = Executors.newFixedThreadPool(count)) {
+            var start = new CountDownLatch(1);
+            List<Future<Boolean>> futures = new ArrayList<>();
             for (int i = 0; i < count; i++) futures.add(executor.submit(() -> {
                 start.await();
                 try { operation.run(); return true; }
-                catch (com.uitmerch.backend.common.exception.AppException expected) { return false; }
+                catch (AppException expected) { return false; }
             }));
             start.countDown(); List<Boolean> results = new ArrayList<>();
-            for (var future : futures) results.add(future.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            for (var future : futures) results.add(future.get(20, TimeUnit.SECONDS));
             return results;
         }
     }

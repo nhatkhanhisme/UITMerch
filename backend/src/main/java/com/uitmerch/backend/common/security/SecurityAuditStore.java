@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -34,7 +35,7 @@ public class SecurityAuditStore {
             jdbc.update("INSERT INTO security_audit.events(id,method,action,actor_id,status,trace_id) VALUES (?,?,?,?,?,?)",
                 UUID.randomUUID(), method, action, actor, status, trace);
             metrics.counter("uitmerch.security.audit.persisted").increment();
-        } catch (org.springframework.dao.DataAccessException failure) {
+        } catch (DataAccessException failure) {
             // The stdout event remains available on Render. Never expose SQL/connection details.
             metrics.counter("uitmerch.security.audit.persistence.failures").increment();
             log.error("security_audit_persistence_failed");
@@ -53,7 +54,7 @@ public class SecurityAuditStore {
                 ) DELETE FROM security_audit.events e USING expired WHERE e.id=expired.id
                 """, retentionDays);
             metrics.counter("uitmerch.security.audit.pruned").increment(removed);
-        } catch (org.springframework.dao.DataAccessException failure) {
+        } catch (DataAccessException failure) {
             metrics.counter("uitmerch.security.audit.retention.failures").increment();
             log.error("security_audit_retention_failed");
         }

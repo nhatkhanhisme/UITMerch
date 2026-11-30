@@ -1,5 +1,7 @@
 package com.uitmerch.backend.cart.service;
 
+import com.uitmerch.backend.auth.entity.User;
+import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.cart.dto.AddCartItemRequest;
 import com.uitmerch.backend.cart.dto.CheckoutRequest;
 import com.uitmerch.backend.cart.dto.UpdateCartItemRequest;
@@ -7,6 +9,7 @@ import com.uitmerch.backend.cart.entity.Cart;
 import com.uitmerch.backend.cart.entity.CartItem;
 import com.uitmerch.backend.cart.repository.CartItemRepository;
 import com.uitmerch.backend.cart.repository.CartRepository;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
@@ -14,11 +17,16 @@ import com.uitmerch.backend.common.enums.CartStatus;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchImageRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
+import com.uitmerch.backend.order.entity.Order;
+import com.uitmerch.backend.order.repository.OrderRepository;
+import com.uitmerch.backend.order.security.CheckoutSecurityService;
 import com.uitmerch.backend.order.service.OrderService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -34,6 +42,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class CartServiceTest {
@@ -44,22 +53,22 @@ class CartServiceTest {
     @Mock private MerchImageRepository merchImageRepository;
     @Mock private OrderService orderService;
 
-    @Mock private com.uitmerch.backend.auth.repository.UserRepository userRepository;
+    @Mock private UserRepository userRepository;
 
-    @org.junit.jupiter.api.BeforeEach
+    @BeforeEach
     void existingAccount() {
-        org.mockito.Mockito.lenient().when(userRepository.findLockedById(any()))
-            .thenAnswer(inv -> Optional.of(com.uitmerch.backend.auth.entity.User.builder().id(inv.getArgument(0)).build()));
+        Mockito.lenient().when(userRepository.findLockedById(any()))
+            .thenAnswer(inv -> Optional.of(User.builder().build()));
     }
 
     @InjectMocks private CartService cartService;
-    @Mock private com.uitmerch.backend.order.security.CheckoutSecurityService checkoutSecurity;
-    @Mock private com.uitmerch.backend.order.repository.OrderRepository checkoutOrders;
-    @org.junit.jupiter.api.BeforeEach void checkoutPolicyIsTestedSeparately() {
-        org.mockito.Mockito.lenient().when(checkoutSecurity.begin(any(),any(),any(),any(),any(),any()))
-            .thenReturn(new com.uitmerch.backend.order.security.CheckoutSecurityService.Started("test","user:test",null));
-        org.mockito.Mockito.lenient().when(checkoutOrders.findById(any()))
-            .thenReturn(Optional.of(com.uitmerch.backend.order.entity.Order.builder().build()));
+    @Mock private CheckoutSecurityService checkoutSecurity;
+    @Mock private OrderRepository checkoutOrders;
+    @BeforeEach void checkoutPolicyIsTestedSeparately() {
+        Mockito.lenient().when(checkoutSecurity.begin(any(),any(),any(),any(),any(),any()))
+            .thenReturn(new CheckoutSecurityService.Started("test","user:test",null));
+        Mockito.lenient().when(checkoutOrders.findById(any()))
+            .thenReturn(Optional.of(Order.builder().build()));
     }
 
     private final UUID userId = UUID.randomUUID();
@@ -68,17 +77,20 @@ class CartServiceTest {
     private final UUID itemId = UUID.randomUUID();
 
     private Cart activeCart() {
-        return Cart.builder().id(cartId).userId(userId).status(CartStatus.ACTIVE).build();
+        Cart cart = Cart.builder().userId(userId).status(CartStatus.ACTIVE).build();
+        ReflectionTestUtils.setField(cart, "id", cartId);
+        return cart;
     }
 
     private MerchItem merch(int stock) {
-        return MerchItem.builder()
-            .id(merchId)
+        MerchItem item = MerchItem.builder()
             .name("Test Merch")
             .price(BigDecimal.valueOf(50_000))
-            .status(com.uitmerch.backend.common.enums.MerchItemStatus.PUBLISHED)
+            .status(MerchItemStatus.PUBLISHED)
             .stock(stock)
             .build();
+        ReflectionTestUtils.setField(item, "id", merchId);
+        return item;
     }
 
     // ── addItem ──────────────────────────────────────────────────────────────
@@ -161,7 +173,7 @@ class CartServiceTest {
     @Test
     void updateItem_success_updatesQuantity() {
         Cart cart = activeCart();
-        CartItem item = CartItem.builder().id(itemId).cartId(cartId).merchId(merchId).quantity(1).build();
+        CartItem item = CartItem.builder().cartId(cartId).merchId(merchId).quantity(1).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
         when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(10)));
@@ -178,7 +190,7 @@ class CartServiceTest {
     @Test
     void updateItem_insufficientStock_throwsValidation() {
         Cart cart = activeCart();
-        CartItem item = CartItem.builder().id(itemId).cartId(cartId).merchId(merchId).quantity(1).build();
+        CartItem item = CartItem.builder().cartId(cartId).merchId(merchId).quantity(1).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
         when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(2)));
@@ -194,7 +206,7 @@ class CartServiceTest {
     void updateItem_itemBelongsToOtherCart_throwsResourceNotFound() {
         Cart cart = activeCart();
         UUID otherCartId = UUID.randomUUID();
-        CartItem item = CartItem.builder().id(itemId).cartId(otherCartId).merchId(merchId).quantity(1).build();
+        CartItem item = CartItem.builder().cartId(otherCartId).merchId(merchId).quantity(1).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
 
@@ -219,7 +231,7 @@ class CartServiceTest {
     @Test
     void removeItem_success_deletesItem() {
         Cart cart = activeCart();
-        CartItem item = CartItem.builder().id(itemId).cartId(cartId).merchId(merchId).quantity(1).build();
+        CartItem item = CartItem.builder().cartId(cartId).merchId(merchId).quantity(1).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
 
@@ -230,7 +242,7 @@ class CartServiceTest {
     @Test
     void removeItem_itemBelongsToOtherCart_throwsResourceNotFound() {
         Cart cart = activeCart();
-        CartItem item = CartItem.builder().id(itemId).cartId(UUID.randomUUID()).build();
+        CartItem item = CartItem.builder().cartId(UUID.randomUUID()).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
 
@@ -257,7 +269,7 @@ class CartServiceTest {
     @Test
     void checkout_withItems_createsOrdersAndChecksOutCart() {
         Cart cart = activeCart();
-        CartItem item = CartItem.builder().id(itemId).cartId(cartId).merchId(merchId).quantity(2).build();
+        CartItem item = CartItem.builder().cartId(cartId).merchId(merchId).quantity(2).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByCartId(cartId)).thenReturn(List.of(item));
         when(orderService.createOrdersFromCart(any(), any(), any(), any(), any(), any(), any())).thenReturn(Collections.emptyList());

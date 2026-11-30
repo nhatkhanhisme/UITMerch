@@ -62,6 +62,10 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+    web:
+      pageable:
+        max-page-size: 200
+        default-page-size: 20
   # DevTools must not enable the console in production.
   # Only application-local.yaml opts in; explicit unsafe deployed overrides still fail closed.
   h2:
@@ -82,11 +86,6 @@ spring:
         size: 3
   main:
     lazy-initialization: true
-  data:
-    web:
-      pageable:
-        max-page-size: 200
-        default-page-size: 20
 
   mail:
     host: smtp.gmail.com
@@ -179,5 +178,8 @@ logging:
     org.hibernate.Version: WARN
     org.hibernate.jpa.internal.util.LogHelper: WARN
     org.hibernate.engine.transaction.jta.platform.internal.JtaPlatformInitiator: ERROR
-    org.springframework.data.repository.config.RepositoryConfigurationDelegate: WARN
+    # Package-level: spring-data-redis is on the classpath for caching only (no @RedisHash
+    # entities), so Spring Data logs one INFO line per JPA repository it declines to claim.
+    # Covers both RepositoryConfigurationDelegate and RepositoryConfigurationExtensionSupport.
+    org.springframework.data.repository.config: WARN
     com.zaxxer.hikari.HikariDataSource: WARN
