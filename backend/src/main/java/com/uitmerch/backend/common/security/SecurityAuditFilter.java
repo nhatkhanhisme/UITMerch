@@ -18,7 +18,7 @@ import java.util.UUID;
  * Security outcomes only: never record cookies, headers, bodies, OTPs or query
  * strings.
  */
-@Slf4j
+@Slf4j(topic = "uitmerch.security.audit")
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
 public class SecurityAuditFilter extends OncePerRequestFilter {

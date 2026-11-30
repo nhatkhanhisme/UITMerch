@@ -53,9 +53,9 @@ class GuestOrderSecurityTest {
             .andExpect(status().isNotFound());
     }
 
-    @Test void malformedOrderIdReturnsBadRequest() throws Exception {
+    @Test void malformedOrderIdIsNotFoundBecauseNoTrackingEndpointExists() throws Exception {
         mvc.perform(get("/api/v1/public/orders/invalid").param("email", "guest@example.com"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
         verifyNoInteractions(orders);
     }
 
