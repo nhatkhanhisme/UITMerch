@@ -29,7 +29,6 @@ spring:
           starttls:
             enable: false
             required: false
-spring:
   data:
     redis:
       host: redis
