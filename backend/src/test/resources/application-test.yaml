@@ -11,3 +11,4 @@ spring:
     username: test@localhost
     password: ""
 management.health.mail.enabled: false
+management.health.redis.enabled: false

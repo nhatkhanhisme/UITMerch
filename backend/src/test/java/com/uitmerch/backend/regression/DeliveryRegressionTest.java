@@ -117,7 +117,9 @@ class DeliveryRegressionTest {
     }
     @Test void expiredOtpJobsAreDiscarded() {
         mail.sendOtp("test@uit.edu.vn", "123456");
-        var job = repository.findAll().getFirst(); ReflectionTestUtils.setField(job, "createdAt", LocalDateTime.now().minusSeconds(901)); repository.save(job);
+        var job = repository.findAll().getFirst();
+        // BaseEntity.createdAt is updatable=false, so age the row with SQL instead of repository.save().
+        jdbc.update("UPDATE background_jobs SET created_at = ? WHERE id = ?", LocalDateTime.now().minusSeconds(901), job.getId());
         dispatcher.dispatchNext();
         verifyNoInteractions(transport);
         assertThat(repository.findById(job.getId()).orElseThrow().getState()).isEqualTo("DONE");
