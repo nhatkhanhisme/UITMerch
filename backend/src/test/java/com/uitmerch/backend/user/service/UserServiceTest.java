@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -30,10 +31,12 @@ class UserServiceTest {
     private final UUID userId = UUID.randomUUID();
 
     private User user() {
-        return User.builder()
-            .id(userId).email("u@uit.edu.vn").fullName("Nguyen Van A")
+        User u = User.builder()
+            .email("u@uit.edu.vn").fullName("Nguyen Van A")
             .passwordHash("h").phone("0901234567").address("HCM")
             .role(UserRole.CUSTOMER).isVerified(true).isActive(true).build();
+        ReflectionTestUtils.setField(u, "id", userId);
+        return u;
     }
 
     // ── getProfile ───────────────────────────────────────────────────────────

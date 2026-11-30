@@ -39,6 +39,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -123,7 +124,7 @@ class AuthServiceTest {
 
     @Test
     void verifyEmail_correctCode_verifiesUser() {
-        User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
+        User user = User.builder().email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
             .expiresAt(LocalDateTime.now().plusMinutes(10))
@@ -145,7 +146,7 @@ class AuthServiceTest {
 
     @Test
     void verifyEmail_wrongCode_incrementsAttemptCount() {
-        User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
+        User user = User.builder().email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
             .expiresAt(LocalDateTime.now().plusMinutes(10))
@@ -167,7 +168,7 @@ class AuthServiceTest {
 
     @Test
     void verifyEmail_expiredOtp_throws() {
-        User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
+        User user = User.builder().email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
             .expiresAt(LocalDateTime.now().minusMinutes(1))
@@ -185,7 +186,7 @@ class AuthServiceTest {
 
     @Test
     void verifyEmail_activeLock_throwsWithMinutesRemaining() {
-        User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
+        User user = User.builder().email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
             .expiresAt(LocalDateTime.now().plusMinutes(10))
@@ -206,7 +207,7 @@ class AuthServiceTest {
 
     @Test
     void verifyEmail_fifthWrongAttempt_triggersLock() {
-        User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
+        User user = User.builder().email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
             .expiresAt(LocalDateTime.now().plusMinutes(10))
@@ -243,13 +244,13 @@ class AuthServiceTest {
     void login_validCredentials_returnsAuthResponse() {
         UUID userId = UUID.randomUUID();
         User user = User.builder()
-            .id(userId)
             .email("user@uit.edu.vn")
             .passwordHash("hashed")
             .fullName("User One")
             .role(UserRole.CUSTOMER)
             .isVerified(true)
             .build();
+        ReflectionTestUtils.setField(user, "id", userId);
 
         when(userRepository.findLockedByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Password1", "hashed")).thenReturn(true);
@@ -333,7 +334,7 @@ class AuthServiceTest {
     @Test
     void resendOtp_unverifiedActiveUser_issuesOtp() {
         User user = User.builder()
-            .id(UUID.randomUUID()).email("u@uit.edu.vn").passwordHash("h")
+            .email("u@uit.edu.vn").passwordHash("h")
             .fullName("U").role(UserRole.CUSTOMER).isVerified(false).isActive(true).build();
 
         when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
@@ -347,7 +348,7 @@ class AuthServiceTest {
     @Test
     void resendOtp_alreadyVerifiedUser_silentNoOp() {
         User user = User.builder()
-            .id(UUID.randomUUID()).email("v@uit.edu.vn").passwordHash("h")
+            .email("v@uit.edu.vn").passwordHash("h")
             .fullName("V").role(UserRole.CUSTOMER).isVerified(true).isActive(true).build();
 
         when(userRepository.findLockedByEmail("v@uit.edu.vn")).thenReturn(Optional.of(user));
@@ -372,7 +373,7 @@ class AuthServiceTest {
     void refreshToken_validRefreshToken_returnsNewTokens() {
         UUID userId = UUID.randomUUID();
         User user = User.builder()
-            .id(userId).email("user@uit.edu.vn")
+            .email("user@uit.edu.vn")
             .passwordHash("h").fullName("U").role(UserRole.CUSTOMER)
             .isVerified(true).isActive(true).build();
 
@@ -446,7 +447,7 @@ class AuthServiceTest {
     @Test
     void forgotPassword_verifiedActiveUser_issuesOtp() {
         User user = User.builder()
-            .id(UUID.randomUUID()).email("user@uit.edu.vn")
+            .email("user@uit.edu.vn")
             .passwordHash("h").fullName("U").role(UserRole.CUSTOMER)
             .isVerified(true).isActive(true).build();
 
@@ -469,7 +470,7 @@ class AuthServiceTest {
     @Test
     void forgotPassword_unverifiedUser_silentNoOp() {
         User user = User.builder()
-            .id(UUID.randomUUID()).email("u@uit.edu.vn")
+            .email("u@uit.edu.vn")
             .isVerified(false).isActive(true).build();
 
         when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
@@ -482,7 +483,7 @@ class AuthServiceTest {
     @Test
     void forgotPassword_inactiveUser_silentNoOp() {
         User user = User.builder()
-            .id(UUID.randomUUID()).email("u@uit.edu.vn")
+            .email("u@uit.edu.vn")
             .isVerified(true).isActive(false).build();
 
         when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
@@ -496,7 +497,7 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_validOtp_updatesPasswordHash() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        User user = User.builder().email("u@uit.edu.vn").isVerified(true).build();
         OtpToken otp = OtpToken.builder().passwordReset(true)
             .otpCode("123456").expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false).attemptCount(0).build();
@@ -517,7 +518,7 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_weakPassword_throwsValidation() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        User user = User.builder().email("u@uit.edu.vn").isVerified(true).build();
         OtpToken otp = OtpToken.builder().passwordReset(true)
             .otpCode("123456").expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false).attemptCount(0).build();
@@ -534,7 +535,7 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_wrongOtp_throwsInvalidOtp() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        User user = User.builder().email("u@uit.edu.vn").isVerified(true).build();
         OtpToken otp = OtpToken.builder().passwordReset(true)
             .otpCode("111111").expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false).attemptCount(0).build();
@@ -552,7 +553,7 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_expiredOtp_throws() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        User user = User.builder().email("u@uit.edu.vn").isVerified(true).build();
         OtpToken otp = OtpToken.builder().passwordReset(true)
             .otpCode("123456").expiresAt(LocalDateTime.now().minusMinutes(1))
             .isUsed(false).build();
