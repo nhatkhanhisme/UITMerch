@@ -1,6 +1,7 @@
 package com.uitmerch.backend.merch.controller;
 import com.uitmerch.backend.common.constant.AppConstants;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.merch.dto.CreateMerchRequest;
 import com.uitmerch.backend.merch.dto.MerchResponse;
@@ -46,14 +47,14 @@ public class MerchController {
         @ApiResponse(responseCode = "404", description = "Organization not found for this user"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<MerchResponse>> createMerch(
+    public ResponseEntity<BaseResponse<MerchResponse>> createMerch(
         @PathVariable UUID orgId,
         @Valid @RequestBody CreateMerchRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         MerchResponse response = merchService.createMerch(UUID.fromString(userId), orgId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(com.uitmerch.backend.common.dto.ApiResponse.success("Merch item created.", response));
+            .body(BaseResponse.success("Merch item created.", response));
     }
 
     @GetMapping
@@ -65,13 +66,13 @@ public class MerchController {
         @ApiResponse(responseCode = "403", description = "Forbidden — ORGANIZER role required"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<MerchResponse>>> getOwnMerch(
+    public ResponseEntity<BaseResponse<List<MerchResponse>>> getOwnMerch(
         @PathVariable UUID orgId,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<MerchResponse> page = merchService.getOwnMerch(UUID.fromString(userId), orgId, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Merch items retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(BaseResponse.success("Merch items retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @GetMapping("/{id}")
@@ -84,13 +85,13 @@ public class MerchController {
         @ApiResponse(responseCode = "404", description = "Merch item not found"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<MerchResponse>> getOwnMerchItem(
+    public ResponseEntity<BaseResponse<MerchResponse>> getOwnMerchItem(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         MerchResponse response = merchService.getOwnMerchItem(UUID.fromString(userId), orgId, id);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Merch item retrieved.", response));
+        return ResponseEntity.ok(BaseResponse.success("Merch item retrieved.", response));
     }
 
     @PatchMapping("/{id}")
@@ -104,14 +105,14 @@ public class MerchController {
         @ApiResponse(responseCode = "404", description = "Merch item not found"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<MerchResponse>> updateMerch(
+    public ResponseEntity<BaseResponse<MerchResponse>> updateMerch(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody UpdateMerchRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         MerchResponse response = merchService.updateMerch(UUID.fromString(userId), orgId, id, request);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Merch item updated.", response));
+        return ResponseEntity.ok(BaseResponse.success("Merch item updated.", response));
     }
 
     @DeleteMapping("/{id}")

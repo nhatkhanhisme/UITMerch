@@ -1,7 +1,7 @@
 package com.uitmerch.backend.common.upload;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.storage.StorageService;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.exception.*;
@@ -23,16 +23,16 @@ public class ImageUploadController {
     @Value("${app.storage.avatar-bucket:avatars}") private String avatarBucket;
     @Value("${app.storage.organization-bucket:org-assets}") private String orgBucket;
     @PostMapping("/avatar") @PreAuthorize("isAuthenticated()")
-    public ApiResponse<FileUploadResponse> avatar(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@RequestParam MultipartFile file) {
+    public BaseResponse<FileUploadResponse> avatar(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@RequestParam MultipartFile file) {
         limit(actor);
-        return ApiResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),avatarBucket,UUID.fromString(actor).toString()));
+        return BaseResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),avatarBucket,UUID.fromString(actor).toString()));
     }
     @PostMapping("/organizations/{id}/{kind}") @PreAuthorize("hasRole('ORGANIZER')")
-    public ApiResponse<FileUploadResponse> organization(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@PathVariable UUID id,@PathVariable String kind,@RequestParam MultipartFile file) {
+    public BaseResponse<FileUploadResponse> organization(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@PathVariable UUID id,@PathVariable String kind,@RequestParam MultipartFile file) {
         if(!Set.of("logo","cover","merch","events").contains(kind)) throw new ValidationException("Invalid image purpose.");
         organizations.findByIdAndOwnerId(id,UUID.fromString(actor)).orElseThrow(()->new ResourceNotFoundException("Organization not found for this account."));
         limit(actor);
-        return ApiResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),orgBucket,"organizations/"+id+"/"+kind));
+        return BaseResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),orgBucket,"organizations/"+id+"/"+kind));
     }
     private void limit(String actor) {
         if(!rates.isAllowed("upload:"+actor,20,Duration.ofHours(1))) throw new RateLimitException("Too many uploads. Try again later.",3600);

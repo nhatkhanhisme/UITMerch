@@ -1,5 +1,8 @@
 package com.uitmerch.backend.order.controller;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
+import com.uitmerch.backend.common.exception.ForbiddenException;
+import com.uitmerch.backend.common.exception.RateLimitException;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.util.IpUtil;
 import com.uitmerch.backend.order.dto.GuestOrderRequest;
@@ -41,40 +44,25 @@ public class PublicOrderController {
         @ApiResponse(responseCode = "404", description = "Merch item not found"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> guestCheckout(
+    public ResponseEntity<BaseResponse<List<OrderResponse>>> guestCheckout(
         @Valid @RequestBody GuestOrderRequest request,
         HttpServletRequest httpRequest
     ) {
         if (!rateLimiterService.isAllowed("guest-order:" + ipUtil.extractClientIp(httpRequest), GUEST_ORDER_MAX, GUEST_ORDER_WINDOW)) {
-            throw new com.uitmerch.backend.common.exception.RateLimitException("Too many orders from this IP. Please try again later.",3600);
+            throw new RateLimitException("Too many orders from this IP. Please try again later.",3600);
         }
         Object authenticatedId = httpRequest.getAttribute("userId");
         List<OrderResponse> orders;
         if (authenticatedId != null) {
             if (!"CUSTOMER".equals(httpRequest.getAttribute("role"))) {
-                throw new com.uitmerch.backend.common.exception.ForbiddenException("Only customers can place account-linked orders.");
+                throw new ForbiddenException("Only customers can place account-linked orders.");
             }
             orders = orderService.createPublicOrder(UUID.fromString(authenticatedId.toString()), request);
         } else {
             orders = orderService.createGuestOrder(request);
         }
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(com.uitmerch.backend.common.dto.ApiResponse.success("Guest order placed successfully. " + orders.size() + " order(s) created.", orders));
+            .body(BaseResponse.success("Guest order placed successfully. " + orders.size() + " order(s) created.", orders));
     }
 
-    @GetMapping("/{orderId}")
-    @Operation(
-        summary = "Track a guest order",
-        description = "Returns order details for a guest order. Requires the guest email used at checkout for verification."
-    )
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "Order found"),
-        @ApiResponse(responseCode = "404", description = "Order not found or email does not match")
-    })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> trackGuestOrder(
-        @PathVariable UUID orderId,
-        @RequestParam String email
-    ) {
-        throw new com.uitmerch.backend.common.exception.ResourceNotFoundException("Order",orderId.toString());
-    }
 }

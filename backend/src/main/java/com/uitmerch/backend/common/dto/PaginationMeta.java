@@ -3,12 +3,13 @@ package com.uitmerch.backend.common.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.data.domain.Page;
 
 /**
  * Pagination metadata for paginated GET responses.
  *
  * USAGE:
- * Include this in ApiResponse.meta for list endpoints like:
+ * Include this in BaseResponse.meta for list endpoints like:
  * - GET /api/v1/public/merch?page=0&pageSize=20
  * - GET /api/v1/customer/collections?page=0&pageSize=10
  */
@@ -39,7 +40,7 @@ public record PaginationMeta(
     @Schema(description = "Whether there are pages before current", example = "false")
     Boolean hasPrevious
 ) {
-    public static PaginationMeta from(org.springframework.data.domain.Page<?> page) {
+    public static PaginationMeta from(Page<?> page) {
         return new PaginationMeta(
             page.getNumber(),
             page.getSize(),

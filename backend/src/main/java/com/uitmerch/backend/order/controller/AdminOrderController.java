@@ -1,5 +1,6 @@
 package com.uitmerch.backend.order.controller;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.common.dto.PaginationMeta;
@@ -40,7 +41,7 @@ public class AdminOrderController {
             @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> listAllOrders(
+    public ResponseEntity<BaseResponse<List<OrderResponse>>> listAllOrders(
             @RequestParam(required = false) String status,
             @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         OrderStatus orderStatus = null;
@@ -53,6 +54,6 @@ public class AdminOrderController {
         }
         Page<OrderResponse> page = orderService.getAllOrders(orderStatus, pageable);
         return ResponseEntity.ok(
-                com.uitmerch.backend.common.dto.ApiResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
+                BaseResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 }

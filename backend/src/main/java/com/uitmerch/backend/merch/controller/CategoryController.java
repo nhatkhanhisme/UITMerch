@@ -1,5 +1,6 @@
 package com.uitmerch.backend.merch.controller;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.merch.dto.CategoryResponse;
 import com.uitmerch.backend.merch.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,7 +29,7 @@ public class CategoryController {
         @ApiResponse(responseCode = "200", description = "Categories retrieved"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<CategoryResponse>>> listCategories() {
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Categories retrieved.", categoryService.listAll()));
+    public ResponseEntity<BaseResponse<List<CategoryResponse>>> listCategories() {
+        return ResponseEntity.ok(BaseResponse.success("Categories retrieved.", categoryService.listAll()));
     }
 }

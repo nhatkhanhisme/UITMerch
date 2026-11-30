@@ -2,6 +2,7 @@ package com.uitmerch.backend.user.controller;
 
 import com.uitmerch.backend.common.constant.AppConstants;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.user.dto.UpdateProfileRequest;
 import com.uitmerch.backend.user.dto.UserProfileResponse;
 import com.uitmerch.backend.user.service.UserService;
@@ -36,9 +37,9 @@ public class UserController {
             @ApiResponse(responseCode = "403", description = "Forbidden — CUSTOMER role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<UserProfileResponse>> getProfile(
+    public ResponseEntity<BaseResponse<UserProfileResponse>> getProfile(
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Profile retrieved.",
+        return ResponseEntity.ok(BaseResponse.success("Profile retrieved.",
                 userService.getProfile(UUID.fromString(userId))));
     }
 
@@ -52,10 +53,10 @@ public class UserController {
             @ApiResponse(responseCode = "403", description = "Forbidden — CUSTOMER role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<UserProfileResponse>> updateProfile(
+    public ResponseEntity<BaseResponse<UserProfileResponse>> updateProfile(
             @Valid @RequestBody UpdateProfileRequest request,
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Profile updated.",
+        return ResponseEntity.ok(BaseResponse.success("Profile updated.",
                 userService.updateProfile(UUID.fromString(userId), request)));
     }
 }

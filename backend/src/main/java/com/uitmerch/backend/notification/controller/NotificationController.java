@@ -1,7 +1,7 @@
 package com.uitmerch.backend.notification.controller;
 import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.notification.dto.NotificationResponse;
 import com.uitmerch.backend.notification.service.NotificationService;
@@ -48,42 +48,42 @@ public class NotificationController {
     @GetMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "List in-app notifications for the authenticated customer")
-    public ResponseEntity<ApiResponse<List<NotificationResponse>>> getNotifications(
+    public ResponseEntity<BaseResponse<List<NotificationResponse>>> getNotifications(
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<NotificationResponse> page = notificationService.getForUser(UUID.fromString(userId), pageable);
-        return ResponseEntity.ok(ApiResponse.success("Notifications retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(BaseResponse.success("Notifications retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @GetMapping("/unread-count")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Get unread notification count")
-    public ResponseEntity<ApiResponse<Map<String, Long>>> getUnreadCount(
+    public ResponseEntity<BaseResponse<Map<String, Long>>> getUnreadCount(
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         long count = notificationService.countUnread(UUID.fromString(userId));
-        return ResponseEntity.ok(ApiResponse.success("Unread count retrieved.", Map.of("unreadCount", count)));
+        return ResponseEntity.ok(BaseResponse.success("Unread count retrieved.", Map.of("unreadCount", count)));
     }
 
     @PatchMapping("/{id}/read")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Mark a notification as read")
-    public ResponseEntity<ApiResponse<NotificationResponse>> markRead(
+    public ResponseEntity<BaseResponse<NotificationResponse>> markRead(
         @PathVariable UUID id,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         NotificationResponse n = notificationService.markRead(UUID.fromString(userId), id);
-        return ResponseEntity.ok(ApiResponse.success("Notification marked as read.", n));
+        return ResponseEntity.ok(BaseResponse.success("Notification marked as read.", n));
     }
 
     @PatchMapping("/read-all")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Mark all notifications as read")
-    public ResponseEntity<ApiResponse<Map<String, Integer>>> markAllRead(
+    public ResponseEntity<BaseResponse<Map<String, Integer>>> markAllRead(
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         int updated = notificationService.markAllRead(UUID.fromString(userId));
-        return ResponseEntity.ok(ApiResponse.success("All notifications marked as read.", Map.of("updated", updated)));
+        return ResponseEntity.ok(BaseResponse.success("All notifications marked as read.", Map.of("updated", updated)));
     }
 }

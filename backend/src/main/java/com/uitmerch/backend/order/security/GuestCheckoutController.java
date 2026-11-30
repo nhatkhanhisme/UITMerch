@@ -1,6 +1,6 @@
 package com.uitmerch.backend.order.security;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.dto.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.security.SecurityCredentials;
 import com.uitmerch.backend.common.util.IpUtil;
@@ -30,7 +30,7 @@ public class GuestCheckoutController {
     public ResponseEntity<?> challenge(@Valid @RequestBody EmailRequest request,HttpServletRequest http) {
         limit("guest-challenge",request.email(),http,3);
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
-            .body(ApiResponse.success("Check your email for a verification code.",Map.of("challengeId",checkout.challenge(request.email()))));
+            .body(BaseResponse.success("Check your email for a verification code.",Map.of("challengeId",checkout.challenge(request.email()))));
     }
     @PostMapping("/verify")
     public ResponseEntity<?> verify(@Valid @RequestBody VerifyRequest request,HttpServletRequest http) {
@@ -38,6 +38,6 @@ public class GuestCheckoutController {
         String token=checkout.verify(request.email(),request.challengeId(),request.code());
         if (token==null) throw new AuthenticationException("Invalid or expired checkout verification code.");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(ApiResponse.success("Email verified.",Map.of("guestCheckoutToken",token)));
+            .body(BaseResponse.success("Email verified.",Map.of("guestCheckoutToken",token)));
     }
 }

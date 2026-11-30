@@ -1,6 +1,7 @@
 package com.uitmerch.backend.order.controller;
 import com.uitmerch.backend.common.constant.AppConstants;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.order.dto.*;
@@ -43,26 +44,26 @@ public class OrganizerOrderController {
         @ApiResponse(responseCode = "200", description = "Orders retrieved"),
         @ApiResponse(responseCode = "403", description = "ORGANIZER role required")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> getOrgOrders(
+    public ResponseEntity<BaseResponse<List<OrderResponse>>> getOrgOrders(
         @PathVariable UUID orgId,
         @RequestParam(required = false) OrderStatus status,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<OrderResponse> page = orderService.getOrgOrders(UUID.fromString(userId), orgId, status, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(BaseResponse.success("Orders retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @GetMapping("/orders/{id}")
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "Get order by ID")
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> getOrgOrder(
+    public ResponseEntity<BaseResponse<OrderResponse>> getOrgOrder(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.getOrgOrder(UUID.fromString(userId), orgId, id);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Order retrieved.", order));
+        return ResponseEntity.ok(BaseResponse.success("Order retrieved.", order));
     }
 
     // ── Status update (non-cancel transitions) ──────────────────────────── //
@@ -78,14 +79,14 @@ public class OrganizerOrderController {
         @ApiResponse(responseCode = "400", description = "Invalid transition"),
         @ApiResponse(responseCode = "404", description = "Order not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> updateOrderStatus(
+    public ResponseEntity<BaseResponse<OrderResponse>> updateOrderStatus(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody UpdateOrderStatusRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.updateOrderStatus(UUID.fromString(userId), orgId, id, request.status());
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Order status updated.", order));
+        return ResponseEntity.ok(BaseResponse.success("Order status updated.", order));
     }
 
     // ── Check-in (READY → COMPLETED) ────────────────────────────────────── //
@@ -98,13 +99,13 @@ public class OrganizerOrderController {
         @ApiResponse(responseCode = "400", description = "Order not READY"),
         @ApiResponse(responseCode = "404", description = "Order not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> checkIn(
+    public ResponseEntity<BaseResponse<OrderResponse>> checkIn(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.checkInOrder(UUID.fromString(userId), orgId, id);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Order checked in.", order));
+        return ResponseEntity.ok(BaseResponse.success("Order checked in.", order));
     }
 
     // ── Organizer cancel (PENDING or CONFIRMED) ─────────────────────────── //
@@ -120,14 +121,14 @@ public class OrganizerOrderController {
         @ApiResponse(responseCode = "400", description = "Order not cancellable or missing reason"),
         @ApiResponse(responseCode = "404", description = "Order not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<OrderResponse>> cancelOrder(
+    public ResponseEntity<BaseResponse<OrderResponse>> cancelOrder(
         @PathVariable UUID orgId,
         @PathVariable UUID id,
         @Valid @RequestBody CancelOrderRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         OrderResponse order = orderService.cancelOrgOrder(UUID.fromString(userId), orgId, id, request);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Order cancelled.", order));
+        return ResponseEntity.ok(BaseResponse.success("Order cancelled.", order));
     }
 
     // ── Pickup schedules ────────────────────────────────────────────────── //
@@ -143,39 +144,39 @@ public class OrganizerOrderController {
         @ApiResponse(responseCode = "400", description = "Validation failed or orders not CONFIRMED"),
         @ApiResponse(responseCode = "404", description = "Order not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<PickupScheduleResponse>> createPickupSchedule(
+    public ResponseEntity<BaseResponse<PickupScheduleResponse>> createPickupSchedule(
         @PathVariable UUID orgId,
         @Valid @RequestBody PickupScheduleRequest request,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         PickupScheduleResponse schedule = orderService.createPickupSchedule(UUID.fromString(userId), orgId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(com.uitmerch.backend.common.dto.ApiResponse.success("Pickup schedule created.", schedule));
+            .body(BaseResponse.success("Pickup schedule created.", schedule));
     }
 
     @GetMapping("/pickup-schedules")
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "List pickup schedules for this organization")
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<PickupScheduleResponse>>> getPickupSchedules(
+    public ResponseEntity<BaseResponse<List<PickupScheduleResponse>>> getPickupSchedules(
         @PathVariable UUID orgId,
         @ParameterObject @PageableDefault(size = 20, sort = "pickupDate", direction = Sort.Direction.DESC) Pageable pageable,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<PickupScheduleResponse> page = orderService.getPickupSchedules(UUID.fromString(userId), orgId, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Pickup schedules retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(BaseResponse.success("Pickup schedules retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @GetMapping("/pickup-schedules/{scheduleId}/orders")
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(summary = "Get check-in list for a pickup schedule", deprecated = true,
         description = "Legacy full list. New clients should use /orders/page for bounded pagination.")
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> getPickupScheduleOrders(
+    public ResponseEntity<BaseResponse<List<OrderResponse>>> getPickupScheduleOrders(
         @PathVariable UUID orgId,
         @PathVariable UUID scheduleId,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         List<OrderResponse> orders = orderService.getPickupScheduleOrders(UUID.fromString(userId), orgId, scheduleId);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Check-in list retrieved.", orders));
+        return ResponseEntity.ok(BaseResponse.success("Check-in list retrieved.", orders));
     }
 
     @GetMapping("/pickup-schedules/{scheduleId}/orders/page")
@@ -185,13 +186,13 @@ public class OrganizerOrderController {
         @ApiResponse(responseCode = "200", description = "Check-in page retrieved"),
         @ApiResponse(responseCode = "404", description = "Schedule not found or not owned")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<OrderResponse>>> getPickupScheduleOrderPage(
+    public ResponseEntity<BaseResponse<List<OrderResponse>>> getPickupScheduleOrderPage(
         @PathVariable UUID orgId,
         @PathVariable UUID scheduleId,
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<OrderResponse> page = orderService.getPickupScheduleOrderPage(UUID.fromString(userId), orgId, scheduleId, pageable);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("Check-in page retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(BaseResponse.success("Check-in page retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 }

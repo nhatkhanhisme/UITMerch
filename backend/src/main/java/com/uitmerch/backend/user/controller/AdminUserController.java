@@ -1,5 +1,6 @@
 package com.uitmerch.backend.user.controller;
 
+import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.user.dto.UpdateUserRoleRequest;
 import com.uitmerch.backend.user.dto.UserSummaryResponse;
@@ -41,12 +42,12 @@ public class AdminUserController {
             @ApiResponse(responseCode = "403", description = "Forbidden — ADMIN role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<List<UserSummaryResponse>>> listUsers(
+    public ResponseEntity<BaseResponse<List<UserSummaryResponse>>> listUsers(
             @RequestParam(required = false) String role,
             @ParameterObject @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<UserSummaryResponse> page = adminUserService.listUsers(role, pageable);
         return ResponseEntity.ok(
-                com.uitmerch.backend.common.dto.ApiResponse.success("Users retrieved.", page.getContent(),
+                BaseResponse.success("Users retrieved.", page.getContent(),
                         PaginationMeta.from(page)));
     }
 
@@ -61,11 +62,11 @@ public class AdminUserController {
             @ApiResponse(responseCode = "404", description = "User not found"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<UserSummaryResponse>> updateUserRole(
+    public ResponseEntity<BaseResponse<UserSummaryResponse>> updateUserRole(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateUserRoleRequest request) {
         UserSummaryResponse response = adminUserService.updateUserRole(id, request.role());
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success("User role updated.", response));
+        return ResponseEntity.ok(BaseResponse.success("User role updated.", response));
     }
 
     @PatchMapping("/{id}/active")
@@ -77,11 +78,11 @@ public class AdminUserController {
             @ApiResponse(responseCode = "403", description = "ADMIN role required"),
             @ApiResponse(responseCode = "404", description = "User not found")
     })
-    public ResponseEntity<com.uitmerch.backend.common.dto.ApiResponse<UserSummaryResponse>> setUserActive(
+    public ResponseEntity<BaseResponse<UserSummaryResponse>> setUserActive(
             @PathVariable UUID id,
             @RequestParam boolean active) {
         UserSummaryResponse response = adminUserService.setUserActive(id, active);
-        return ResponseEntity.ok(com.uitmerch.backend.common.dto.ApiResponse.success(
+        return ResponseEntity.ok(BaseResponse.success(
                 active ? "User activated." : "User deactivated.", response));
     }
 }
