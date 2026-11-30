@@ -47,6 +47,8 @@ public class ProfileDotenvEnvironmentPostProcessor implements EnvironmentPostPro
             // Parser exceptions can include the original line, including credentials.
             throw new IllegalStateException("Cannot read " + filename + "; check its dotenv syntax and permissions.");
         }
+        // SERVER_PORT relaxed-binds to server.port and would beat application.yaml's PORT-first rule.
+        if (values.containsKey("PORT")) values.put("SERVER_PORT", values.get("PORT"));
         var source = new SystemEnvironmentPropertySource("uitmerchProfileDotenv", values);
         for (String key : values.keySet()) {
             String normalized = key.toLowerCase(Locale.ROOT).replace('_', '.').replace('-', '.');
