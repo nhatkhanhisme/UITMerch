@@ -1,5 +1,6 @@
 package com.uitmerch.backend.auth.service;
 
+import com.uitmerch.backend.common.security.UserCacheService;
 import com.uitmerch.backend.auth.dto.LoginRequest;
 import com.uitmerch.backend.auth.dto.RegisterRequest;
 import com.uitmerch.backend.auth.dto.ResetPasswordRequest;
@@ -51,6 +52,7 @@ class AuthServiceTest {
     @Mock private EmailService emailService;
     @Mock private TokenBlacklistService tokenBlacklistService;
     @Mock private AuthSessionService authSessionService;
+    @Mock private UserCacheService userCacheService;
 
     @InjectMocks private AuthService authService;
 

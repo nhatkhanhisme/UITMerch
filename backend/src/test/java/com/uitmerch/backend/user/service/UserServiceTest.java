@@ -1,5 +1,6 @@
 package com.uitmerch.backend.user.service;
 
+import com.uitmerch.backend.common.security.UserCacheService;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
@@ -25,6 +26,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class UserServiceTest {
 
     @Mock private UserRepository userRepository;
+    @Mock private UserCacheService userCacheService;
 
     @InjectMocks private UserService userService;
 
