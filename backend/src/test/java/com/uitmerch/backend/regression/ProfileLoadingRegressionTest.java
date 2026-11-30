@@ -89,7 +89,8 @@ class ProfileLoadingRegressionTest {
 
     @Test void externalVariablesAndCommandLineOverrideFileValues() throws Exception {
         write("local", "SPRING_DATASOURCE_URL=jdbc:postgresql://must-not-use/production\n");
-        try (var context = start("local", Map.of("APP_JWT_SECRET", "exported-secret", "PORT", "20000"),
+        try (var context = start("local", Map.of("APP_JWT_SECRET", "exported-secret", "PORT", "20000",
+                "SPRING_DATASOURCE_URL", "jdbc:h2:mem:exported"),
                 "--server.port=0", "--app.cors.allowed-origins=http://localhost:9999")) {
             var env = context.getEnvironment();
             assertThat(env.getProperty("app.jwt.secret")).isEqualTo("exported-secret");
