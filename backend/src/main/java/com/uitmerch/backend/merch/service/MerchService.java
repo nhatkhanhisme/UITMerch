@@ -37,6 +37,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 
 @Service
 @RequiredArgsConstructor
@@ -199,6 +200,7 @@ public class MerchService {
         return MerchResponse.from(item, category, images);
     }
 
+    @Cacheable(value = "popular-merch", key = "'top10'")
     @Transactional(readOnly = true)
     public List<MerchResponse> getPopularMerch() {
         // Cap candidates at 500 most-recent items to avoid a full-table scan
@@ -250,17 +252,6 @@ public class MerchService {
         ));
         // Preserve ranking order from the vector search
         return ids.stream().map(responseMap::get).filter(Objects::nonNull).toList();
-    }
-
-    // ------------------------------------------------------------------ //
-    //  PACKAGE-INTERNAL
-    // ------------------------------------------------------------------ //
-
-    @Transactional(readOnly = true)
-    public MerchItem getMerchEntityForOrder(UUID merchId) {
-        return merchItemRepository.findPublicByIds(List.of(merchId)).stream().findFirst()
-            .filter(m -> m.getStatus() == MerchItemStatus.PUBLISHED)
-            .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));
     }
 
     // ------------------------------------------------------------------ //
