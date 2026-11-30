@@ -1,6 +1,7 @@
 package com.uitmerch.backend.common.upload;
 
 import com.uitmerch.backend.common.exception.ValidationException;
+import java.nio.charset.StandardCharsets;
 import org.springframework.web.multipart.MultipartFile;
 import javax.imageio.ImageIO;
 import java.io.*;
@@ -61,10 +62,10 @@ public final class ImageUploadPolicy {
             return "image/png";
         if (b.length >= 3 && b[0] == (byte) 0xff && b[1] == (byte) 0xd8 && b[2] == (byte) 0xff)
             return "image/jpeg";
-        if (b.length >= 6 && new String(b, 0, 6, java.nio.charset.StandardCharsets.US_ASCII).matches("GIF8[79]a"))
+        if (b.length >= 6 && new String(b, 0, 6, StandardCharsets.US_ASCII).matches("GIF8[79]a"))
             return "image/gif";
-        if (b.length >= 12 && new String(b, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF")
-                && new String(b, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WEBP"))
+        if (b.length >= 12 && new String(b, 0, 4, StandardCharsets.US_ASCII).equals("RIFF")
+                && new String(b, 8, 4, StandardCharsets.US_ASCII).equals("WEBP"))
             return "image/webp";
         throw invalid();
     }

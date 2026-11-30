@@ -3,6 +3,10 @@ package com.uitmerch.backend.regression;
 import com.uitmerch.backend.ai.service.*;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.service.MerchService;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.stream.IntStream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -22,8 +26,8 @@ class VisualSearchRegressionTest {
     private MockMultipartFile image;
 
     @BeforeEach void setup() throws Exception {
-        var output = new java.io.ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", output);
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", output);
         image = new MockMultipartFile("image", "image.png", "image/png", output.toByteArray());
         when(vision.describeImage(any(), anyString())).thenReturn("áo thun, màu kem, Build with AI");
         when(embedding.embed(anyString())).thenReturn(new float[]{1});
@@ -64,7 +68,7 @@ class VisualSearchRegressionTest {
 
     @Test void legacyDescriptionUsesProductTypeAndOutputIsBounded() {
         when(vision.describeImage(any(), anyString())).thenReturn("Áo thun màu kem ngắn tay có in hình.");
-        List<MerchResponse> products = java.util.stream.IntStream.range(0, 20).mapToObj(i -> product("Áo thun " + i)).toList();
+        List<MerchResponse> products = IntStream.range(0, 20).mapToObj(i -> product("Áo thun " + i)).toList();
         when(merch.listPublished(eq("áo thun"), isNull(), any())).thenReturn(new PageImpl<>(products));
         assertThat(search.search(image).results()).hasSize(8);
         verify(merch).listPublished(eq("áo thun"), isNull(), argThat(p -> p.getPageSize() == 24));

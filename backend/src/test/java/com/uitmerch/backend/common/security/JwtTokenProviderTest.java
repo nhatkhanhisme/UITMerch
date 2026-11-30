@@ -1,5 +1,6 @@
 package com.uitmerch.backend.common.security;
 
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -93,6 +94,6 @@ class JwtTokenProviderTest {
     @Test
     void getExpiryFromToken_isInFuture() {
         String token = provider.generateAccessToken("id", "e@e.com", "CUSTOMER");
-        assertThat(provider.getExpiryFromToken(token)).isAfter(java.time.Instant.now());
+        assertThat(provider.getExpiryFromToken(token)).isAfter(Instant.now());
     }
 }

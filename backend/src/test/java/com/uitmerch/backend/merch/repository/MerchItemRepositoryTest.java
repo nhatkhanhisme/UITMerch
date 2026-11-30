@@ -8,6 +8,7 @@ import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
@@ -122,7 +123,7 @@ class MerchItemRepositoryTest {
 
         latch.countDown();
         pool.shutdown();
-        pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+        pool.awaitTermination(5, TimeUnit.SECONDS);
 
         int remaining = tx.execute(s -> merchItemRepository.findById(itemId).get().getStock());
         assertThat(successes.get()).isEqualTo(5);

@@ -9,12 +9,14 @@ import com.uitmerch.backend.order.dto.*;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.order.service.OrderService;
 import com.uitmerch.backend.order.security.*;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.mockito.ArgumentCaptor;
 import java.time.*;
 import java.util.*;
+import org.springframework.data.domain.PageRequest;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -64,7 +66,7 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
         assertThat(parallel(5,()->orders.createInstantOrder(user.getId(),instant(product.getId(),2,key)))).containsOnly(true);
         assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(18);
         var original=orders.createInstantOrder(user.getId(),instant(product.getId(),2,key));
-        assertThat(repository.findByUserId(user.getId(),org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements()).isEqualTo(1);
+        assertThat(repository.findByUserId(user.getId(),PageRequest.of(0,20)).getTotalElements()).isEqualTo(1);
         assertThat(orders.createInstantOrder(user.getId(),instant(product.getId(),2,key)).id()).isEqualTo(original.id());
         assertThatThrownBy(()->orders.createInstantOrder(user.getId(),instant(product.getId(),3,key))).isInstanceOf(AppException.class);
     }
@@ -96,7 +98,7 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
         reset(transport);tracking.request(result.id(),email);drain();
         var message=ArgumentCaptor.forClass(String.class);
         verify(transport).sendAnnouncement(eq(email),eq("Mã tra cứu đơn hàng"),message.capture());
-        var matcher=java.util.regex.Pattern.compile("[A-Za-z0-9_-]{43}").matcher(message.getValue());assertThat(matcher.find()).isTrue();
+        var matcher=Pattern.compile("[A-Za-z0-9_-]{43}").matcher(message.getValue());assertThat(matcher.find()).isTrue();
         String credential=matcher.group();
         assertThatThrownBy(()->tracking.read(result.id(),null)).isInstanceOf(ResourceNotFoundException.class);
         var read=tracking.read(result.id(),credential);assertThat(read.guestEmail()).isNull();assertThat(read.guestPhone()).isNull();assertThat(read.note()).isNull();

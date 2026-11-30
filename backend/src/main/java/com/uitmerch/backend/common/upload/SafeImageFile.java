@@ -1,5 +1,6 @@
 package com.uitmerch.backend.common.upload;
 
+import java.nio.file.Files;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.*;
 
@@ -34,6 +35,6 @@ public record SafeImageFile(ImageUploadPolicy.Image image) implements MultipartF
     }
 
     public void transferTo(File target) throws IOException {
-        java.nio.file.Files.write(target.toPath(), image.bytes());
+        Files.write(target.toPath(), image.bytes());
     }
 }

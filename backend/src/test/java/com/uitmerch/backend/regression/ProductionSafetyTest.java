@@ -4,6 +4,7 @@ import com.uitmerch.backend.common.config.ProductionSafetyRunListener;
 import com.uitmerch.backend.auth.controller.DevOtpController;
 import com.uitmerch.backend.common.config.DevDataInitializer;
 import com.uitmerch.backend.common.email.DevEmailService;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
@@ -18,7 +19,7 @@ class ProductionSafetyTest {
     private void validate(String[] profiles, Map<String, Object> values) {
         var env = new StandardEnvironment();
         env.setActiveProfiles(profiles);
-        var properties = new java.util.HashMap<String,Object>(values);
+        var properties = new HashMap<String,Object>(values);
         properties.putIfAbsent("app.cors.allowed-origins","https://uitmerch.example.test");
         env.getPropertySources().addFirst(new MapPropertySource("test", properties));
         new ProductionSafetyRunListener(null, null).environmentPrepared(null, env);

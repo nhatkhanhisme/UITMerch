@@ -11,8 +11,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
@@ -173,8 +176,8 @@ class ProfileLoadingRegressionTest {
         write(profile.equals("prod") ? "production" : profile, "");
         var app = new SpringApplication(EmptyApplication.class);
         // DevTools appends these defaults after config data loads, before run-listener safety checks.
-        app.addListeners((org.springframework.context.ApplicationListener<org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent>) event ->
-                event.getEnvironment().getPropertySources().addLast(new org.springframework.core.env.MapPropertySource("devtools",
+        app.addListeners((ApplicationListener<ApplicationEnvironmentPreparedEvent>) event ->
+                event.getEnvironment().getPropertySources().addLast(new MapPropertySource("devtools",
                         Map.of("spring.h2.console.enabled", true))));
         app.setWebApplicationType(WebApplicationType.NONE);
         app.setRegisterShutdownHook(false);

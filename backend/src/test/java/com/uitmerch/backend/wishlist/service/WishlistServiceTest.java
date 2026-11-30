@@ -1,5 +1,7 @@
 package com.uitmerch.backend.wishlist.service;
 
+import com.uitmerch.backend.auth.entity.User;
+import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.merch.entity.MerchItem;
@@ -9,10 +11,12 @@ import com.uitmerch.backend.wishlist.entity.Wishlist;
 import com.uitmerch.backend.wishlist.entity.WishlistItem;
 import com.uitmerch.backend.wishlist.repository.WishlistItemRepository;
 import com.uitmerch.backend.wishlist.repository.WishlistRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -27,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class WishlistServiceTest {
@@ -36,12 +41,12 @@ class WishlistServiceTest {
     @Mock private MerchItemRepository merchItemRepository;
     @Mock private MerchImageRepository merchImageRepository;
 
-    @Mock private com.uitmerch.backend.auth.repository.UserRepository userRepository;
+    @Mock private UserRepository userRepository;
 
-    @org.junit.jupiter.api.BeforeEach
+    @BeforeEach
     void existingAccount() {
-        org.mockito.Mockito.lenient().when(userRepository.findLockedById(any()))
-            .thenAnswer(inv -> Optional.of(com.uitmerch.backend.auth.entity.User.builder().id(inv.getArgument(0)).build()));
+        Mockito.lenient().when(userRepository.findLockedById(any()))
+            .thenAnswer(inv -> Optional.of(User.builder().build()));
     }
 
     @InjectMocks private WishlistService wishlistService;
@@ -51,12 +56,16 @@ class WishlistServiceTest {
     private final UUID merchId   = UUID.randomUUID();
 
     private Wishlist wishlist() {
-        return Wishlist.builder().id(wishlistId).userId(userId).build();
+        Wishlist w = Wishlist.builder().userId(userId).build();
+        ReflectionTestUtils.setField(w, "id", wishlistId);
+        return w;
     }
 
     private MerchItem merch() {
-        return MerchItem.builder().id(merchId).name("T-shirt")
+        MerchItem m = MerchItem.builder().name("T-shirt")
             .price(BigDecimal.valueOf(50_000)).stock(10).build();
+        ReflectionTestUtils.setField(m, "id", merchId);
+        return m;
     }
 
     // ── getWishlist ──────────────────────────────────────────────────────────
@@ -64,7 +73,7 @@ class WishlistServiceTest {
     @Test
     void getWishlist_existingWishlist_returnsItems() {
         WishlistItem item = WishlistItem.builder()
-            .id(UUID.randomUUID()).wishlistId(wishlistId).merchId(merchId).build();
+            .wishlistId(wishlistId).merchId(merchId).build();
 
         when(wishlistRepository.findByUserId(userId)).thenReturn(Optional.of(wishlist()));
         when(wishlistItemRepository.findByWishlistId(wishlistId)).thenReturn(List.of(item));

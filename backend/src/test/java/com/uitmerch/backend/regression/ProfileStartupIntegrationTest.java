@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -66,7 +67,7 @@ class ProfileStartupIntegrationTest {
         args.add("--app.dev.mock-mail=" + mock);
         for (String line : Files.readAllLines(directory.resolve(".env." + file))) {
             int equals = line.indexOf('=');
-            if (equals > 0) args.add("--" + line.substring(0, equals).toLowerCase(java.util.Locale.ROOT).replace('_', '.') + line.substring(equals));
+            if (equals > 0) args.add("--" + line.substring(0, equals).toLowerCase(Locale.ROOT).replace('_', '.') + line.substring(equals));
         }
         args.add("--app.jwt.secret=private-startup-fixture-signing-key-long-enough-for-hs256");
         args.add("--app.cors.allowed-origins=https://frontend.example.test");

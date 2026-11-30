@@ -1,5 +1,6 @@
 package com.uitmerch.backend.order.security;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uitmerch.backend.auth.repository.UserRepository;
@@ -12,6 +13,7 @@ import com.uitmerch.backend.common.security.SecurityCredentials;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -45,7 +47,7 @@ public class CheckoutSecurityService {
         return value.trim().toLowerCase(Locale.ROOT);
     }
     private CheckoutActor lockedActor(String key) {
-        String dialect = jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
+        String dialect = jdbc.execute((ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
         if ("PostgreSQL".equals(dialect)) {
             jdbc.update("INSERT INTO checkout_actors(actor_key,failed_attempts) VALUES (?,0) ON CONFLICT DO NOTHING",key);
         } else {
@@ -112,7 +114,7 @@ public class CheckoutSecurityService {
             var attempt=new CheckoutAttempt();attempt.setId(id);attempt.setActorKey(key);attempt.setFingerprint(fingerprint);
             attempt.setCreatedAt(Instant.now());attempts.saveAndFlush(attempt);
             return new Started(id,key,null);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
+        } catch (JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
     }
     public void attach(Order order, Started checkout, boolean campaign) {
         order.setCheckoutId(checkout.id()); order.setCheckoutActor(checkout.actor());
@@ -120,6 +122,6 @@ public class CheckoutSecurityService {
     }
     public void finish(Started checkout,List<OrderResponse> orders) {
         try { attempts.findById(checkout.id()).orElseThrow().setResponseJson(json.writeValueAsString(orders)); }
-        catch (com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
+        catch (JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
     }
 }

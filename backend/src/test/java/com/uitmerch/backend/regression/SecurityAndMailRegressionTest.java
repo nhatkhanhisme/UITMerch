@@ -1,11 +1,19 @@
 package com.uitmerch.backend.regression;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
 import com.uitmerch.backend.common.email.JavaMailEmailService;
 import com.uitmerch.backend.common.upload.ImageContentValidator;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.ai.service.*;
+import jakarta.mail.Multipart;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.mail.javamail.JavaMailSender;
 import jakarta.mail.Session;
@@ -34,8 +42,8 @@ class SecurityAndMailRegressionTest {
     }
     @Test void wrongIssuerIsRejectedEvenWithAValidSignature() {
         String token = io.jsonwebtoken.Jwts.builder().issuer("other-app").claim("type", "access")
-            .expiration(new java.util.Date(System.currentTimeMillis() + 60000))
-            .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor("uitmerch-disposable-regression-test-secret-2026".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+            .expiration(new Date(System.currentTimeMillis() + 60000))
+            .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor("uitmerch-disposable-regression-test-secret-2026".getBytes(StandardCharsets.UTF_8)))
             .compact();
         assertThat(jwt().validateToken(token)).isFalse();
     }
@@ -55,16 +63,16 @@ class SecurityAndMailRegressionTest {
     }
     @Test void mislabeledAndOversizedImageContentIsRejected() throws Exception {
         assertThatThrownBy(() -> ImageContentValidator.validate("not an image".getBytes(), "image/png")).isInstanceOf(ValidationException.class);
-        var output = new java.io.ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", output);
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", output);
         ImageContentValidator.validate(output.toByteArray(), "image/png");
         assertThatThrownBy(() -> ImageContentValidator.validate(output.toByteArray(), "image/jpeg")).isInstanceOf(ValidationException.class);
     }
     @Test void namedProductionProfileProvidesBothAiClients() {
-        new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+        new ApplicationContextRunner()
             .withPropertyValues("spring.profiles.active=production")
             .withBean(GeminiKeyRotator.class, () -> mock(GeminiKeyRotator.class))
-            .withBean(com.fasterxml.jackson.databind.ObjectMapper.class, com.fasterxml.jackson.databind.ObjectMapper::new)
+            .withBean(ObjectMapper.class, ObjectMapper::new)
             .withUserConfiguration(GeminiVisionAiService.class, GeminiEmbeddingService.class)
             .run(context -> {
                 assertThat(context).hasSingleBean(VisionAiService.class).hasSingleBean(EmbeddingService.class);
@@ -72,7 +80,7 @@ class SecurityAndMailRegressionTest {
     }
     private String decodedBody(Object content) throws Exception {
         if (content instanceof String text) return text;
-        if (content instanceof jakarta.mail.Multipart multipart) {
+        if (content instanceof Multipart multipart) {
             StringBuilder result = new StringBuilder();
             for (int i = 0; i < multipart.getCount(); i++) result.append(decodedBody(multipart.getBodyPart(i).getContent()));
             return result.toString();
@@ -80,8 +88,8 @@ class SecurityAndMailRegressionTest {
         return "";
     }
     @Test void imageDimensionsAreBoundedBeforeDecoding() throws Exception {
-        var output = new java.io.ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4097, 1, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", output);
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(4097, 1, BufferedImage.TYPE_INT_RGB), "png", output);
         assertThatThrownBy(() -> ImageContentValidator.validate(output.toByteArray(), "image/png")).isInstanceOf(ValidationException.class);
         byte[] webp = new byte[30];
         System.arraycopy("RIFF".getBytes(), 0, webp, 0, 4); webp[4] = 22;
