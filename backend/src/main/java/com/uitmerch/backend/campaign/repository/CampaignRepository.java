@@ -12,6 +12,6 @@ public interface CampaignRepository extends JpaRepository<Campaign,UUID> {
     Page<Campaign> findByOrgId(UUID orgId, Pageable page);
     @Query("select c from Campaign c where exists (select o.id from Organization o where o.id=c.orgId and o.status=:#{T(com.uitmerch.backend.common.enums.OrganizationStatus).ACTIVE})")
     Page<Campaign> findPublic(Pageable page);
-    @Query("select c.id from Campaign c where c.state=com.uitmerch.backend.campaign.Campaign$State.ACTIVE and c.deadline<=:now order by c.deadline,c.id")
+    @Query("select c.id from Campaign c where c.state=com.uitmerch.backend.campaign.entity.Campaign$State.ACTIVE and c.deadline<=:now order by c.deadline,c.id")
     List<UUID> due(@Param("now") Instant now, Pageable page);
 }

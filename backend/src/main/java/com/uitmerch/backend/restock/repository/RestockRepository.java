@@ -15,7 +15,7 @@ public interface RestockRepository extends JpaRepository<RestockSubscription, UU
     Page<RestockSubscription> findByUserIdAndEnabledTrue(UUID userId, Pageable page);
 
     @Query("""
-            SELECT new com.uitmerch.backend.restock.RestockDetails(s.merchId, m.name, o.name,
+            SELECT new com.uitmerch.backend.restock.dto.RestockDetails(s.merchId, m.name, o.name,
                 CASE WHEN m.stock > 0 AND m.status = :#{T(com.uitmerch.backend.common.enums.MerchItemStatus).PUBLISHED}
                     AND o.status = :#{T(com.uitmerch.backend.common.enums.OrganizationStatus).ACTIVE} THEN true ELSE false END,
                 s.emailEnabled, s.subscribedAt)
