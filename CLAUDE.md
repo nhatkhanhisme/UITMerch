@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```
 UITMerch/
-├── backend/    Spring Boot 3.3 · Java 21 · PostgreSQL · Flyway · JWT
+├── backend/    Spring Boot 4.1 · Java 21 · PostgreSQL · Flyway · JWT
 └── frontend/   React 18 · TypeScript · Vite · Tailwind · Zustand · React Query
 ```
 
@@ -16,10 +16,10 @@ UITMerch/
 
 | Command | Purpose |
 |---|---|
-| `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` | Run with H2 in-memory DB — no env vars needed |
-| `./mvnw spring-boot:run` | Run with PostgreSQL — requires `.env` |
-| `docker compose up --build` | Docker (PostgreSQL + sample data, no env vars) |
-| `./mvnw test` | Run tests (uses dev/H2 profile) |
+| `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` | Run with H2 in-memory DB — no env vars needed |
+| `./mvnw spring-boot:run -Dspring-boot.run.profiles=production` | Production with explicit runtime secrets |
+| `docker compose up --build` | Docker (PostgreSQL + Mailpit, no private env vars) |
+| `./mvnw test` | Run isolated tests; use scripts/test-postgres.sh for PostgreSQL coverage |
 | `./mvnw clean package` | Build artifact |
 
 On Windows replace `./mvnw` with `.\mvnw.cmd`.
@@ -40,9 +40,10 @@ See `backend/CLAUDE.md` for the authoritative backend conventions.
 
 ### Profiles
 
-- **`dev`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, stub email/storage. No `.env` needed. OTPs retrievable at `GET /api/v1/dev/otps?email=<email>`.
-- **`docker`** — PostgreSQL via Docker Compose, sample data auto-seeded, stub email/storage.
-- **default** — PostgreSQL + Supabase Storage + JavaMail. Requires `.env` (copy `.env.example`).
+- **`local`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, mock AI/storage and log-only mail. Optional `.env.local`. Development OTP/seed require explicit opt-in.
+- **`docker`** — Self-contained PostgreSQL + Mailpit via Compose, mock AI/storage. No private dotenv file.
+- **`production`** — PostgreSQL + Supabase Storage + SMTP. Runtime secrets only; no dotenv.
+- Automated tests use isolated test resources. See [profile usage](docs/PROFILE_USAGE.md).
 
 ### Domain modules
 
@@ -54,7 +55,7 @@ Each follows: `entity/ → repository/ → dto/ → service/ → controller/`
 
 Both swap automatically via `@Profile`:
 
-- **`StorageService`** — `DevStorageService` (dev/docker, no-op) vs `SupabaseStorageServiceImpl` (production S3-compatible). Never store images as Base64/BLOB in the DB.
+- **`StorageService`** — `DevStorageService` (local/docker/test, no-op) vs `SupabaseStorageServiceImpl` (production S3-compatible). Never store images as Base64/BLOB in the DB.
 - **`EmailService`** — `DevEmailService` (dev/docker, logs to console) vs `JavaMailEmailService` (production SMTP, all methods `@Async`). Six methods: `sendOtp`, `sendPasswordReset`, `sendOrderPlacedConfirmation`, `sendOrderStatusUpdate`, `sendPickupScheduleNotification`, `sendOrderCancelledNotification`. Failures are logged as WARN and never propagate to the caller.
 - **`NotificationService`** — writes in-app `Notification` records and pushes SSE for both CUSTOMER and ORGANIZER users. Two write paths: `push()` (DB + SSE) used for customers; `saveOnly()` (DB only) used for organizers where `notifyOrganizer` manages the SSE payload separately. Customer API: `GET /api/v1/customer/notifications`; Organizer API: `GET /api/v1/organizer/notifications`. Both support unread-count and mark-read.
 - **`SseEmitterManager`** — holds per-user SSE emitter lists; defers pushes until after the active transaction commits. A `@Scheduled` heartbeat fires every 25 s to keep connections alive through reverse-proxy idle-timeout.
@@ -67,7 +68,7 @@ Both swap automatically via `@Profile`:
 
 JWT tokens carry a `type` claim (`"access"` or `"refresh"`). `JwtTokenProvider.validateAsRefreshToken()` checks both signature and type — always use it when accepting a refresh token. The JWT secret is validated at startup (`@PostConstruct`) and must be ≥ 32 characters.
 
-URL-level rules in `SecurityConfig`: `/api/v1/auth/**`, `/api/v1/public/**`, `/api/v1/categories/**` are open; `/api/v1/dev/**` is open only when the `dev` or `docker` profile is active; Swagger paths are open only when `SWAGGER_ENABLED=true`. Everything else requires authentication. Role enforcement is done with `@PreAuthorize` at method level.
+URL-level rules in `SecurityConfig`: `/api/v1/auth/**`, `/api/v1/public/**`, `/api/v1/categories/**` are open; `/api/v1/dev/**` is open only when the `local` or `docker` profile is active; Swagger paths are open only when `SWAGGER_ENABLED=true`. Everything else requires authentication. Role enforcement is done with `@PreAuthorize` at method level.
 
 `RateLimiterService` provides per-IP sliding-window rate limiting (no external dependencies). `IpUtil` extracts the real client IP and only trusts `X-Forwarded-For` when the connecting IP is in `APP_TRUSTED_PROXY_IPS`.
 
@@ -99,29 +100,31 @@ Schema changes require a new Flyway migration (`VN__description.sql`). Never edi
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **UITMerch** (3848 symbols, 9230 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **UITMerch** (6833 symbols, 16731 relationships, 569 execution flows).
 
-> If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
+> Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
 
 ## Always Do
 
-- **MUST run impact analysis before editing any symbol.** Before modifying a function, class, or method, run `gitnexus_impact({target: "symbolName", direction: "upstream"})` and report the blast radius (direct callers, affected processes, risk level) to the user.
-- **MUST run `gitnexus_detect_changes()` before committing** to verify your changes only affect expected symbols and execution flows.
+- **MUST run impact analysis before editing.** Use `impact({target: "symbolName", direction: "upstream"})` (MCP) or `node .gitnexus/run.cjs impact "symbolName" --direction upstream --repo .` (CLI fallback); report callers, processes, and risk. Never substitute grep for graph analysis.
+- **MUST analyze graph changes before committing.** Use `detect_changes({scope: "all"})` (MCP) or `node .gitnexus/run.cjs detect-changes --scope all --repo .` (CLI fallback). `partial: true` or `truncated: true` is not a clean check — a zero means unseen, not unaffected; re-run it. For regression review: `detect_changes({scope: "compare", base_ref: "main"})` or `node .gitnexus/run.cjs detect-changes --scope compare --base-ref "main" --repo .`.
 - **MUST warn the user** if impact analysis returns HIGH or CRITICAL risk before proceeding with edits.
-- When exploring unfamiliar code, use `gitnexus_query({query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
-- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `gitnexus_context({name: "symbolName"})`.
+- **MUST treat `risk: UNKNOWN` as unresolved, not as low.** An empty caller set is not evidence the symbol is unused — it can also mean the callers are not resolvable by the index (plain-object property access, dynamic dispatch, cross-language calls). `impact` pairs `UNKNOWN` with a `riskNote` saying so. Confirm with a text search before treating the symbol as safe to change or delete; do not proceed on the strength of a zero.
+- When exploring unfamiliar code, use `query({search_query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
+- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `context({name: "symbolName"})`.
+- For security review, `explain({target: "fileOrSymbol"})` lists taint findings (source→sink flows; needs `analyze --pdg`).
 
 ## Never Do
 
-- NEVER edit a function, class, or method without first running `gitnexus_impact` on it.
-- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis.
-- NEVER rename symbols with find-and-replace — use `gitnexus_rename` which understands the call graph.
-- NEVER commit changes without running `gitnexus_detect_changes()` to check affected scope.
+- NEVER edit a function, class, or method before MCP/CLI impact analysis.
+- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis, and never read `UNKNOWN` as an all-clear — it means the walk could not answer, which is the one verdict that requires confirming by other means.
+- NEVER rename symbols with find-and-replace — use `rename` which understands the call graph.
+- NEVER commit before MCP/CLI graph change analysis.
 
 ## Resources
 
 | Resource | Use for |
-|----------|---------|
+| --- | --- |
 | `gitnexus://repo/UITMerch/context` | Codebase overview, check index freshness |
 | `gitnexus://repo/UITMerch/clusters` | All functional areas |
 | `gitnexus://repo/UITMerch/processes` | All execution flows |
@@ -130,12 +133,12 @@ This project is indexed by GitNexus as **UITMerch** (3848 symbols, 9230 relation
 ## CLI
 
 | Task | Read this skill file |
-|------|---------------------|
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+| --- | --- |
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->

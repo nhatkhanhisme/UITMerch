@@ -1,8 +1,9 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.following.repository.FollowRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
@@ -26,13 +27,14 @@ public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
     private final MerchItemRepository merchItemRepository;
+    private final FollowRepository followRepository;
 
     @Transactional
     public OrganizationResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
         Organization org = Organization.builder()
             .ownerId(ownerId)
-            .name(request.getName())
-            .description(request.getDescription())
+            .name(request.name())
+            .description(request.description())
             .build();
 
         return OrganizationResponse.from(organizationRepository.save(org), 0L);
@@ -42,7 +44,8 @@ public class OrganizationService {
     public Page<OrganizationResponse> getOwnOrganizations(UUID ownerId, Pageable pageable) {
         Page<Organization> page = organizationRepository.findByOwnerId(ownerId, pageable);
         Map<UUID, Long> counts = batchCountPublishedMerch(page.getContent().stream().map(Organization::getId).toList());
-        return page.map(org -> OrganizationResponse.from(org, counts.getOrDefault(org.getId(), 0L)));
+        Map<UUID, Long> followers = batchCountFollowers(page.getContent().stream().map(Organization::getId).toList());
+        return page.map(org -> withFollowers(OrganizationResponse.from(org, counts.getOrDefault(org.getId(), 0L)), followers));
     }
 
     @Transactional
@@ -50,35 +53,36 @@ public class OrganizationService {
         Organization org = organizationRepository.findByIdAndOwnerId(orgId, ownerId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
 
-        if (request.getName() != null && !request.getName().isBlank()) {
-            org.setName(request.getName());
+        if (request.name() != null && !request.name().isBlank()) {
+            org.setName(request.name());
         }
-        if (request.getDescription() != null) {
-            org.setDescription(request.getDescription());
+        if (request.description() != null) {
+            org.setDescription(request.description());
         }
-        if (request.getLogoUrl() != null) {
-            org.setLogoUrl(request.getLogoUrl());
+        if (request.logoUrl() != null) {
+            org.setLogoUrl(request.logoUrl());
         }
-        if (request.getCoverUrl() != null) {
-            org.setCoverUrl(request.getCoverUrl());
+        if (request.coverUrl() != null) {
+            org.setCoverUrl(request.coverUrl());
         }
 
         Organization saved = organizationRepository.save(org);
-        return OrganizationResponse.from(saved, countPublishedMerch(saved.getId()));
+        return withFollowers(OrganizationResponse.from(saved, countPublishedMerch(saved.getId())), batchCountFollowers(List.of(saved.getId())));
     }
 
     @Transactional(readOnly = true)
     public OrganizationResponse getOrganization(UUID orgId) {
         Organization org = organizationRepository.findById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
-        return OrganizationResponse.from(org, countPublishedMerch(org.getId()));
+        return withFollowers(OrganizationResponse.from(org, countPublishedMerch(org.getId())), batchCountFollowers(List.of(org.getId())));
     }
 
     @Transactional(readOnly = true)
     public Page<OrganizationResponse> listActiveOrganizations(Pageable pageable) {
         Page<Organization> page = organizationRepository.findByStatus(OrganizationStatus.ACTIVE, pageable);
         Map<UUID, Long> counts = batchCountPublishedMerch(page.getContent().stream().map(Organization::getId).toList());
-        return page.map(org -> OrganizationResponse.from(org, counts.getOrDefault(org.getId(), 0L)));
+        Map<UUID, Long> followers = batchCountFollowers(page.getContent().stream().map(Organization::getId).toList());
+        return page.map(org -> withFollowers(OrganizationResponse.from(org, counts.getOrDefault(org.getId(), 0L)), followers));
     }
 
     // Used by other modules (merch, event, order) to verify ownership and org exists
@@ -93,6 +97,20 @@ public class OrganizationService {
     public Organization getOrganizationEntityById(UUID orgId) {
         return organizationRepository.findById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
+    }
+
+    private OrganizationResponse withFollowers(OrganizationResponse r, Map<UUID, Long> followers) {
+        long count = followers.getOrDefault(r.id(), 0L);
+        return new OrganizationResponse(
+            r.id(), r.ownerId(), r.name(), r.description(),
+            r.logoUrl(), r.coverUrl(), r.status(), r.totalMerch(),
+            count, r.createdAt(), r.updatedAt()
+        );
+    }
+    private Map<UUID, Long> batchCountFollowers(List<UUID> orgIds) {
+        if (orgIds.isEmpty()) return Map.of();
+        return followRepository.countFollowers(orgIds).stream()
+            .collect(Collectors.toMap(row -> (UUID) row[0], row -> ((Number) row[1]).longValue()));
     }
 
     private long countPublishedMerch(UUID orgId) {

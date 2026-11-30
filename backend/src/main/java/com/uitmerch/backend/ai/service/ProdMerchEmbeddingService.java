@@ -1,10 +1,10 @@
 package com.uitmerch.backend.ai.service;
 
+import com.uitmerch.backend.background.BackgroundJobService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,22 +12,16 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 @RequiredArgsConstructor
 public class ProdMerchEmbeddingService implements MerchEmbeddingService {
 
     private final JdbcTemplate jdbcTemplate;
-    private final EmbeddingService embeddingService;
+    private final BackgroundJobService jobs;
 
-    @Async
     @Override
     public void storeAsync(UUID merchId, String text) {
-        try {
-            float[] vec = embeddingService.embed(text);
-            store(merchId, vec);
-        } catch (Exception e) {
-            log.warn("Failed to store embedding for merch {}: {}", merchId, e.getMessage());
-        }
+        jobs.enqueueEmbedding(merchId);
     }
 
     @Override
@@ -35,7 +29,7 @@ public class ProdMerchEmbeddingService implements MerchEmbeddingService {
         jdbcTemplate.update(
             """
             INSERT INTO merch_embeddings (merch_id, embedding, updated_at)
-            VALUES (?::uuid, ?::vector, now())
+            VALUES (?::uuid, ?::extensions.vector, now())
             ON CONFLICT (merch_id) DO UPDATE
                 SET embedding = EXCLUDED.embedding, updated_at = now()
             """,
@@ -51,8 +45,9 @@ public class ProdMerchEmbeddingService implements MerchEmbeddingService {
     public List<MerchSimilarityEntry> findNearest(float[] queryVec, int limit) {
         String vec = toVectorString(queryVec);
         return jdbcTemplate.query(
-            "SELECT merch_id, embedding <=> ?::vector AS distance FROM merch_embeddings " +
-            "WHERE embedding <=> ?::vector < ? " +
+            "SELECT e.merch_id, e.embedding OPERATOR(extensions.<=>) ?::extensions.vector AS distance FROM merch_embeddings e " +
+            "JOIN merch_items m ON m.id = e.merch_id JOIN organizations o ON o.id = m.org_id " +
+            "WHERE m.status = 'PUBLISHED' AND o.status = 'ACTIVE' AND e.embedding OPERATOR(extensions.<=>) ?::extensions.vector < ? " +
             "ORDER BY distance " +
             "LIMIT ?",
             (rs, i) -> new MerchSimilarityEntry(

@@ -13,7 +13,8 @@ class RateLimiterServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RateLimiterService();
+        service = new RateLimiterService(new org.springframework.beans.factory.support.StaticListableBeanFactory()
+            .getBeanProvider(SharedRateLimitStore.class));
     }
 
     @Test

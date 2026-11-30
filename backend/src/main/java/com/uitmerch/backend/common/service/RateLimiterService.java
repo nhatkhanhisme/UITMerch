@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
  * In-memory sliding-window rate limiter.
@@ -16,8 +17,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class RateLimiterService {
+    private final SharedRateLimitStore sharedStore;
+    @Value("${app.rate-limit.shared:true}")
+    private boolean shared;
 
     private final ConcurrentHashMap<String, Deque<Instant>> windowMap = new ConcurrentHashMap<>();
+
+    public RateLimiterService(org.springframework.beans.factory.ObjectProvider<SharedRateLimitStore> sharedStore) {
+        this.sharedStore = sharedStore.getIfAvailable();
+    }
 
     /**
      * Returns true if the caller is within the allowed rate, false if the limit is exceeded.
@@ -27,6 +35,10 @@ public class RateLimiterService {
      * @param window      Rolling time window
      */
     public boolean isAllowed(String key, int maxAttempts, Duration window) {
+        if (shared) {
+            if (sharedStore==null) throw new IllegalStateException("Shared rate limiter is required.");
+            return sharedStore.allowed(key,maxAttempts,window);
+        }
         Instant now = Instant.now();
         Instant cutoff = now.minus(window);
 
@@ -45,6 +57,7 @@ public class RateLimiterService {
 
     @Scheduled(fixedRate = 3_600_000)
     public void evictStale() {
+        if (shared) { sharedStore.purge(); return; }
         Instant cutoff = Instant.now().minusSeconds(3600);
         windowMap.entrySet().removeIf(entry -> {
             synchronized (entry.getValue()) {

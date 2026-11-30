@@ -2,8 +2,7 @@ package com.uitmerch.backend.notification.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -16,23 +15,38 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import com.uitmerch.backend.auth.repository.AuthSessionRepository;
+import com.uitmerch.backend.auth.repository.UserRepository;
+import java.time.Instant;
+import org.springframework.dao.DataAccessException;
 
+@Slf4j
 @Component
 public class SseEmitterManager {
-
-    private static final Logger log = LoggerFactory.getLogger(SseEmitterManager.class);
     private static final long SSE_TIMEOUT_MS = 30 * 60 * 1_000L;
 
     private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<SseEmitter>> emitters = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper;
+    private final UserRepository users;
+    private final AuthSessionRepository sessions;
+    private final ConcurrentHashMap<SseEmitter, StreamCredential> credentials = new ConcurrentHashMap<>();
+    private record StreamCredential(UUID sessionId, long authVersion, Instant expiresAt) {}
 
-    public SseEmitterManager(ObjectMapper objectMapper) {
+    public SseEmitterManager(ObjectMapper objectMapper, UserRepository users,
+        AuthSessionRepository sessions) {
         this.objectMapper = objectMapper;
+        this.users = users;
+        this.sessions = sessions;
     }
 
-    public SseEmitter add(UUID userId) {
+    public SseEmitter add(UUID userId, String sessionId, long authVersion, Instant expiresAt) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
-        emitters.computeIfAbsent(userId, k -> new CopyOnWriteArrayList<>()).add(emitter);
+        credentials.put(emitter, new StreamCredential(UUID.fromString(sessionId), authVersion, expiresAt));
+        emitters.compute(userId, (id, list) -> {
+            if (list == null) list = new CopyOnWriteArrayList<>();
+            list.add(emitter);
+            return list;
+        });
 
         Runnable cleanup = () -> remove(userId, emitter);
         emitter.onCompletion(cleanup);
@@ -79,6 +93,11 @@ public class SseEmitterManager {
         List<SseEmitter> dead = new ArrayList<>();
         for (SseEmitter emitter : userEmitters) {
             try {
+                if (!isAuthorized(userId, emitter)) {
+                    emitter.complete();
+                    dead.add(emitter);
+                    continue;
+                }
                 emitter.send(SseEmitter.event().name("notification").data(json));
             } catch (IOException e) {
                 dead.add(emitter);
@@ -90,29 +109,45 @@ public class SseEmitterManager {
     @Scheduled(fixedDelay = 25_000)
     public void sendHeartbeat() {
         if (emitters.isEmpty()) return;
-        List<UUID> deadUsers = new ArrayList<>();
         emitters.forEach((userId, userEmitters) -> {
             List<SseEmitter> dead = new ArrayList<>();
             for (SseEmitter emitter : userEmitters) {
                 try {
+                    if (!isAuthorized(userId, emitter)) {
+                        emitter.complete();
+                        dead.add(emitter);
+                        continue;
+                    }
                     emitter.send(SseEmitter.event().comment("heartbeat"));
                 } catch (IOException e) {
                     dead.add(emitter);
                 }
             }
             dead.forEach(e -> remove(userId, e));
-            if (userEmitters.isEmpty()) deadUsers.add(userId);
         });
-        deadUsers.forEach(emitters::remove);
+    }
+
+    private boolean isAuthorized(UUID userId, SseEmitter emitter) {
+        StreamCredential credential = credentials.get(emitter);
+        if (credential == null || !credential.expiresAt().isAfter(Instant.now())) return false;
+        try {
+            var user = users.findById(userId);
+            var session = sessions.findById(credential.sessionId());
+            return user.isPresent() && user.get().isActive() && user.get().isVerified()
+                && user.get().getAuthVersion() == credential.authVersion()
+                && session.isPresent() && session.get().getUserId().equals(userId)
+                && session.get().getRevokedAt() == null && session.get().getExpiresAt().isAfter(Instant.now());
+        } catch (DataAccessException e) {
+            log.warn("Closing notification stream after authentication storage failure");
+            return false;
+        }
     }
 
     private void remove(UUID userId, SseEmitter emitter) {
-        CopyOnWriteArrayList<SseEmitter> list = emitters.get(userId);
-        if (list != null) {
+        credentials.remove(emitter);
+        emitters.computeIfPresent(userId, (id, list) -> {
             list.remove(emitter);
-            if (list.isEmpty()) {
-                emitters.remove(userId, list);
-            }
-        }
+            return list.isEmpty() ? null : list;
+        });
     }
 }

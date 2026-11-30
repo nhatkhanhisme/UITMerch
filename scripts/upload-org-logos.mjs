@@ -5,7 +5,7 @@
  * Chạy một lần từ máy có kết nối internet:
  *   cd scripts && npm init -y && npm install @aws-sdk/client-s3 && node upload-org-logos.mjs
  *
- * Credentials đọc từ backend/.env tự động.
+ * Credentials lấy từ biến môi trường SUPABASE_* của process; không tự đọc file env.
  */
 
 import { S3Client, PutObjectCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
@@ -14,13 +14,7 @@ import { extname, resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const __dir   = dirname(fileURLToPath(import.meta.url));
-const envPath = resolve(__dir, "../backend/.env");
-const env     = Object.fromEntries(
-  readFileSync(envPath, "utf8")
-    .split("\n")
-    .filter(l => l.includes("=") && !l.startsWith("#"))
-    .map(l => { const i = l.indexOf("="); return [l.slice(0, i).trim(), l.slice(i + 1).trim()]; })
-);
+const env = process.env;
 
 const ENDPOINT = env["SUPABASE_STORAGE_ENDPOINT"];
 const REGION   = env["SUPABASE_STORAGE_REGION"];
@@ -28,6 +22,11 @@ const ACCESS   = env["SUPABASE_STORAGE_S3_ACCESS_KEY_ID"];
 const SECRET   = env["SUPABASE_STORAGE_S3_SECRET_KEY"];
 const PROJECT  = env["SUPABASE_PROJECT_URL"];
 const BUCKET   = "org-assets";
+
+if ([ENDPOINT, REGION, ACCESS, SECRET, PROJECT].some(value => !value?.trim())) {
+  throw new Error("Set SUPABASE_STORAGE_ENDPOINT, SUPABASE_STORAGE_REGION, " +
+    "SUPABASE_STORAGE_S3_ACCESS_KEY_ID, SUPABASE_STORAGE_S3_SECRET_KEY and SUPABASE_PROJECT_URL in the process environment.");
+}
 
 const BASE = resolve(__dir, "../backend/src/main/resources/data/[IMAGE] UIT DATA INFO");
 

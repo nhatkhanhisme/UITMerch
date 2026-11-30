@@ -1,12 +1,9 @@
 package com.uitmerch.backend.order.dto;
 
-import com.uitmerch.backend.common.model.OrderStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
 import jakarta.validation.constraints.NotNull;
-import lombok.Data;
 
-@Data
-public class UpdateOrderStatusRequest {
-
+public record UpdateOrderStatusRequest(
     @NotNull(message = "Status is required")
-    private OrderStatus status;
-}
+    OrderStatus status
+) {}

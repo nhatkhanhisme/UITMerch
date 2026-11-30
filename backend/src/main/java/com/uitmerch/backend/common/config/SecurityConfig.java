@@ -1,6 +1,6 @@
 package com.uitmerch.backend.common.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -41,21 +41,22 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
-    @Autowired
-    private Environment environment;
+    private final Environment environment;
 
     @Value("${app.cors.allowed-origins:https://uitmerch.vercel.app, http://localhost:3000,http://localhost:5173}")
     private String allowedOrigins;
 
-    @Value("${springdoc.swagger-ui.enabled:true}")
+    @Value("${springdoc.swagger-ui.enabled:false}")
     private boolean swaggerEnabled;
 
     public SecurityConfig(
         JwtAuthenticationFilter jwtAuthenticationFilter,
-        JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint
+        JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+        Environment environment
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
+        this.environment = environment;
     }
     
     /**
@@ -71,10 +72,10 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(origin -> !origin.isEmpty()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Requested-With"));
-        configuration.setExposedHeaders(List.of("Authorization"));
+        configuration.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Requested-With", "X-Guest-Tracking", "X-CSRF-TOKEN"));
+        configuration.setExposedHeaders(List.of("Authorization", "X-Trace-Id"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
@@ -83,25 +84,7 @@ public class SecurityConfig {
         return source;
     }
     
-    /**
-     * Main security filter chain configuration.
-     * 
-     * PUBLIC ENDPOINTS:
-     * - POST /api/v1/auth/register (FR01)
-     * - POST /api/v1/auth/login (FR02)
-     * - GET /api/v1/public/merch (FR03)
-     * - GET /swagger-ui/** (documentation)
-     * - GET /v3/api-docs/** (OpenAPI)
-     * 
-     * PROTECTED ENDPOINTS:
-     * - /api/v1/customer/** (requires ROLE_CUSTOMER)
-     * - /api/v1/organizer/** (requires ROLE_ORGANIZER)
-     * - /api/v1/admin/** (requires ROLE_ADMIN)
-     * 
-     * @param http HTTP security builder
-     * @return SecurityFilterChain bean
-     * @throws Exception if configuration fails
-     */
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
@@ -114,12 +97,22 @@ public class SecurityConfig {
             // Enable CORS for local frontend development
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             
+            .headers(headers -> headers
+                .referrerPolicy(policy -> policy.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                .contentSecurityPolicy(policy -> policy.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'").reportOnly()))
+
             // Define authorization rules
             .authorizeHttpRequests(authz -> {
-                authz.requestMatchers("/").permitAll()
+                // Let the servlet container render errors without replacing the
+                // original response with an authentication failure.
+                authz.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                    .requestMatchers("/").permitAll()
                     .requestMatchers("/api/v1/auth/**").permitAll()
                     .requestMatchers("/api/v1/public/**").permitAll()
-                    .requestMatchers("/api/v1/categories/**").permitAll();
+                    .requestMatchers("/api/v1/categories/**").permitAll()
+                    // Actuator is framework-owned and has no app controller on
+                    // which to put @PreAuthorize. Keep operator data ADMIN-only.
+                    .requestMatchers("/actuator/**").hasRole("ADMIN");
 
                 // Swagger UI — only opened when explicitly enabled (SWAGGER_ENABLED=true)
                 if (swaggerEnabled) {
@@ -127,7 +120,8 @@ public class SecurityConfig {
                 }
 
                 // Dev OTP endpoint — only opened on dev or docker profiles
-                if (environment.acceptsProfiles(Profiles.of("dev", "docker"))) {
+                if (environment.acceptsProfiles(Profiles.of("local", "docker"))
+                        && environment.getProperty("app.dev.otp-endpoint", Boolean.class, false)) {
                     authz.requestMatchers("/api/v1/dev/**").permitAll();
                 }
 

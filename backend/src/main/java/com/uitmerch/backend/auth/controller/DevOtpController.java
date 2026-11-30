@@ -5,7 +5,7 @@ import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.OtpTokenRepository;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.ApiResponse;
 import jakarta.validation.constraints.Email;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -18,11 +18,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Optional;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @RestController
 @RequestMapping("/api/v1/dev")
 @RequiredArgsConstructor
-@Profile("dev | docker")
+@Profile("local | docker | test")
+@ConditionalOnProperty(name = "app.dev.otp-endpoint", havingValue = "true")
 public class DevOtpController {
 
     private final UserRepository userRepository;

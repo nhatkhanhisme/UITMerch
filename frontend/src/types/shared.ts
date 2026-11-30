@@ -109,6 +109,7 @@ export type OrganizationResponse = {
   coverUrl?: string;
   status: string;
   totalMerch?: number;
+  followerCount?: number;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -153,6 +154,7 @@ export type OrderResponse = {
   guestName?: string;
   guestEmail?: string;
   guestPhone?: string;
+  guestAddress?: string;
   totalAmount: number;
   status: string;
   paymentMethod: string;
@@ -199,6 +201,9 @@ export type NotificationResponse = {
   type: string;
   isRead: boolean;
   relatedOrderId?: string;
+  relatedMerchId?: string;
+  relatedOrgId?: string;
+  relatedEventId?: string;
   createdAt?: string;
 };
 
@@ -208,9 +213,11 @@ export type GuestOrderItemRequest = {
 };
 
 export type GuestOrderRequest = {
+  guestCheckoutToken?: string;
   items: GuestOrderItemRequest[];
   guestName: string;
   guestPhone: string;
+  guestAddress?: string;
   guestEmail?: string;
   note?: string;
 };
@@ -440,6 +447,7 @@ export function mapOrgToMockOrganization(
     shortName: shortName,
     category: existingMock?.category || "Cộng đồng",
     memberCount: existingMock?.memberCount || 50,
+    followerCount: org.followerCount ?? 0,
     logo: fallbackLogo,
     description:
       org.description ||

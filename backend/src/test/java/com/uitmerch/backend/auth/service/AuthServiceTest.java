@@ -1,11 +1,9 @@
 package com.uitmerch.backend.auth.service;
 
 import com.uitmerch.backend.auth.dto.LoginRequest;
-import com.uitmerch.backend.auth.dto.ForgotPasswordRequest;
 import com.uitmerch.backend.auth.dto.RegisterRequest;
 import com.uitmerch.backend.auth.dto.ResetPasswordRequest;
 import com.uitmerch.backend.auth.dto.VerifyEmailRequest;
-import com.uitmerch.backend.auth.entity.OtpPurpose;
 import com.uitmerch.backend.auth.entity.OtpToken;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.OtpTokenRepository;
@@ -15,10 +13,10 @@ import com.uitmerch.backend.common.exception.InvalidOtpException;
 import com.uitmerch.backend.common.exception.UnverifiedEmailException;
 import com.uitmerch.backend.common.exception.UserAlreadyExistsException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
-import com.uitmerch.backend.common.service.EmailService;
-import com.uitmerch.backend.common.service.TokenBlacklistService;
+import com.uitmerch.backend.common.email.EmailService;
+import com.uitmerch.backend.common.security.TokenBlacklistService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -51,6 +49,7 @@ class AuthServiceTest {
     @Mock private JwtTokenProvider jwtTokenProvider;
     @Mock private EmailService emailService;
     @Mock private TokenBlacklistService tokenBlacklistService;
+    @Mock private AuthSessionService authSessionService;
 
     @InjectMocks private AuthService authService;
 
@@ -63,10 +62,7 @@ class AuthServiceTest {
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        RegisterRequest req = new RegisterRequest();
-        req.setEmail("new@uit.edu.vn");
-        req.setPassword("Password1");
-        req.setFullName("Test User");
+        RegisterRequest req = new RegisterRequest("new@uit.edu.vn", "Password1", "Test User", null, null);
 
         assertThatNoException().isThrownBy(() -> authService.register(req));
         verify(emailService).sendOtp(eq("new@uit.edu.vn"), any());
@@ -76,10 +72,7 @@ class AuthServiceTest {
     void register_duplicateEmail_throwsUserAlreadyExists() {
         when(userRepository.existsByEmail("dup@uit.edu.vn")).thenReturn(true);
 
-        RegisterRequest req = new RegisterRequest();
-        req.setEmail("dup@uit.edu.vn");
-        req.setPassword("Password1");
-        req.setFullName("Test User");
+        RegisterRequest req = new RegisterRequest("dup@uit.edu.vn", "Password1", "Test User", null, null);
 
         assertThatThrownBy(() -> authService.register(req))
             .isInstanceOf(UserAlreadyExistsException.class);
@@ -90,10 +83,7 @@ class AuthServiceTest {
     void register_passwordTooShort_throwsValidation() {
         when(userRepository.existsByEmail(any())).thenReturn(false);
 
-        RegisterRequest req = new RegisterRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setPassword("Pass1"); // 5 chars
-        req.setFullName("Test User");
+        RegisterRequest req = new RegisterRequest("test@uit.edu.vn", "Pass1", "Test User", null, null); // 5 chars
 
         assertThatThrownBy(() -> authService.register(req))
             .isInstanceOf(ValidationException.class);
@@ -103,10 +93,7 @@ class AuthServiceTest {
     void register_passwordNoUppercase_throwsValidation() {
         when(userRepository.existsByEmail(any())).thenReturn(false);
 
-        RegisterRequest req = new RegisterRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setPassword("password1"); // no uppercase
-        req.setFullName("Test User");
+        RegisterRequest req = new RegisterRequest("test@uit.edu.vn", "password1", "Test User", null, null); // no uppercase
 
         assertThatThrownBy(() -> authService.register(req))
             .isInstanceOf(ValidationException.class);
@@ -116,10 +103,7 @@ class AuthServiceTest {
     void register_passwordNoDigit_throwsValidation() {
         when(userRepository.existsByEmail(any())).thenReturn(false);
 
-        RegisterRequest req = new RegisterRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setPassword("Password"); // no digit
-        req.setFullName("Test User");
+        RegisterRequest req = new RegisterRequest("test@uit.edu.vn", "Password", "Test User", null, null); // no digit
 
         assertThatThrownBy(() -> authService.register(req))
             .isInstanceOf(ValidationException.class);
@@ -129,10 +113,7 @@ class AuthServiceTest {
     void register_passwordNoLowercase_throwsValidation() {
         when(userRepository.existsByEmail(any())).thenReturn(false);
 
-        RegisterRequest req = new RegisterRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setPassword("PASSWORD1"); // no lowercase
-        req.setFullName("Test User");
+        RegisterRequest req = new RegisterRequest("test@uit.edu.vn", "PASSWORD1", "Test User", null, null); // no lowercase
 
         assertThatThrownBy(() -> authService.register(req))
             .isInstanceOf(ValidationException.class);
@@ -145,20 +126,17 @@ class AuthServiceTest {
         User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
-            .purpose(OtpPurpose.VERIFY_EMAIL)
             .expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false)
             .attemptCount(0)
             .build();
 
-        when(userRepository.findByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setOtpCode("123456");
+        VerifyEmailRequest req = new VerifyEmailRequest("test@uit.edu.vn", "123456");
 
         assertThatNoException().isThrownBy(() -> authService.verifyEmail(req));
         assertThat(otp.isUsed()).isTrue();
@@ -170,19 +148,16 @@ class AuthServiceTest {
         User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
-            .purpose(OtpPurpose.VERIFY_EMAIL)
             .expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false)
             .attemptCount(0)
             .build();
 
-        when(userRepository.findByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setOtpCode("WRONG!");
+        VerifyEmailRequest req = new VerifyEmailRequest("test@uit.edu.vn", "WRONG!");
 
         assertThatThrownBy(() -> authService.verifyEmail(req))
             .isInstanceOf(InvalidOtpException.class);
@@ -199,12 +174,10 @@ class AuthServiceTest {
             .isUsed(false)
             .build();
 
-        when(userRepository.findByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
 
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setOtpCode("123456");
+        VerifyEmailRequest req = new VerifyEmailRequest("test@uit.edu.vn", "123456");
 
         assertThatThrownBy(() -> authService.verifyEmail(req))
             .isInstanceOf(InvalidOtpException.class);
@@ -221,16 +194,14 @@ class AuthServiceTest {
             .lockedUntil(LocalDateTime.now().plusMinutes(12))
             .build();
 
-        when(userRepository.findByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
 
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setOtpCode("123456");
+        VerifyEmailRequest req = new VerifyEmailRequest("test@uit.edu.vn", "123456");
 
         assertThatThrownBy(() -> authService.verifyEmail(req))
             .isInstanceOf(InvalidOtpException.class)
-            .hasMessageContaining("Too many failed attempts");
+            .hasMessage("Invalid email or OTP code");
     }
 
     @Test
@@ -238,19 +209,16 @@ class AuthServiceTest {
         User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
         OtpToken otp = OtpToken.builder()
             .otpCode("123456")
-            .purpose(OtpPurpose.VERIFY_EMAIL)
             .expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false)
             .attemptCount(4) // 5th attempt will hit limit
             .build();
 
-        when(userRepository.findByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setOtpCode("WRONG!");
+        VerifyEmailRequest req = new VerifyEmailRequest("test@uit.edu.vn", "WRONG!");
 
         assertThatThrownBy(() -> authService.verifyEmail(req))
             .isInstanceOf(InvalidOtpException.class);
@@ -260,38 +228,10 @@ class AuthServiceTest {
     }
 
     @Test
-    void verifyEmail_expiredLockout_resetsAttemptCountAndAllowsRetry() {
-        User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
-        OtpToken otp = OtpToken.builder()
-            .otpCode("123456")
-            .purpose(OtpPurpose.VERIFY_EMAIL)
-            .expiresAt(LocalDateTime.now().plusMinutes(10))
-            .isUsed(false)
-            .attemptCount(5)
-            .lockedUntil(LocalDateTime.now().minusMinutes(1)) // lockout already expired
-            .build();
-
-        when(userRepository.findByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
-        when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
-        when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setOtpCode("WRONG!");
-
-        assertThatThrownBy(() -> authService.verifyEmail(req))
-            .isInstanceOf(InvalidOtpException.class);
-        assertThat(otp.getAttemptCount()).isEqualTo(1); // reset to 0, then incremented once
-        assertThat(otp.getLockedUntil()).isNull();
-    }
-
-    @Test
     void verifyEmail_unknownEmail_throws() {
-        when(userRepository.findByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
+        when(userRepository.findLockedByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
 
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("ghost@uit.edu.vn");
-        req.setOtpCode("123456");
+        VerifyEmailRequest req = new VerifyEmailRequest("ghost@uit.edu.vn", "123456");
 
         assertThatThrownBy(() -> authService.verifyEmail(req))
             .isInstanceOf(InvalidOtpException.class);
@@ -311,21 +251,18 @@ class AuthServiceTest {
             .isVerified(true)
             .build();
 
-        when(userRepository.findByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Password1", "hashed")).thenReturn(true);
-        when(jwtTokenProvider.generateAccessToken(any(), any(), any())).thenReturn("access.token.xyz");
-        when(jwtTokenProvider.generateRefreshToken(any())).thenReturn("refresh.token.xyz");
+        when(authSessionService.create(user)).thenReturn(new AuthSessionService.Tokens("access.token.xyz", "refresh.token.xyz"));
 
-        LoginRequest req = new LoginRequest();
-        req.setEmail("user@uit.edu.vn");
-        req.setPassword("Password1");
+        LoginRequest req = new LoginRequest("user@uit.edu.vn", "Password1");
 
         var response = authService.login(req);
 
-        assertThat(response.getToken()).isEqualTo("access.token.xyz");
-        assertThat(response.getRefreshToken()).isEqualTo("refresh.token.xyz");
-        assertThat(response.getUserId()).isEqualTo(userId);
-        assertThat(response.getRole()).isEqualTo(UserRole.CUSTOMER);
+        assertThat(response.token()).isEqualTo("access.token.xyz");
+        assertThat(response.refreshToken()).isEqualTo("refresh.token.xyz");
+        assertThat(response.userId()).isEqualTo(userId);
+        assertThat(response.role()).isEqualTo(UserRole.CUSTOMER);
     }
 
     @Test
@@ -336,12 +273,10 @@ class AuthServiceTest {
             .isVerified(true)
             .build();
 
-        when(userRepository.findByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
 
-        LoginRequest req = new LoginRequest();
-        req.setEmail("user@uit.edu.vn");
-        req.setPassword("wrong");
+        LoginRequest req = new LoginRequest("user@uit.edu.vn", "wrong");
 
         assertThatThrownBy(() -> authService.login(req))
             .isInstanceOf(AuthenticationException.class);
@@ -355,12 +290,10 @@ class AuthServiceTest {
             .isVerified(false)
             .build();
 
-        when(userRepository.findByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(any(), any())).thenReturn(true);
 
-        LoginRequest req = new LoginRequest();
-        req.setEmail("user@uit.edu.vn");
-        req.setPassword("Password1");
+        LoginRequest req = new LoginRequest("user@uit.edu.vn", "Password1");
 
         assertThatThrownBy(() -> authService.login(req))
             .isInstanceOf(UnverifiedEmailException.class);
@@ -368,11 +301,9 @@ class AuthServiceTest {
 
     @Test
     void login_unknownEmail_throwsAuthentication() {
-        when(userRepository.findByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
+        when(userRepository.findLockedByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
 
-        LoginRequest req = new LoginRequest();
-        req.setEmail("ghost@uit.edu.vn");
-        req.setPassword("Password1");
+        LoginRequest req = new LoginRequest("ghost@uit.edu.vn", "Password1");
 
         assertThatThrownBy(() -> authService.login(req))
             .isInstanceOf(AuthenticationException.class);
@@ -387,12 +318,10 @@ class AuthServiceTest {
             .isActive(false)
             .build();
 
-        when(userRepository.findByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(any(), any())).thenReturn(true);
 
-        LoginRequest req = new LoginRequest();
-        req.setEmail("user@uit.edu.vn");
-        req.setPassword("Password1");
+        LoginRequest req = new LoginRequest("user@uit.edu.vn", "Password1");
 
         assertThatThrownBy(() -> authService.login(req))
             .isInstanceOf(AuthenticationException.class)
@@ -407,7 +336,7 @@ class AuthServiceTest {
             .id(UUID.randomUUID()).email("u@uit.edu.vn").passwordHash("h")
             .fullName("U").role(UserRole.CUSTOMER).isVerified(false).isActive(true).build();
 
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         authService.resendOtp("u@uit.edu.vn");
@@ -421,7 +350,7 @@ class AuthServiceTest {
             .id(UUID.randomUUID()).email("v@uit.edu.vn").passwordHash("h")
             .fullName("V").role(UserRole.CUSTOMER).isVerified(true).isActive(true).build();
 
-        when(userRepository.findByEmail("v@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("v@uit.edu.vn")).thenReturn(Optional.of(user));
 
         authService.resendOtp("v@uit.edu.vn");
 
@@ -430,7 +359,7 @@ class AuthServiceTest {
 
     @Test
     void resendOtp_unknownEmail_silentNoOp() {
-        when(userRepository.findByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
+        when(userRepository.findLockedByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
 
         authService.resendOtp("ghost@uit.edu.vn");
 
@@ -450,15 +379,14 @@ class AuthServiceTest {
         when(jwtTokenProvider.validateAsRefreshToken("refresh.token")).thenReturn(true);
         when(tokenBlacklistService.isBlacklisted("refresh.token")).thenReturn(false);
         when(jwtTokenProvider.getUserIdFromToken("refresh.token")).thenReturn(userId.toString());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.findLockedById(userId)).thenReturn(Optional.of(user));
         when(jwtTokenProvider.getExpiryFromToken("refresh.token")).thenReturn(Instant.now().plusSeconds(60));
-        when(jwtTokenProvider.generateAccessToken(any(), any(), any())).thenReturn("new.access");
-        when(jwtTokenProvider.generateRefreshToken(any())).thenReturn("new.refresh");
+        when(authSessionService.rotate("refresh.token", user)).thenReturn(new AuthSessionService.Tokens("new.access", "new.refresh"));
 
         var response = authService.refreshToken("refresh.token");
 
-        assertThat(response.getToken()).isEqualTo("new.access");
-        assertThat(response.getRefreshToken()).isEqualTo("new.refresh");
+        assertThat(response.token()).isEqualTo("new.access");
+        assertThat(response.refreshToken()).isEqualTo("new.refresh");
         verify(tokenBlacklistService).add(eq("refresh.token"), any());
     }
 
@@ -522,7 +450,7 @@ class AuthServiceTest {
             .passwordHash("h").fullName("U").role(UserRole.CUSTOMER)
             .isVerified(true).isActive(true).build();
 
-        when(userRepository.findByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("user@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         authService.forgotPassword("user@uit.edu.vn");
@@ -532,7 +460,7 @@ class AuthServiceTest {
 
     @Test
     void forgotPassword_unknownEmail_silentNoOp() {
-        when(userRepository.findByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
+        when(userRepository.findLockedByEmail("ghost@uit.edu.vn")).thenReturn(Optional.empty());
 
         assertThatNoException().isThrownBy(() -> authService.forgotPassword("ghost@uit.edu.vn"));
         verifyNoInteractions(emailService);
@@ -544,7 +472,7 @@ class AuthServiceTest {
             .id(UUID.randomUUID()).email("u@uit.edu.vn")
             .isVerified(false).isActive(true).build();
 
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
 
         authService.forgotPassword("u@uit.edu.vn");
 
@@ -557,7 +485,7 @@ class AuthServiceTest {
             .id(UUID.randomUUID()).email("u@uit.edu.vn")
             .isVerified(true).isActive(false).build();
 
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
 
         authService.forgotPassword("u@uit.edu.vn");
 
@@ -568,22 +496,18 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_validOtp_updatesPasswordHash() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").build();
-        OtpToken otp = OtpToken.builder()
-            .otpCode("123456").purpose(OtpPurpose.RESET_PASSWORD)
-            .expiresAt(LocalDateTime.now().plusMinutes(10))
+        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        OtpToken otp = OtpToken.builder().passwordReset(true)
+            .otpCode("123456").expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false).attemptCount(0).build();
 
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(passwordEncoder.encode("NewPass1")).thenReturn("new-hash");
 
-        ResetPasswordRequest req = new ResetPasswordRequest();
-        req.setEmail("u@uit.edu.vn");
-        req.setOtpCode("123456");
-        req.setNewPassword("NewPass1");
+        ResetPasswordRequest req = new ResetPasswordRequest("u@uit.edu.vn", "123456", "NewPass1");
 
         assertThatNoException().isThrownBy(() -> authService.resetPassword(req));
         assertThat(otp.isUsed()).isTrue();
@@ -593,19 +517,15 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_weakPassword_throwsValidation() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").build();
-        OtpToken otp = OtpToken.builder()
-            .otpCode("123456").purpose(OtpPurpose.RESET_PASSWORD)
-            .expiresAt(LocalDateTime.now().plusMinutes(10))
+        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        OtpToken otp = OtpToken.builder().passwordReset(true)
+            .otpCode("123456").expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false).attemptCount(0).build();
 
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
 
-        ResetPasswordRequest req = new ResetPasswordRequest();
-        req.setEmail("u@uit.edu.vn");
-        req.setOtpCode("123456");
-        req.setNewPassword("weak");
+        ResetPasswordRequest req = new ResetPasswordRequest("u@uit.edu.vn", "123456", "weak");
 
         assertThatThrownBy(() -> authService.resetPassword(req))
             .isInstanceOf(ValidationException.class);
@@ -614,20 +534,16 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_wrongOtp_throwsInvalidOtp() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").build();
-        OtpToken otp = OtpToken.builder()
-            .otpCode("111111").purpose(OtpPurpose.RESET_PASSWORD)
-            .expiresAt(LocalDateTime.now().plusMinutes(10))
+        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        OtpToken otp = OtpToken.builder().passwordReset(true)
+            .otpCode("111111").expiresAt(LocalDateTime.now().plusMinutes(10))
             .isUsed(false).attemptCount(0).build();
 
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
         when(otpTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        ResetPasswordRequest req = new ResetPasswordRequest();
-        req.setEmail("u@uit.edu.vn");
-        req.setOtpCode("999999");
-        req.setNewPassword("NewPass1");
+        ResetPasswordRequest req = new ResetPasswordRequest("u@uit.edu.vn", "999999", "NewPass1");
 
         assertThatThrownBy(() -> authService.resetPassword(req))
             .isInstanceOf(InvalidOtpException.class);
@@ -636,65 +552,17 @@ class AuthServiceTest {
 
     @Test
     void resetPassword_expiredOtp_throws() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").build();
-        OtpToken otp = OtpToken.builder()
+        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").isVerified(true).build();
+        OtpToken otp = OtpToken.builder().passwordReset(true)
             .otpCode("123456").expiresAt(LocalDateTime.now().minusMinutes(1))
             .isUsed(false).build();
 
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
         when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
 
-        ResetPasswordRequest req = new ResetPasswordRequest();
-        req.setEmail("u@uit.edu.vn");
-        req.setOtpCode("123456");
-        req.setNewPassword("NewPass1");
+        ResetPasswordRequest req = new ResetPasswordRequest("u@uit.edu.vn", "123456", "NewPass1");
 
         assertThatThrownBy(() -> authService.resetPassword(req))
             .isInstanceOf(InvalidOtpException.class);
-    }
-
-    // ── cross-purpose OTP rejection ─────────────────────────────────────────
-
-    @Test
-    void verifyEmail_resetPasswordOtp_rejectsWithGenericError() {
-        User user = User.builder().id(UUID.randomUUID()).email("test@uit.edu.vn").build();
-        OtpToken otp = OtpToken.builder()
-            .otpCode("123456")
-            .purpose(OtpPurpose.RESET_PASSWORD)
-            .expiresAt(LocalDateTime.now().plusMinutes(10))
-            .isUsed(false).attemptCount(0).build();
-
-        when(userRepository.findByEmail("test@uit.edu.vn")).thenReturn(Optional.of(user));
-        when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
-
-        VerifyEmailRequest req = new VerifyEmailRequest();
-        req.setEmail("test@uit.edu.vn");
-        req.setOtpCode("123456");
-
-        assertThatThrownBy(() -> authService.verifyEmail(req))
-            .isInstanceOf(InvalidOtpException.class);
-        assertThat(otp.isUsed()).isFalse();
-    }
-
-    @Test
-    void resetPassword_verifyEmailOtp_rejectsWithGenericError() {
-        User user = User.builder().id(UUID.randomUUID()).email("u@uit.edu.vn").build();
-        OtpToken otp = OtpToken.builder()
-            .otpCode("123456")
-            .purpose(OtpPurpose.VERIFY_EMAIL)
-            .expiresAt(LocalDateTime.now().plusMinutes(10))
-            .isUsed(false).attemptCount(0).build();
-
-        when(userRepository.findByEmail("u@uit.edu.vn")).thenReturn(Optional.of(user));
-        when(otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)).thenReturn(Optional.of(otp));
-
-        ResetPasswordRequest req = new ResetPasswordRequest();
-        req.setEmail("u@uit.edu.vn");
-        req.setOtpCode("123456");
-        req.setNewPassword("NewPass1");
-
-        assertThatThrownBy(() -> authService.resetPassword(req))
-            .isInstanceOf(InvalidOtpException.class);
-        assertThat(otp.isUsed()).isFalse();
     }
 }

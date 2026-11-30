@@ -1,22 +1,16 @@
 package com.uitmerch.backend.order.dto;
 
-import lombok.Builder;
-import lombok.Data;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-@Data
-@Builder
-public class OrderItemResponse {
-
-    private UUID id;
-    private UUID orderId;
-    private UUID merchId;
-    private String merchName;
-    private BigDecimal unitPrice;
-    private int quantity;
-    private BigDecimal subtotal;
-    private LocalDateTime createdAt;
-}
+public record OrderItemResponse(
+    UUID id,
+    UUID orderId,
+    UUID merchId,
+    String merchName,
+    BigDecimal unitPrice,
+    int quantity,
+    BigDecimal subtotal,
+    LocalDateTime createdAt
+) {}

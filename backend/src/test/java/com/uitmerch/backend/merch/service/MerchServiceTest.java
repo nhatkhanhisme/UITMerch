@@ -2,20 +2,8 @@ package com.uitmerch.backend.merch.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
-import com.uitmerch.backend.merch.dto.CreateMerchRequest;
-import com.uitmerch.backend.merch.dto.MerchResponse;
-import com.uitmerch.backend.merch.dto.UpdateMerchRequest;
-import com.uitmerch.backend.merch.entity.Category;
-import com.uitmerch.backend.merch.entity.MerchItem;
-import com.uitmerch.backend.merch.repository.CategoryRepository;
-import com.uitmerch.backend.merch.repository.MerchImageRepository;
-import com.uitmerch.backend.merch.repository.MerchItemRepository;
-import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.dto.CreateMerchRequest;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.dto.UpdateMerchRequest;
@@ -58,6 +46,8 @@ class MerchServiceTest {
     @Mock private OrganizationService organizationService;
     @Mock private OrderItemRepository orderItemRepository;
     @Mock private MerchEmbeddingService merchEmbeddingService;
+    @Mock private com.uitmerch.backend.restock.RestockService restockService;
+    @Mock private com.uitmerch.backend.following.PublicationService publicationService;
 
     @InjectMocks private MerchService merchService;
 
@@ -92,14 +82,11 @@ class MerchServiceTest {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(activeOrg());
         when(merchItemRepository.save(any())).thenReturn(savedItem());
 
-        CreateMerchRequest req = new CreateMerchRequest();
-        req.setName("Test Merch");
-        req.setPrice(BigDecimal.valueOf(75_000));
-        req.setStock(10);
+        CreateMerchRequest req = new CreateMerchRequest("Test Merch", null, BigDecimal.valueOf(75_000), 10, null, null);
 
         MerchResponse response = merchService.createMerch(ownerId, orgId, req);
 
-        assertThat(response.getOrgId()).isEqualTo(orgId);
+        assertThat(response.orgId()).isEqualTo(orgId);
         verify(merchItemRepository).save(any());
     }
 
@@ -115,11 +102,7 @@ class MerchServiceTest {
         when(categoryRepository.findBySlug("shirt")).thenReturn(Optional.of(cat));
         when(merchItemRepository.save(any())).thenReturn(savedItem());
 
-        CreateMerchRequest req = new CreateMerchRequest();
-        req.setName("Test Merch");
-        req.setPrice(BigDecimal.valueOf(75_000));
-        req.setStock(10);
-        req.setCategorySlug("shirt");
+        CreateMerchRequest req = new CreateMerchRequest("Test Merch", null, BigDecimal.valueOf(75_000), 10, null, "shirt");
 
         MerchResponse response = merchService.createMerch(ownerId, orgId, req);
 
@@ -131,10 +114,7 @@ class MerchServiceTest {
     void createMerch_inactiveOrg_throwsValidation() {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(pendingOrg());
 
-        CreateMerchRequest req = new CreateMerchRequest();
-        req.setName("Test Merch");
-        req.setPrice(BigDecimal.valueOf(75_000));
-        req.setStock(10);
+        CreateMerchRequest req = new CreateMerchRequest("Test Merch", null, BigDecimal.valueOf(75_000), 10, null, null);
 
         assertThatThrownBy(() -> merchService.createMerch(ownerId, orgId, req))
             .isInstanceOf(ValidationException.class)
@@ -146,11 +126,7 @@ class MerchServiceTest {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(activeOrg());
         when(categoryRepository.findBySlug("unknown")).thenReturn(Optional.empty());
 
-        CreateMerchRequest req = new CreateMerchRequest();
-        req.setName("Test Merch");
-        req.setPrice(BigDecimal.valueOf(75_000));
-        req.setStock(10);
-        req.setCategorySlug("unknown");
+        CreateMerchRequest req = new CreateMerchRequest("Test Merch", null, BigDecimal.valueOf(75_000), 10, null, "unknown");
 
         assertThatThrownBy(() -> merchService.createMerch(ownerId, orgId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -161,10 +137,9 @@ class MerchServiceTest {
     @Test
     void updateMerch_publishWithInactiveOrg_throwsValidation() {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(pendingOrg());
-        when(merchItemRepository.findByIdAndOrgId(merchId, orgId)).thenReturn(Optional.of(savedItem()));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(savedItem()));
 
-        UpdateMerchRequest req = new UpdateMerchRequest();
-        req.setStatus(MerchItemStatus.PUBLISHED);
+        UpdateMerchRequest req = new UpdateMerchRequest(null, null, null, null, null, MerchItemStatus.PUBLISHED, null);
 
         assertThatThrownBy(() -> merchService.updateMerch(ownerId, orgId, merchId, req))
             .isInstanceOf(ValidationException.class)
@@ -175,12 +150,11 @@ class MerchServiceTest {
     void updateMerch_publishWithActiveOrg_succeeds() {
         MerchItem item = savedItem();
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(activeOrg());
-        when(merchItemRepository.findByIdAndOrgId(merchId, orgId)).thenReturn(Optional.of(item));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(item));
         when(merchItemRepository.save(any())).thenReturn(item);
         when(merchImageRepository.findByMerchIdOrderByPosition(any())).thenReturn(Collections.emptyList());
 
-        UpdateMerchRequest req = new UpdateMerchRequest();
-        req.setStatus(MerchItemStatus.PUBLISHED);
+        UpdateMerchRequest req = new UpdateMerchRequest(null, null, null, null, null, MerchItemStatus.PUBLISHED, null);
 
         MerchResponse response = merchService.updateMerch(ownerId, orgId, merchId, req);
 
@@ -192,12 +166,11 @@ class MerchServiceTest {
     void updateMerch_partialUpdate_onlyModifiesProvidedFields() {
         MerchItem item = savedItem();
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(activeOrg());
-        when(merchItemRepository.findByIdAndOrgId(merchId, orgId)).thenReturn(Optional.of(item));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(item));
         when(merchItemRepository.save(any())).thenReturn(item);
         when(merchImageRepository.findByMerchIdOrderByPosition(any())).thenReturn(Collections.emptyList());
 
-        UpdateMerchRequest req = new UpdateMerchRequest();
-        req.setName("New Name");
+        UpdateMerchRequest req = new UpdateMerchRequest("New Name", null, null, null, null, null, null);
         // price and stock not set — should remain unchanged
 
         merchService.updateMerch(ownerId, orgId, merchId, req);
@@ -209,10 +182,9 @@ class MerchServiceTest {
     @Test
     void updateMerch_itemNotOwned_throwsResourceNotFound() {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(activeOrg());
-        when(merchItemRepository.findByIdAndOrgId(merchId, orgId)).thenReturn(Optional.empty());
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.empty());
 
-        UpdateMerchRequest req = new UpdateMerchRequest();
-        req.setName("New Name");
+        UpdateMerchRequest req = new UpdateMerchRequest("New Name", null, null, null, null, null, null);
 
         assertThatThrownBy(() -> merchService.updateMerch(ownerId, orgId, merchId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -224,7 +196,7 @@ class MerchServiceTest {
     void deleteMerch_success_archivesItem() {
         MerchItem item = savedItem();
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(activeOrg());
-        when(merchItemRepository.findByIdAndOrgId(merchId, orgId)).thenReturn(Optional.of(item));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(item));
         when(merchItemRepository.save(any())).thenReturn(item);
 
         merchService.deleteMerch(ownerId, orgId, merchId);
@@ -236,7 +208,7 @@ class MerchServiceTest {
     @Test
     void deleteMerch_itemNotOwned_throwsResourceNotFound() {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(activeOrg());
-        when(merchItemRepository.findByIdAndOrgId(merchId, orgId)).thenReturn(Optional.empty());
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> merchService.deleteMerch(ownerId, orgId, merchId))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -249,17 +221,17 @@ class MerchServiceTest {
         MerchItem item = savedItem();
         item.setStatus(MerchItemStatus.PUBLISHED);
 
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(item));
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(item));
         when(merchImageRepository.findByMerchIdOrderByPosition(any())).thenReturn(Collections.emptyList());
 
         MerchResponse response = merchService.getPublishedMerch(merchId);
 
-        assertThat(response.getId()).isEqualTo(merchId);
+        assertThat(response.id()).isEqualTo(merchId);
     }
 
     @Test
     void getPublishedMerch_draftItem_throwsResourceNotFound() {
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(savedItem())); // DRAFT status
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of()); // SQL excludes drafts
 
         assertThatThrownBy(() -> merchService.getPublishedMerch(merchId))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -267,7 +239,7 @@ class MerchServiceTest {
 
     @Test
     void getPublishedMerch_notFound_throwsResourceNotFound() {
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.empty());
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of());
 
         assertThatThrownBy(() -> merchService.getPublishedMerch(merchId))
             .isInstanceOf(ResourceNotFoundException.class);

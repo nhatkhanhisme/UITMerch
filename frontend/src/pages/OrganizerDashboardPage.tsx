@@ -1,5 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { AnalyticsPanel } from "../features/Analytics";
+import { CampaignManagement, CampaignOrderNotice } from "../features/Campaigns";
+import { PickupScanner, OrderHistoryPanel } from "../features/Pickup";
+import { PickupScheduleOrders } from "../features/PickupScheduleOrders";
+import { getCampaignOrderContext } from "../api/campaigns";
+import { useEffect, useState } from "react";
+import { AmbientBackgroundGradients } from "../components/home/AmbientBackgroundGradients";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/auth";
 import { cacheDelete, cacheKey } from "../lib/sessionCache";
 import {
@@ -25,10 +31,8 @@ import {
 } from "../api/organization";
 import {
   cancelOrgOrder,
-  checkInOrder,
   createPickupSchedule,
   getOrgOrders,
-  getPickupScheduleOrders,
   getPickupSchedules,
   updateOrgOrderStatus,
 } from "../api/order";
@@ -45,12 +49,6 @@ import type {
   PickupScheduleResponse,
 } from "../types/shared";
 
-const ShaderBackground = lazy(() =>
-  import("../components/ui/ShaderBackground").then((m) => ({
-    default: m.ShaderBackground,
-  })),
-);
-
 const currencyFormatter = new Intl.NumberFormat("vi-VN", {
   currency: "VND",
   style: "currency",
@@ -64,7 +62,7 @@ function formatDate(d?: string) {
   return new Date(d).toLocaleDateString("vi-VN");
 }
 
-type Tab = "merch" | "events" | "orders" | "pickup" | "profile";
+type Tab = "merch" | "events" | "orders" | "pickup" | "profile" | "analytics" | "campaigns" | "scanner";
 
 // Only non-cancel transitions here; cancel uses dedicated modal
 const ORDER_STATUS_TRANSITIONS: Record<string, string[]> = {
@@ -226,13 +224,19 @@ function MerchTab({ orgId }: { orgId: string }) {
     setForm(f => {
       const current = parseFloat(f.price) || 0;
       const next = Math.max(0, current + delta);
-      return { ...f, price: next === 0 ? "" : String(next) };
+      return { ...f, price: String(next) };
     });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
+    const price = Number(form.price);
+    const stock = Number(form.stock);
+    if (!form.price.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0) {
+      toast.error("Nhập giá từ 0đ và số lượng tồn kho là số nguyên không âm.");
+      return;
+    }
     setIsSubmitting(true);
     // The select stores the category UUID; backend expects the slug.
     const categorySlug = form.categoryId
@@ -243,19 +247,19 @@ function MerchTab({ orgId }: { orgId: string }) {
         await updateMerch(orgId, editingItem.id, {
           name: form.name.trim(),
           description: form.description.trim() || undefined,
-          price: form.price ? parseFloat(form.price) : undefined,
-          stock: parseInt(form.stock, 10),
+          price,
+          stock,
           status: form.status,
           categorySlug,
-          imageUrls: form.imageUrls.length > 0 ? form.imageUrls : undefined,
+          imageUrls: form.imageUrls,
         });
         toast.success("Đã cập nhật vật phẩm.");
       } else {
         await createMerch(orgId, {
           name: form.name.trim(),
           description: form.description.trim() || undefined,
-          price: form.price ? parseFloat(form.price) : undefined,
-          stock: parseInt(form.stock, 10),
+          price,
+          stock,
           categorySlug,
           imageUrls: form.imageUrls.length > 0 ? form.imageUrls : undefined,
         });
@@ -298,7 +302,7 @@ function MerchTab({ orgId }: { orgId: string }) {
       </div>
 
       {showForm && (
-        <form className="rounded-panel border border-aqua/50 bg-white/60 p-6 shadow-glass backdrop-blur-xl space-y-4" onSubmit={handleSubmit}>
+        <form className="organizer-edit-form space-y-5" onSubmit={handleSubmit}>
           <h3 className="font-fredoka text-lg font-bold text-black-blue">
             {editingItem ? "Chỉnh sửa vật phẩm" : "Thêm vật phẩm mới"}
           </h3>
@@ -313,11 +317,14 @@ function MerchTab({ orgId }: { orgId: string }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-ink/70 mb-1">Giá (VND)</label>
+              <label htmlFor="merch-price" className="block text-sm font-semibold text-slate mb-2">Giá bán (VNĐ) *</label>
               <div className="flex items-center gap-1">
                 <button className="size-9 rounded-xl border border-white/70 bg-white/50 text-lg font-bold text-black-blue hover:bg-white/80 transition flex-none" onClick={() => adjustPrice(-1000)} type="button">−</button>
                 <input
-                  className="flex-1 rounded-xl border border-white/70 bg-white/50 px-3 py-2 text-sm text-black-blue focus:outline-aqua text-center"
+                  className="min-w-0 flex-1 rounded-xl border border-white/70 bg-white/50 px-3 py-2 text-sm text-black-blue focus:outline-aqua text-center"
+                  id="merch-price"
+                  required
+                  step="0.01"
                   min="0"
                   onChange={e => setForm(f => ({ ...f, price: e.target.value }))}
                   placeholder="0"
@@ -326,10 +333,11 @@ function MerchTab({ orgId }: { orgId: string }) {
                 />
                 <button className="size-9 rounded-xl border border-white/70 bg-white/50 text-lg font-bold text-black-blue hover:bg-white/80 transition flex-none" onClick={() => adjustPrice(1000)} type="button">+</button>
               </div>
-              <div className="mt-1 flex gap-1">
-                {[5000,10000,50000,100000].map(v => (
-                  <button className="rounded-full border border-white/60 bg-white/40 px-2 py-0.5 text-[10px] font-semibold text-black-blue hover:bg-white/70" key={v} onClick={() => setForm(f => ({ ...f, price: String(v) }))} type="button">
-                    +{v >= 1000 ? `${v/1000}k` : v}
+              <p className="mt-2 text-sm text-slate">Nhập 0 để hiển thị vật phẩm miễn phí.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[0,5000,10000,50000,100000].map(v => (
+                  <button className="rounded-full border border-white/60 bg-white/40 px-2 py-0.5 text-[10px] font-semibold text-black-blue hover:bg-white/70" key={v} onClick={() => setForm(f => ({ ...f, price: v === 0 ? "0" : String((Number(f.price) || 0) + v) }))} type="button">
+                    {v === 0 ? "Miễn phí (0đ)" : `+${v/1000}k`}
                   </button>
                 ))}
               </div>
@@ -426,7 +434,7 @@ function MerchTab({ orgId }: { orgId: string }) {
           <div className="flex gap-2">
             <button
               className="rounded-full bg-black-blue px-5 py-2 text-sm font-bold text-white transition hover:bg-ink disabled:opacity-50"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isUploadingImage}
               type="submit"
             >
               {isSubmitting ? "Đang lưu..." : "Lưu"}
@@ -1296,17 +1304,17 @@ function OrgOrdersTab({ orgId, refreshTrigger }: { orgId: string; refreshTrigger
                       {currencyFormatter.format(order.totalAmount)}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {nextStatuses.map(nextStatus => (
+                      <CampaignOrderNotice orderId={order.id} orgId={orgId}>{allowed => nextStatuses.map(nextStatus => (
                         <button
                           className="rounded-full border border-aqua/60 bg-aqua/20 px-4 py-1.5 text-xs font-bold text-black-blue transition hover:bg-aqua/40 disabled:opacity-50"
-                          disabled={updatingId === order.id}
+                          disabled={updatingId === order.id || !allowed}
                           key={nextStatus}
                           onClick={() => handleStatusUpdate(order.id, nextStatus)}
                           type="button"
                         >
                           {ORDER_NEXT_LABELS[nextStatus] ?? nextStatus}
                         </button>
-                      ))}
+                      ))}</CampaignOrderNotice>
                       {canCancel && (
                         <button
                           className="rounded-full border border-peach/60 bg-peach/20 px-4 py-1.5 text-xs font-bold text-black-blue transition hover:bg-peach/40 disabled:opacity-50"
@@ -1319,6 +1327,7 @@ function OrgOrdersTab({ orgId, refreshTrigger }: { orgId: string; refreshTrigger
                       )}
                     </div>
                   </div>
+                  <details><summary>Lịch sử đơn</summary><OrderHistoryPanel orderId={order.id} orgId={orgId} /></details>
                 </div>
               );
             })}
@@ -1348,18 +1357,18 @@ function PickupTab({ orgId }: { orgId: string }) {
   const [form, setForm] = useState({ pickupDate: "", pickupTimeSlot: "", location: "", notes: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expandedSchedule, setExpandedSchedule] = useState<string | null>(null);
-  const [scheduleOrders, setScheduleOrders] = useState<Record<string, OrderResponse[]>>({});
-  const [checkingInId, setCheckingInId] = useState<string | null>(null);
 
   const load = () => {
     setIsLoading(true);
+    setExpandedSchedule(null);
     Promise.all([
       getPickupSchedules(orgId, { size: 50 }),
       getOrgOrders(orgId, { status: "CONFIRMED", size: 100 }),
     ])
-      .then(([schedRes, ordRes]) => {
+      .then(async ([schedRes, ordRes]) => {
         setSchedules(schedRes.data ?? []);
-        setConfirmedOrders(ordRes.data ?? []);
+        const available = await Promise.all((ordRes.data ?? []).map(async order => ({order, context: await getCampaignOrderContext(order.id, orgId)})));
+        setConfirmedOrders(available.filter(row => row.context.fulfillmentAllowed).map(row => row.order));
       })
       .catch(() => toast.error("Không thể tải dữ liệu lịch nhận hàng."))
       .finally(() => setIsLoading(false));
@@ -1403,36 +1412,6 @@ function PickupTab({ orgId }: { orgId: string }) {
     }
   };
 
-  const loadScheduleOrders = async (scheduleId: string) => {
-    if (scheduleOrders[scheduleId]) {
-      setExpandedSchedule(expandedSchedule === scheduleId ? null : scheduleId);
-      return;
-    }
-    try {
-      const res = await getPickupScheduleOrders(orgId, scheduleId);
-      setScheduleOrders(prev => ({ ...prev, [scheduleId]: res.data ?? [] }));
-      setExpandedSchedule(scheduleId);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-    }
-  };
-
-  const handleCheckIn = async (orderId: string, scheduleId: string) => {
-    setCheckingInId(orderId);
-    try {
-      const res = await checkInOrder(orgId, orderId);
-      setScheduleOrders(prev => ({
-        ...prev,
-        [scheduleId]: (prev[scheduleId] ?? []).map(o => o.id === orderId ? res.data : o),
-      }));
-      toast.success("Đã check-in đơn hàng.");
-    } catch (err) {
-      toast.error(getApiErrorMessage(err));
-    } finally {
-      setCheckingInId(null);
-    }
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -1447,7 +1426,7 @@ function PickupTab({ orgId }: { orgId: string }) {
       </div>
 
       {showForm && (
-        <form className="rounded-panel border border-aqua/50 bg-white/60 p-6 shadow-glass backdrop-blur-xl space-y-4" onSubmit={handleCreate}>
+        <form className="organizer-edit-form space-y-5" onSubmit={handleCreate}>
           <h3 className="font-fredoka text-lg font-bold text-black-blue">Tạo lịch nhận hàng mới</h3>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1571,7 +1550,6 @@ function PickupTab({ orgId }: { orgId: string }) {
         <div className="flex flex-col gap-4">
           {schedules.map(schedule => {
             const isExpanded = expandedSchedule === schedule.id;
-            const orders = scheduleOrders[schedule.id] ?? [];
             return (
               <div className="rounded-panel border border-white/50 bg-white/40 shadow-glass backdrop-blur-xl" key={schedule.id}>
                 <div className="p-5">
@@ -1593,61 +1571,15 @@ function PickupTab({ orgId }: { orgId: string }) {
 
                   <button
                     className="mt-3 text-xs font-semibold text-black-blue underline-offset-2 hover:underline"
-                    onClick={() => loadScheduleOrders(schedule.id)}
+                    aria-expanded={isExpanded}
+                    onClick={() => setExpandedSchedule(current => current === schedule.id ? null : schedule.id)}
                     type="button"
                   >
                     {isExpanded ? "▲ Ẩn danh sách check-in" : "▼ Xem danh sách check-in"}
                   </button>
                 </div>
 
-                {isExpanded && (
-                  <div className="border-t border-white/40 p-5">
-                    <p className="text-xs font-semibold uppercase text-ink/50 mb-3">Danh sách check-in</p>
-                    {orders.length === 0 ? (
-                      <p className="text-xs text-ink/50">Không có đơn hàng trong lịch này.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {orders.map(order => (
-                          <div
-                            className={[
-                              "flex items-center justify-between rounded-xl border px-4 py-3 text-sm",
-                              order.status === "COMPLETED"
-                                ? "border-green-200 bg-green-50"
-                                : "border-white/50 bg-white/40",
-                            ].join(" ")}
-                            key={order.id}
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="font-mono text-sm font-bold text-black-blue">
-                                #{order.id.slice(0, 8).toUpperCase()}
-                              </span>
-                              <div>
-                                <p className="text-xs font-semibold text-black-blue">{order.guestName ?? "Khách hàng"}</p>
-                                {order.guestPhone && <p className="text-xs text-ink/50">{order.guestPhone}</p>}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {order.status === "COMPLETED" ? (
-                                <span className="rounded-full bg-green-100 border border-green-300 px-3 py-1 text-xs font-bold text-green-800">
-                                  ✓ Đã nhận
-                                </span>
-                              ) : (
-                                <button
-                                  className="rounded-full border border-aqua/60 bg-aqua/20 px-4 py-1.5 text-xs font-bold text-black-blue transition hover:bg-aqua/40 disabled:opacity-50"
-                                  disabled={checkingInId === order.id}
-                                  onClick={() => handleCheckIn(order.id, schedule.id)}
-                                  type="button"
-                                >
-                                  {checkingInId === order.id ? "..." : "Check-in"}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
+                {isExpanded && <PickupScheduleOrders key={`${orgId}:${schedule.id}`} orgId={orgId} scheduleId={schedule.id} />}
               </div>
             );
           })}
@@ -1724,9 +1656,9 @@ function ProfileTab({ org, onUpdated }: { org: OrganizationResponse; onUpdated: 
     try {
       const res = await updateOrganization(org.id, {
         name: form.name.trim(),
-        description: form.description.trim() || undefined,
-        logoUrl: form.logoUrl.trim() || undefined,
-        coverUrl: form.coverUrl.trim() || undefined,
+        description: form.description.trim(),
+        logoUrl: form.logoUrl.trim(),
+        coverUrl: form.coverUrl.trim(),
       });
       onUpdated(res.data);
       setIsEditing(false);
@@ -1855,11 +1787,13 @@ function ProfileTab({ org, onUpdated }: { org: OrganizationResponse; onUpdated: 
 // ─── Main Dashboard Page ───────────────────────────────────────────────────────
 
 export function OrganizerDashboardPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab") as Tab;
   const user = useAuthStore((s) => s.user);
   const [orgs, setOrgs] = useState<OrganizationResponse[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [isLoadingOrgs, setIsLoadingOrgs] = useState(true);
-  const [activeTab, setActiveTab] = useState<Tab>("merch");
+  const [activeTab, setActiveTab] = useState<Tab>(["merch","events","orders","pickup","profile","analytics","campaigns","scanner"].includes(requestedTab) ? requestedTab : "merch");
   const [showCreateOrg, setShowCreateOrg] = useState(false);
   const [orderRefreshTrigger, setOrderRefreshTrigger] = useState(0);
 
@@ -1868,10 +1802,6 @@ export function OrganizerDashboardPage() {
       const event = (e as CustomEvent<{ type?: string }>).detail;
       if (event?.type === "NEW_ORDER") {
         toast.info("Có đơn hàng mới!");
-      } else if (event?.type === "CUSTOMER_CANCELLED") {
-        toast.info("Khách hàng đã huỷ một đơn hàng.");
-      } else if (event?.type === "ORG_CANCELLED") {
-        toast.info("Ban tổ chức đã huỷ một đơn hàng.");
       }
       setOrderRefreshTrigger((t) => t + 1);
     };
@@ -1882,16 +1812,19 @@ export function OrganizerDashboardPage() {
   useEffect(() => {
     if (!user || user.role !== "ORGANIZER") return;
 
+    let active = true;
     setIsLoadingOrgs(true);
     getOwnOrganizations()
       .then(res => {
+        if (!active) return;
         const list = res.data ?? [];
         setOrgs(list);
-        if (list.length > 0) setSelectedOrgId(list[0].id);
+        if (list.length > 0) setSelectedOrgId(list.find(o => o.id === searchParams.get("orgId"))?.id ?? list[0].id);
       })
       .catch(() => toast.error("Không thể tải danh sách tổ chức."))
-      .finally(() => setIsLoadingOrgs(false));
-  }, [user]);
+      .finally(() => { if (active) setIsLoadingOrgs(false); });
+    return () => { active = false; };
+  }, [user?.id]);
 
   if (!user) {
     return <Navigate replace state={{ from: "/organizer" }} to="/auth" />;
@@ -1909,21 +1842,22 @@ export function OrganizerDashboardPage() {
     { id: "orders", label: "Đơn hàng" },
     { id: "pickup", label: "Lịch nhận" },
     { id: "profile", label: "Hồ sơ" },
+    { id: "analytics", label: "Thống kê" },
+    { id: "campaigns", label: "Đặt trước" },
+    { id: "scanner", label: "Quét QR" },
   ];
 
   return (
-    <main className="relative min-h-screen bg-transparent px-5 pb-16 pt-28 sm:px-8 lg:px-16">
-      <Suspense fallback={<div className="fixed inset-0 bg-[#E9FEFF]" />}>
-        <ShaderBackground />
-      </Suspense>
+    <main className="relative min-h-screen bg-canvas px-5 pb-16 pt-32 organizer-dashboard sm:px-8 lg:px-16">
+      <AmbientBackgroundGradients />
 
       <div className="relative z-10 mx-auto max-w-5xl">
         <div className="mb-6">
           <p className="font-sans text-xs uppercase tracking-widest text-ink/50">
-            Organizer Space
+            Không gian tổ chức
           </p>
           <h1 className="mt-1 font-fredoka text-4xl font-bold text-black-blue">
-            Dashboard
+            Quản lý tổ chức
           </h1>
         </div>
 
@@ -1988,7 +1922,7 @@ export function OrganizerDashboardPage() {
             {selectedOrgId && selectedOrg ? (
               <>
                 {/* Tab Bar */}
-                <div className="mb-5 flex gap-1 rounded-full border border-white/50 bg-white/40 p-1 w-fit shadow-glass backdrop-blur-xl">
+                <div className="mb-5 flex flex-wrap gap-1 rounded-2xl border border-white/50 bg-white/40 p-1 w-fit shadow-glass backdrop-blur-xl">
                   {TABS.map(tab => (
                     <button
                       className={[
@@ -1998,7 +1932,7 @@ export function OrganizerDashboardPage() {
                           : "text-black-blue hover:bg-white/50",
                       ].join(" ")}
                       key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
+                      onClick={() => {setActiveTab(tab.id);setSearchParams({tab:tab.id,orgId:selectedOrgId});}}
                       type="button"
                     >
                       {tab.label}
@@ -2007,10 +1941,13 @@ export function OrganizerDashboardPage() {
                 </div>
 
                 {/* Tab Content */}
+                {activeTab === "analytics" && <AnalyticsPanel key={selectedOrgId} orgId={selectedOrgId} />}
+                {activeTab === "campaigns" && <CampaignManagement key={selectedOrgId} orgId={selectedOrgId} />}
+                {activeTab === "scanner" && <PickupScanner key={selectedOrgId} orgId={selectedOrgId} />}
                 {activeTab === "merch" && <MerchTab orgId={selectedOrgId} />}
                 {activeTab === "events" && <EventsTab orgId={selectedOrgId} />}
-                {activeTab === "orders" && <OrgOrdersTab orgId={selectedOrgId} refreshTrigger={orderRefreshTrigger} />}
-                {activeTab === "pickup" && <PickupTab orgId={selectedOrgId} />}
+                {activeTab === "orders" && <OrgOrdersTab key={selectedOrgId} orgId={selectedOrgId} refreshTrigger={orderRefreshTrigger} />}
+                {activeTab === "pickup" && <PickupTab key={selectedOrgId} orgId={selectedOrgId} />}
                 {activeTab === "profile" && (
                   <ProfileTab
                     key={selectedOrg.id}

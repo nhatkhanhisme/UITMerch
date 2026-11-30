@@ -2,6 +2,7 @@ package com.uitmerch.backend.wishlist.service;
 
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
+import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.entity.MerchImage;
 import com.uitmerch.backend.merch.entity.MerchItem;
@@ -31,8 +32,9 @@ public class WishlistService {
     private final WishlistItemRepository wishlistItemRepository;
     private final MerchItemRepository merchItemRepository;
     private final MerchImageRepository merchImageRepository;
+    private final UserRepository userRepository;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public WishlistResponse getWishlist(UUID userId) {
         Wishlist wishlist = findOrCreate(userId);
         List<WishlistItem> items = wishlistItemRepository.findByWishlistId(wishlist.getId());
@@ -51,21 +53,18 @@ public class WishlistService {
 
         List<WishlistItemResponse> itemResponses = items.stream()
             .filter(item -> merchById.containsKey(item.getMerchId()))
-            .map(item -> WishlistItemResponse.builder()
-                .id(item.getId())
-                .merch(MerchResponse.from(
+            .map(item -> new WishlistItemResponse(
+                item.getId(),
+                MerchResponse.from(
                     merchById.get(item.getMerchId()),
                     null,
                     imageMap.getOrDefault(item.getMerchId(), List.of())
-                ))
-                .addedAt(item.getCreatedAt())
-                .build())
+                ),
+                item.getCreatedAt()
+            ))
             .toList();
 
-        return WishlistResponse.builder()
-            .id(wishlist.getId())
-            .items(itemResponses)
-            .build();
+        return new WishlistResponse(wishlist.getId(), itemResponses);
     }
 
     @Transactional
@@ -98,6 +97,8 @@ public class WishlistService {
     }
 
     private Wishlist findOrCreate(UUID userId) {
+        userRepository.findLockedById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User", userId.toString()));
         return wishlistRepository.findByUserId(userId)
             .orElseGet(() -> wishlistRepository.save(
                 Wishlist.builder().userId(userId).build()

@@ -1,8 +1,8 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
@@ -33,6 +33,7 @@ class OrganizationServiceTest {
 
     @Mock private OrganizationRepository organizationRepository;
     @Mock private MerchItemRepository merchItemRepository;
+    @Mock private com.uitmerch.backend.following.FollowRepository followRepository;
 
     @InjectMocks private OrganizationService organizationService;
 
@@ -52,12 +53,11 @@ class OrganizationServiceTest {
             .name("New Org").status(OrganizationStatus.PENDING).build();
         when(organizationRepository.save(any())).thenReturn(saved);
 
-        CreateOrganizationRequest req = new CreateOrganizationRequest();
-        req.setName("New Org");
+        CreateOrganizationRequest req = new CreateOrganizationRequest("New Org", null);
 
         OrganizationResponse response = organizationService.createOrganization(ownerId, req);
 
-        assertThat(response.getName()).isEqualTo("New Org");
+        assertThat(response.name()).isEqualTo("New Org");
         verify(organizationRepository).save(any());
     }
 
@@ -70,8 +70,7 @@ class OrganizationServiceTest {
         when(organizationRepository.save(org)).thenReturn(org);
         when(merchItemRepository.countByOrgIdAndStatus(orgId, MerchItemStatus.PUBLISHED)).thenReturn(0L);
 
-        UpdateOrganizationRequest req = new UpdateOrganizationRequest();
-        req.setName("Updated Name");
+        UpdateOrganizationRequest req = new UpdateOrganizationRequest("Updated Name", null, null, null);
         // description not set — should remain unchanged
 
         OrganizationResponse response = organizationService.updateOrganization(ownerId, orgId, req);
@@ -84,8 +83,7 @@ class OrganizationServiceTest {
     void updateOrganization_wrongOwner_throwsResourceNotFound() {
         when(organizationRepository.findByIdAndOwnerId(orgId, ownerId)).thenReturn(Optional.empty());
 
-        UpdateOrganizationRequest req = new UpdateOrganizationRequest();
-        req.setName("Hack");
+        UpdateOrganizationRequest req = new UpdateOrganizationRequest("Hack", null, null, null);
 
         assertThatThrownBy(() -> organizationService.updateOrganization(ownerId, orgId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -100,8 +98,8 @@ class OrganizationServiceTest {
 
         OrganizationResponse response = organizationService.getOrganization(orgId);
 
-        assertThat(response.getId()).isEqualTo(orgId);
-        assertThat(response.getTotalMerch()).isEqualTo(5L);
+        assertThat(response.id()).isEqualTo(orgId);
+        assertThat(response.totalMerch()).isEqualTo(5L);
     }
 
     @Test

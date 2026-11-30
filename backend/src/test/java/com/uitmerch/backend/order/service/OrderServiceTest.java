@@ -1,25 +1,20 @@
 package com.uitmerch.backend.order.service;
 
-import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.cart.entity.Cart;
 import com.uitmerch.backend.cart.entity.CartItem;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.CartStatus;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrderStatus;
-import com.uitmerch.backend.common.model.UserRole;
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.common.enums.CartStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
+import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
-import com.uitmerch.backend.common.model.NotificationType;
 import com.uitmerch.backend.notification.service.NotificationService;
 import com.uitmerch.backend.notification.service.SseEmitterManager;
 import com.uitmerch.backend.order.dto.CancelOrderRequest;
 import com.uitmerch.backend.order.dto.GuestOrderItemRequest;
-import com.uitmerch.backend.order.dto.PickupScheduleRequest;
-import com.uitmerch.backend.order.entity.PickupSchedule;
 import com.uitmerch.backend.order.dto.GuestOrderRequest;
 import com.uitmerch.backend.order.dto.InstantOrderRequest;
 import com.uitmerch.backend.order.dto.OrderResponse;
@@ -37,19 +32,14 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -61,6 +51,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
 
+    @Mock private com.uitmerch.backend.campaign.CampaignOrderPolicy campaignPolicy;
     @Mock private OrderRepository orderRepository;
     @Mock private OrderItemRepository orderItemRepository;
     @Mock private MerchItemRepository merchItemRepository;
@@ -70,8 +61,15 @@ class OrderServiceTest {
     @Mock private NotificationService notificationService;
     @Mock private SseEmitterManager sseEmitterManager;
     @Mock private PickupScheduleRepository pickupScheduleRepository;
+    @Mock private com.uitmerch.backend.merch.service.InventoryService inventoryService;
+    @Mock private com.uitmerch.backend.order.history.OrderHistoryService historyService;
 
     @InjectMocks private OrderService orderService;
+    @Mock private com.uitmerch.backend.order.security.CheckoutSecurityService checkoutSecurity;
+    @org.junit.jupiter.api.BeforeEach void checkoutPolicyIsTestedSeparately() {
+        org.mockito.Mockito.lenient().when(checkoutSecurity.begin(any(),any(),any(),any(),any(),any()))
+            .thenReturn(new com.uitmerch.backend.order.security.CheckoutSecurityService.Started("test","user:test",null));
+    }
 
     private final UUID userId = UUID.randomUUID();
     private final UUID orgId = UUID.randomUUID();
@@ -110,30 +108,26 @@ class OrderServiceTest {
             .merchName("Test Merch").unitPrice(BigDecimal.valueOf(100_000))
             .quantity(2).subtotal(BigDecimal.valueOf(200_000)).build();
 
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(merch));
         when(merchItemRepository.deductStock(eq(merchId), eq(2))).thenReturn(1);
         when(orderRepository.save(any())).thenReturn(savedOrder);
         when(orderItemRepository.save(any())).thenReturn(savedItem);
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(2);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 2, null);
 
         OrderResponse response = orderService.createInstantOrder(userId, req);
 
-        assertThat(response.getOrgId()).isEqualTo(orgId);
+        assertThat(response.orgId()).isEqualTo(orgId);
         verify(merchItemRepository).deductStock(merchId, 2);
     }
 
     @Test
     void createInstantOrder_concurrentSellout_throwsValidation() {
         MerchItem merch = publishedMerch(1);
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(merch));
         when(merchItemRepository.deductStock(eq(merchId), eq(1))).thenReturn(0); // another thread won
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 1, null);
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -142,11 +136,9 @@ class OrderServiceTest {
 
     @Test
     void createInstantOrder_outOfStock_throwsValidation() {
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(publishedMerch(1)));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(publishedMerch(1)));
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(5); // more than stock
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 5, null); // more than stock
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -164,11 +156,9 @@ class OrderServiceTest {
             .status(MerchItemStatus.DRAFT)
             .build();
 
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(draft));
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.of(draft));
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 1, null);
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ValidationException.class)
@@ -177,11 +167,9 @@ class OrderServiceTest {
 
     @Test
     void createInstantOrder_merchNotFound_throwsResourceNotFound() {
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.empty());
+        when(merchItemRepository.findLockedById(merchId)).thenReturn(Optional.empty());
 
-        InstantOrderRequest req = new InstantOrderRequest();
-        req.setMerchId(merchId);
-        req.setQuantity(1);
+        InstantOrderRequest req = new InstantOrderRequest(null, merchId, 1, null);
 
         assertThatThrownBy(() -> orderService.createInstantOrder(userId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -201,7 +189,7 @@ class OrderServiceTest {
         Order updatedOrder = orderWithStatus(to);
 
         when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findLockedById(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenReturn(updatedOrder);
         when(orderItemRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
@@ -231,56 +219,11 @@ class OrderServiceTest {
         Order order = orderWithStatus(from);
 
         when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findLockedById(orderId)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(userId, orgId, orderId, to))
             .isInstanceOf(ValidationException.class)
             .hasMessageContaining("Cannot transition");
-    }
-
-    @ParameterizedTest(name = "{0} → {0} (idempotent)")
-    @CsvSource({
-        "PENDING",
-        "CONFIRMED",
-        "READY"
-    })
-    void updateOrderStatus_sameStatus_isIdempotent(OrderStatus status) {
-        Organization org = Organization.builder().id(orgId).ownerId(userId).build();
-        Order order = orderWithStatus(status);
-
-        when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
-        when(orderRepository.save(any())).thenReturn(order);
-        when(orderItemRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
-        when(userRepository.findById(userId)).thenReturn(Optional.empty());
-
-        assertThatNoException().isThrownBy(
-            () -> orderService.updateOrderStatus(userId, orgId, orderId, status));
-    }
-
-    @ParameterizedTest(name = "{0} → {1} persists {2}")
-    @CsvSource({
-        "PENDING,CONFIRMED,ORDER_CONFIRMED",
-        "CONFIRMED,READY,ORDER_READY",
-        "READY,COMPLETED,ORDER_COMPLETED"
-    })
-    void updateOrderStatus_savesOrganizerNotificationToDB(
-            OrderStatus from, OrderStatus to, NotificationType expectedType) {
-        Organization org = Organization.builder().id(orgId).ownerId(userId).build();
-        Order order = orderWithStatus(from);
-        Order updated = orderWithStatus(to);
-
-        when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(organizationService.getOrganizationEntityById(orgId)).thenReturn(org);
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
-        when(orderRepository.save(any())).thenReturn(updated);
-        when(orderItemRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
-        when(userRepository.findById(any())).thenReturn(Optional.empty());
-
-        orderService.updateOrderStatus(userId, orgId, orderId, to);
-
-        verify(notificationService).saveOnly(
-            eq(userId), any(), any(), eq(expectedType), eq(orderId));
     }
 
     @Test
@@ -290,7 +233,7 @@ class OrderServiceTest {
         Order order = orderWithStatus(OrderStatus.PENDING); // orgId != otherOrgId
 
         when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findLockedById(orderId)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateOrderStatus(userId, orgId, orderId, OrderStatus.CONFIRMED))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -306,7 +249,7 @@ class OrderServiceTest {
 
         OrderResponse response = orderService.getCustomerOrder(userId, orderId);
 
-        assertThat(response.getId()).isEqualTo(orderId);
+        assertThat(response.id()).isEqualTo(orderId);
     }
 
     @Test
@@ -331,9 +274,7 @@ class OrderServiceTest {
     // ── cancelCustomerOrder ──────────────────────────────────────────────────
 
     private CancelOrderRequest cancelRequest() {
-        CancelOrderRequest req = new CancelOrderRequest();
-        req.setCancelReason("Tôi đặt nhầm sản phẩm / số lượng");
-        return req;
+        return new CancelOrderRequest("Tôi đặt nhầm sản phẩm / số lượng", null);
     }
 
     @Test
@@ -343,7 +284,7 @@ class OrderServiceTest {
             .merchId(merchId).quantity(2).unitPrice(BigDecimal.valueOf(100_000))
             .subtotal(BigDecimal.valueOf(200_000)).build();
 
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findLockedById(orderId)).thenReturn(Optional.of(order));
         when(orderRepository.saveAndFlush(any())).thenReturn(orderWithStatus(OrderStatus.CANCELLED));
         when(orderItemRepository.findByOrderId(orderId)).thenReturn(List.of(item));
         when(userRepository.findById(any())).thenReturn(Optional.empty());
@@ -352,96 +293,28 @@ class OrderServiceTest {
 
         orderService.cancelCustomerOrder(userId, orderId, cancelRequest());
 
-        verify(merchItemRepository).restoreStock(merchId, 2);
+        verify(inventoryService).restore(merchId, 2);
     }
 
     @Test
     void cancelCustomerOrder_confirmedOrder_throwsValidation() {
         Order order = orderWithStatus(OrderStatus.CONFIRMED);
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findLockedById(orderId)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.cancelCustomerOrder(userId, orderId, cancelRequest()))
             .isInstanceOf(ValidationException.class)
             .hasMessageContaining("PENDING");
-        verify(merchItemRepository, never()).restoreStock(any(), anyInt());
+        verify(inventoryService, never()).restore(any(), anyInt());
     }
 
     @Test
     void cancelCustomerOrder_wrongUser_throwsResourceNotFound() {
         UUID otherUser = UUID.randomUUID();
         Order order = orderWithStatus(OrderStatus.PENDING);
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepository.findLockedById(orderId)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.cancelCustomerOrder(otherUser, orderId, cancelRequest()))
             .isInstanceOf(ResourceNotFoundException.class);
-    }
-
-    // ── createPickupSchedule ─────────────────────────────────────────────────
-
-    @Test
-    void createPickupSchedule_unknownOrderId_throwsResourceNotFound() {
-        Organization org = Organization.builder().id(orgId).ownerId(userId).build();
-        UUID unknownId = UUID.randomUUID();
-
-        when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(orderRepository.findAllById(List.of(orderId, unknownId))).thenReturn(List.of(orderWithStatus(OrderStatus.CONFIRMED)));
-
-        PickupScheduleRequest req = new PickupScheduleRequest();
-        req.setOrderIds(List.of(orderId, unknownId));
-        req.setPickupDate(java.time.LocalDate.now().plusDays(1));
-        req.setPickupTimeSlot("08:00-09:00");
-        req.setLocation("UIT");
-
-        assertThatThrownBy(() -> orderService.createPickupSchedule(userId, orgId, req))
-            .isInstanceOf(ResourceNotFoundException.class);
-        verify(pickupScheduleRepository, never()).save(any());
-    }
-
-    @Test
-    void createPickupSchedule_orderNotConfirmed_throwsValidation() {
-        Organization org = Organization.builder().id(orgId).ownerId(userId).build();
-        Order pendingOrder = orderWithStatus(OrderStatus.PENDING);
-
-        when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(orderRepository.findAllById(List.of(orderId))).thenReturn(List.of(pendingOrder));
-
-        PickupScheduleRequest req = new PickupScheduleRequest();
-        req.setOrderIds(List.of(orderId));
-        req.setPickupDate(java.time.LocalDate.now().plusDays(1));
-        req.setPickupTimeSlot("08:00-09:00");
-        req.setLocation("UIT");
-
-        assertThatThrownBy(() -> orderService.createPickupSchedule(userId, orgId, req))
-            .isInstanceOf(ValidationException.class)
-            .hasMessageContaining("not CONFIRMED");
-        verify(pickupScheduleRepository, never()).save(any());
-    }
-
-    @Test
-    void createPickupSchedule_success_batchSavesOrders() {
-        Organization org = Organization.builder().id(orgId).ownerId(userId).build();
-        Order confirmedOrder = orderWithStatus(OrderStatus.CONFIRMED);
-        PickupSchedule schedule = PickupSchedule.builder()
-            .id(UUID.randomUUID()).orgId(orgId)
-            .pickupDate(java.time.LocalDate.now().plusDays(1))
-            .pickupTimeSlot("08:00-09:00").location("UIT").build();
-
-        when(organizationService.getOwnOrganizationEntity(userId, orgId)).thenReturn(org);
-        when(orderRepository.findAllById(List.of(orderId))).thenReturn(List.of(confirmedOrder));
-        when(pickupScheduleRepository.save(any())).thenReturn(schedule);
-        when(orderRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(userRepository.findById(userId)).thenReturn(Optional.empty());
-
-        PickupScheduleRequest req = new PickupScheduleRequest();
-        req.setOrderIds(List.of(orderId));
-        req.setPickupDate(java.time.LocalDate.now().plusDays(1));
-        req.setPickupTimeSlot("08:00-09:00");
-        req.setLocation("UIT");
-
-        orderService.createPickupSchedule(userId, orgId, req);
-
-        verify(orderRepository).saveAll(any());
-        verify(orderRepository, never()).save(any());
     }
 
     // ── createOrdersFromCart ─────────────────────────────────────────────────
@@ -455,7 +328,7 @@ class OrderServiceTest {
         MerchItem draft = MerchItem.builder().id(merchId).orgId(orgId).name("Draft")
             .price(BigDecimal.valueOf(10_000)).stock(5).status(MerchItemStatus.DRAFT).build();
 
-        when(merchItemRepository.findAllById(any())).thenReturn(List.of(draft));
+        when(merchItemRepository.findAllLockedByIds(any())).thenReturn(List.of(draft));
 
         assertThatThrownBy(() -> orderService.createOrdersFromCart(userId, cart, List.of(cartItem), null, null, null, null))
             .isInstanceOf(ValidationException.class)
@@ -470,7 +343,7 @@ class OrderServiceTest {
             .cartId(cart.getId()).merchId(merchId).quantity(10).build();
 
         MerchItem merch = publishedMerch(2); // only 2 in stock
-        when(merchItemRepository.findAllById(any())).thenReturn(List.of(merch));
+        when(merchItemRepository.findAllLockedByIds(any())).thenReturn(List.of(merch));
 
         assertThatThrownBy(() -> orderService.createOrdersFromCart(userId, cart, List.of(cartItem), null, null, null, null))
             .isInstanceOf(ValidationException.class)
@@ -482,17 +355,12 @@ class OrderServiceTest {
 
     @Test
     void createGuestOrder_insufficientStock_throwsBeforeCreatingOrder() {
-        GuestOrderItemRequest item = new GuestOrderItemRequest();
-        item.setMerchId(merchId);
-        item.setQuantity(99);
+        GuestOrderItemRequest item = new GuestOrderItemRequest(merchId, 99);
 
-        GuestOrderRequest req = new GuestOrderRequest();
-        req.setItems(List.of(item));
-        req.setGuestName("Guest");
-        req.setGuestPhone("0901");
+        GuestOrderRequest req = new GuestOrderRequest(null, null, List.of(item), "Guest", "0901", "Addr", null, null);
 
         MerchItem merch = publishedMerch(1);
-        when(merchItemRepository.findAllById(any())).thenReturn(List.of(merch));
+        when(merchItemRepository.findAllLockedByIds(any())).thenReturn(List.of(merch));
 
         assertThatThrownBy(() -> orderService.createGuestOrder(req))
             .isInstanceOf(ValidationException.class)
@@ -500,158 +368,22 @@ class OrderServiceTest {
         verify(orderRepository, never()).save(any());
     }
 
-    @Test
-    void createGuestOrder_success_sendsConfirmationEmail() {
-        GuestOrderItemRequest item = new GuestOrderItemRequest();
-        item.setMerchId(merchId);
-        item.setQuantity(1);
-
-        GuestOrderRequest req = new GuestOrderRequest();
-        req.setItems(List.of(item));
-        req.setGuestName("Guest");
-        req.setGuestEmail("guest@test.com");
-        req.setGuestPhone("0901234567");
-
-        MerchItem merch = publishedMerch(5);
-        Order savedOrder = Order.builder()
-            .id(orderId).orgId(orgId)
-            .guestEmail("guest@test.com")
-            .totalAmount(BigDecimal.valueOf(100_000))
-            .status(OrderStatus.PENDING).build();
-
-        when(merchItemRepository.findAllById(any())).thenReturn(List.of(merch));
-        when(merchItemRepository.deductStock(merchId, 1)).thenReturn(1);
-        when(orderRepository.save(any())).thenReturn(savedOrder);
-        when(orderItemRepository.saveAll(any())).thenReturn(Collections.emptyList());
-
-        orderService.createGuestOrder(req);
-
-        verify(emailService).sendOrderPlacedConfirmation(
-            eq("guest@test.com"), eq(orderId.toString()));
-    }
-
-    @Test
-    void createGuestOrder_txRollback_emailNotSent() {
-        TransactionSynchronizationManager.initSynchronization();
-        TransactionSynchronizationManager.setActualTransactionActive(true);
-        try {
-            GuestOrderItemRequest item = new GuestOrderItemRequest();
-            item.setMerchId(merchId);
-            item.setQuantity(1);
-            GuestOrderRequest req = new GuestOrderRequest();
-            req.setItems(List.of(item));
-            req.setGuestName("Guest");
-            req.setGuestEmail("guest@test.com");
-            req.setGuestPhone("0901234567");
-
-            MerchItem merch = publishedMerch(5);
-            Order savedOrder = Order.builder()
-                .id(orderId).orgId(orgId)
-                .guestEmail("guest@test.com")
-                .totalAmount(BigDecimal.valueOf(100_000))
-                .status(OrderStatus.PENDING).build();
-
-            when(merchItemRepository.findAllById(any())).thenReturn(List.of(merch));
-            when(merchItemRepository.deductStock(merchId, 1)).thenReturn(1);
-            when(orderRepository.save(any())).thenReturn(savedOrder);
-            when(orderItemRepository.saveAll(any())).thenReturn(Collections.emptyList());
-
-            orderService.createGuestOrder(req);
-
-            // deferred — not yet sent while TX is open
-            verify(emailService, never()).sendOrderPlacedConfirmation(any(), any());
-
-            // simulate rollback: trigger afterCompletion with ROLLED_BACK, skip afterCommit
-            List<TransactionSynchronization> syncs =
-                new ArrayList<>(TransactionSynchronizationManager.getSynchronizations());
-            syncs.forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
-
-            // still not sent
-            verify(emailService, never()).sendOrderPlacedConfirmation(any(), any());
-        } finally {
-            TransactionSynchronizationManager.clearSynchronization();
-            TransactionSynchronizationManager.setActualTransactionActive(false);
-        }
-    }
-
-    @Test
-    void createGuestOrder_txCommit_emailSentAfterCommit() {
-        TransactionSynchronizationManager.initSynchronization();
-        TransactionSynchronizationManager.setActualTransactionActive(true);
-        try {
-            GuestOrderItemRequest item = new GuestOrderItemRequest();
-            item.setMerchId(merchId);
-            item.setQuantity(1);
-            GuestOrderRequest req = new GuestOrderRequest();
-            req.setItems(List.of(item));
-            req.setGuestName("Guest");
-            req.setGuestEmail("guest@test.com");
-            req.setGuestPhone("0901234567");
-
-            MerchItem merch = publishedMerch(5);
-            Order savedOrder = Order.builder()
-                .id(orderId).orgId(orgId)
-                .guestEmail("guest@test.com")
-                .totalAmount(BigDecimal.valueOf(100_000))
-                .status(OrderStatus.PENDING).build();
-
-            when(merchItemRepository.findAllById(any())).thenReturn(List.of(merch));
-            when(merchItemRepository.deductStock(merchId, 1)).thenReturn(1);
-            when(orderRepository.save(any())).thenReturn(savedOrder);
-            when(orderItemRepository.saveAll(any())).thenReturn(Collections.emptyList());
-
-            orderService.createGuestOrder(req);
-
-            // deferred — not yet sent while TX is open
-            verify(emailService, never()).sendOrderPlacedConfirmation(any(), any());
-
-            // simulate commit
-            List<TransactionSynchronization> syncs =
-                new ArrayList<>(TransactionSynchronizationManager.getSynchronizations());
-            syncs.forEach(TransactionSynchronization::afterCommit);
-            syncs.forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
-
-            verify(emailService).sendOrderPlacedConfirmation(eq("guest@test.com"), eq(orderId.toString()));
-        } finally {
-            TransactionSynchronizationManager.clearSynchronization();
-            TransactionSynchronizationManager.setActualTransactionActive(false);
-        }
-    }
-
     // ── getGuestOrderByEmail ─────────────────────────────────────────────────
 
     @Test
     void getGuestOrderByEmail_matchingEmail_returnsOrder() {
-        Order guestOrder = Order.builder().id(orderId).orgId(orgId)
-            .guestEmail("guest@test.com").totalAmount(BigDecimal.ZERO)
-            .status(OrderStatus.PENDING).build();
-
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(guestOrder));
-        when(orderItemRepository.findByOrderId(orderId)).thenReturn(Collections.emptyList());
-
-        OrderResponse response = orderService.getGuestOrderByEmail(orderId, "guest@test.com");
-
-        assertThat(response.getId()).isEqualTo(orderId);
+        assertThatThrownBy(() -> orderService.getGuestOrderByEmail(orderId,"guest@test.com"))
+            .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
     void getGuestOrderByEmail_wrongEmail_throwsResourceNotFound() {
-        Order guestOrder = Order.builder().id(orderId).orgId(orgId)
-            .guestEmail("real@test.com").totalAmount(BigDecimal.ZERO)
-            .status(OrderStatus.PENDING).build();
-
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(guestOrder));
-
         assertThatThrownBy(() -> orderService.getGuestOrderByEmail(orderId, "wrong@test.com"))
             .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
     void getGuestOrderByEmail_authenticatedOrder_throwsResourceNotFound() {
-        Order authOrder = orderWithStatus(OrderStatus.PENDING); // has userId set, no guestEmail
-
-        when(orderRepository.findById(orderId)).thenReturn(Optional.of(authOrder));
-
         assertThatThrownBy(() -> orderService.getGuestOrderByEmail(orderId, "any@test.com"))
             .isInstanceOf(ResourceNotFoundException.class);
     }

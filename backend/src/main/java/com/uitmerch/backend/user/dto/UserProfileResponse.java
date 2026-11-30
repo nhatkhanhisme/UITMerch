@@ -1,36 +1,25 @@
 package com.uitmerch.backend.user.dto;
 
 import com.uitmerch.backend.auth.entity.User;
-import com.uitmerch.backend.common.model.UserRole;
-import lombok.Builder;
-import lombok.Data;
+import com.uitmerch.backend.common.enums.UserRole;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-@Data
-@Builder
-public class UserProfileResponse {
-
-    private UUID id;
-    private String email;
-    private String fullName;
-    private String phone;
-    private String address;
-    private String avatarUrl;
-    private UserRole role;
-    private LocalDateTime createdAt;
-
+public record UserProfileResponse(
+    UUID id,
+    String email,
+    String fullName,
+    String phone,
+    String address,
+    String avatarUrl,
+    UserRole role,
+    LocalDateTime createdAt
+) {
     public static UserProfileResponse from(User user) {
-        return UserProfileResponse.builder()
-            .id(user.getId())
-            .email(user.getEmail())
-            .fullName(user.getFullName())
-            .phone(user.getPhone())
-            .address(user.getAddress())
-            .avatarUrl(user.getAvatarUrl())
-            .role(user.getRole())
-            .createdAt(user.getCreatedAt())
-            .build();
+        return new UserProfileResponse(
+            user.getId(), user.getEmail(), user.getFullName(), user.getPhone(),
+            user.getAddress(), user.getAvatarUrl(), user.getRole(), user.getCreatedAt()
+        );
     }
 }

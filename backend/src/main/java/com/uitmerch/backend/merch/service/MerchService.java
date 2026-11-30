@@ -2,8 +2,8 @@ package com.uitmerch.backend.merch.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.dto.CreateMerchRequest;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.dto.UpdateMerchRequest;
@@ -14,11 +14,12 @@ import com.uitmerch.backend.merch.repository.CategoryRepository;
 import com.uitmerch.backend.merch.repository.MerchImageRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.ai.service.MerchEmbeddingService;
+import com.uitmerch.backend.following.service.PublicationService;
 import com.uitmerch.backend.order.repository.OrderItemRepository;
+import com.uitmerch.backend.restock.service.RestockService;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,7 +27,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.ByteBuffer;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.cache.annotation.CacheEvict;
 
 @Service
 @RequiredArgsConstructor
@@ -47,12 +48,14 @@ public class MerchService {
     private final OrganizationService organizationService;
     private final OrderItemRepository orderItemRepository;
     private final MerchEmbeddingService merchEmbeddingService;
+    private final RestockService restockService;
+    private final PublicationService publicationService;
 
     // ------------------------------------------------------------------ //
     //  ORGANIZER
     // ------------------------------------------------------------------ //
 
-    @org.springframework.cache.annotation.CacheEvict(value = "popular-merch", allEntries = true)
+    @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public MerchResponse createMerch(UUID ownerId, UUID orgId, CreateMerchRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
@@ -60,19 +63,20 @@ public class MerchService {
             throw new ValidationException("Your organization must be ACTIVE to create merch. Current status: " + org.getStatus());
         }
 
-        Category category = resolveCategory(request.getCategorySlug());
+        Category category = resolveCategory(request.categorySlug());
 
         MerchItem item = MerchItem.builder()
             .orgId(org.getId())
-            .name(request.getName())
-            .description(request.getDescription())
-            .price(request.getPrice())
-            .stock(request.getStock())
+            .name(request.name())
+            .description(request.description())
+            .price(request.price())
+            .stock(request.stock())
             .categoryId(category != null ? category.getId() : null)
             .build();
 
         MerchItem saved = merchItemRepository.save(item);
-        List<String> images = saveImages(saved.getId(), request.getImageUrls());
+        List<String> images = saveImages(saved.getId(), request.imageUrls());
+        publicationService.merchPublished(saved);
         merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
         return MerchResponse.from(saved, category, images);
     }
@@ -95,47 +99,52 @@ public class MerchService {
         return MerchResponse.from(item, category, images);
     }
 
-    @org.springframework.cache.annotation.CacheEvict(value = "popular-merch", allEntries = true)
+    @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public MerchResponse updateMerch(UUID ownerId, UUID orgId, UUID merchId, UpdateMerchRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
-        MerchItem item = findOwnItemOrThrow(org.getId(), merchId);
+        MerchItem item = merchItemRepository.findLockedById(merchId)
+            .filter(m -> m.getOrgId().equals(org.getId()))
+            .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));
+        int previousStock = item.getStock();
 
-        if (request.getName() != null && !request.getName().isBlank()) {
-            item.setName(request.getName());
+        if (request.name() != null && !request.name().isBlank()) {
+            item.setName(request.name());
         }
-        if (request.getDescription() != null) {
-            item.setDescription(request.getDescription());
+        if (request.description() != null) {
+            item.setDescription(request.description());
         }
-        if (request.getPrice() != null) {
-            item.setPrice(request.getPrice());
+        if (request.price() != null) {
+            item.setPrice(request.price());
         }
-        if (request.getStock() != null) {
-            item.setStock(request.getStock());
+        if (request.stock() != null) {
+            item.setStock(request.stock());
         }
-        if (request.getStatus() != null) {
-            if (request.getStatus() == MerchItemStatus.PUBLISHED && org.getStatus() != OrganizationStatus.ACTIVE) {
+        if (request.status() != null) {
+            if (request.status() == MerchItemStatus.PUBLISHED && org.getStatus() != OrganizationStatus.ACTIVE) {
                 throw new ValidationException("Your organization must be ACTIVE to publish merch.");
             }
-            item.setStatus(request.getStatus());
+            item.setStatus(request.status());
         }
 
         Category category = null;
-        if (request.getCategorySlug() != null) {
-            category = resolveCategory(request.getCategorySlug());
+        if (request.categorySlug() != null) {
+            category = resolveCategory(request.categorySlug());
             item.setCategoryId(category != null ? category.getId() : null);
         } else if (item.getCategoryId() != null) {
             category = categoryRepository.findById(item.getCategoryId()).orElse(null);
         }
 
         MerchItem saved = merchItemRepository.save(item);
+        restockService.stockIncreased(saved, previousStock);
+        publicationService.merchPublished(saved);
         merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
 
         List<String> images;
-        if (request.getImageUrls() != null) {
+        if (request.imageUrls() != null) {
             // null → keep existing; non-null (even empty) → replace all
             merchImageRepository.deleteByMerchId(saved.getId());
-            images = saveImages(saved.getId(), request.getImageUrls());
+            images = saveImages(saved.getId(), request.imageUrls());
         } else {
             images = loadImages(saved.getId());
         }
@@ -146,7 +155,9 @@ public class MerchService {
     @Transactional
     public void deleteMerch(UUID ownerId, UUID orgId, UUID merchId) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
-        MerchItem item = findOwnItemOrThrow(org.getId(), merchId);
+        MerchItem item = merchItemRepository.findLockedById(merchId)
+            .filter(m -> m.getOrgId().equals(org.getId()))
+            .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));
         item.setStatus(MerchItemStatus.ARCHIVED);
         merchItemRepository.save(item);
     }
@@ -180,7 +191,7 @@ public class MerchService {
 
     @Transactional(readOnly = true)
     public MerchResponse getPublishedMerch(UUID merchId) {
-        MerchItem item = merchItemRepository.findById(merchId)
+        MerchItem item = merchItemRepository.findPublicByIds(List.of(merchId)).stream().findFirst()
             .filter(m -> m.getStatus() == MerchItemStatus.PUBLISHED)
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));
         Category category = item.getCategoryId() != null ? categoryRepository.findById(item.getCategoryId()).orElse(null) : null;
@@ -188,11 +199,10 @@ public class MerchService {
         return MerchResponse.from(item, category, images);
     }
 
-    @Cacheable("popular-merch")
     @Transactional(readOnly = true)
     public List<MerchResponse> getPopularMerch() {
         // Cap candidates at 500 most-recent items to avoid a full-table scan
-        Pageable candidates = PageRequest.of(0, 500, Sort.by("createdAt").descending());
+        Pageable candidates = PageRequest.of(0, 500, Sort.sort(MerchItem.class).by(MerchItem::getCreatedAt).descending());
         List<MerchItem> published = merchItemRepository.findAllByStatus(MerchItemStatus.PUBLISHED, candidates).getContent();
         if (published.isEmpty()) return List.of();
 
@@ -202,13 +212,14 @@ public class MerchService {
         Map<UUID, Long> allTimeOrders = toOrderCountMap(orderItemRepository.sumQuantityByMerchIds(ids));
         Map<UUID, Long> recentOrders  = toOrderCountMap(orderItemRepository.sumQuantityByMerchIdsSince(ids, thirtyDaysAgo));
 
-        Map<UUID, Category> categoryMap = buildCategoryMap();
-        Map<UUID, List<String>> imageMap = buildImageMap(published);
         LocalDateTime now = LocalDateTime.now();
-
-        return published.stream()
+        List<MerchItem> top = published.stream()
             .sorted(Comparator.comparingDouble(item -> -popularityScore(item, allTimeOrders, recentOrders, now)))
             .limit(10)
+            .toList();
+        Map<UUID, Category> categoryMap = buildCategoryMap();
+        Map<UUID, List<String>> imageMap = buildImageMap(top);
+        return top.stream()
             .map(item -> MerchResponse.from(item, categoryMap.get(item.getCategoryId()), imageMap.get(item.getId())))
             .toList();
     }
@@ -228,7 +239,7 @@ public class MerchService {
     @Transactional(readOnly = true)
     public List<MerchResponse> getPublishedMerchByIds(List<UUID> ids) {
         if (ids.isEmpty()) return List.of();
-        List<MerchItem> items = merchItemRepository.findAllById(ids).stream()
+        List<MerchItem> items = merchItemRepository.findPublicByIds(ids).stream()
             .filter(m -> m.getStatus() == MerchItemStatus.PUBLISHED)
             .toList();
         Map<UUID, Category> categoryMap = buildCategoryMap();
@@ -247,7 +258,7 @@ public class MerchService {
 
     @Transactional(readOnly = true)
     public MerchItem getMerchEntityForOrder(UUID merchId) {
-        return merchItemRepository.findById(merchId)
+        return merchItemRepository.findPublicByIds(List.of(merchId)).stream().findFirst()
             .filter(m -> m.getStatus() == MerchItemStatus.PUBLISHED)
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));
     }
@@ -308,19 +319,9 @@ public class MerchService {
 
     private static Map<UUID, Long> toOrderCountMap(List<Object[]> rows) {
         return rows.stream().collect(Collectors.toMap(
-            row -> toUuid(row[0]),
+            row -> (UUID) row[0],
             row -> ((Number) row[1]).longValue()
         ));
-    }
-
-    private static UUID toUuid(Object val) {
-        if (val instanceof UUID uuid) return uuid;
-        if (val instanceof String s) return UUID.fromString(s);
-        if (val instanceof byte[] b) {
-            ByteBuffer buf = ByteBuffer.wrap(b);
-            return new UUID(buf.getLong(), buf.getLong());
-        }
-        throw new IllegalArgumentException("Cannot convert " + val.getClass().getName() + " to UUID");
     }
 
     private static String embeddingText(MerchItem item) {

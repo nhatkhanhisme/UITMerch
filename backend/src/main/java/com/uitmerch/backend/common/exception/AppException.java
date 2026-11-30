@@ -2,6 +2,7 @@ package com.uitmerch.backend.common.exception;
 
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
+import java.io.Serial;
 
 /**
  * Base application exception class.
@@ -9,6 +10,9 @@ import org.springframework.http.HttpStatus;
  */
 @Getter
 public class AppException extends RuntimeException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
     
     private final HttpStatus httpStatus;
     private final String errorCode;

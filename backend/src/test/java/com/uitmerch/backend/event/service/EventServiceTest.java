@@ -3,7 +3,7 @@ package com.uitmerch.backend.event.service;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.EventStatus;
+import com.uitmerch.backend.common.enums.EventStatus;
 import com.uitmerch.backend.event.dto.CreateEventRequest;
 import com.uitmerch.backend.event.dto.EventResponse;
 import com.uitmerch.backend.event.dto.UpdateEventRequest;
@@ -46,6 +46,7 @@ class EventServiceTest {
     @Mock private MerchImageRepository merchImageRepository;
     @Mock private CategoryRepository categoryRepository;
     @Mock private OrganizationService organizationService;
+    @Mock private com.uitmerch.backend.following.PublicationService publicationService;
 
     @InjectMocks private EventService eventService;
 
@@ -55,7 +56,7 @@ class EventServiceTest {
     private final UUID merchId  = UUID.randomUUID();
 
     private Organization org() {
-        return Organization.builder().id(orgId).ownerId(ownerId).build();
+        return Organization.builder().id(orgId).ownerId(ownerId).status(com.uitmerch.backend.common.enums.OrganizationStatus.ACTIVE).build();
     }
 
     private Event event(EventStatus status) {
@@ -69,8 +70,7 @@ class EventServiceTest {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
         when(eventRepository.save(any())).thenReturn(event(EventStatus.DRAFT));
 
-        CreateEventRequest req = new CreateEventRequest();
-        req.setTitle("UIT Hackathon 2025");
+        CreateEventRequest req = new CreateEventRequest("UIT Hackathon 2025", null, null, null, null, null);
 
         EventResponse response = eventService.createEvent(ownerId, orgId, req);
 
@@ -84,11 +84,10 @@ class EventServiceTest {
     @CsvSource({"DRAFT,PUBLISHED", "DRAFT,CANCELLED", "PUBLISHED,ENDED", "PUBLISHED,DRAFT", "PUBLISHED,CANCELLED"})
     void updateEvent_validStatusTransition_succeeds(EventStatus from, EventStatus to) {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
-        when(eventRepository.findByIdAndOrgId(eventId, orgId)).thenReturn(Optional.of(event(from)));
+        when(eventRepository.findLockedById(eventId)).thenReturn(Optional.of(event(from)));
         when(eventRepository.save(any())).thenReturn(event(to));
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setStatus(to);
+        UpdateEventRequest req = new UpdateEventRequest(null, null, null, null, null, to);
 
         assertThat(eventService.updateEvent(ownerId, orgId, eventId, req)).isNotNull();
     }
@@ -97,10 +96,9 @@ class EventServiceTest {
     @CsvSource({"DRAFT,ENDED", "ENDED,DRAFT", "ENDED,PUBLISHED", "CANCELLED,DRAFT", "CANCELLED,PUBLISHED"})
     void updateEvent_invalidStatusTransition_throwsValidation(EventStatus from, EventStatus to) {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
-        when(eventRepository.findByIdAndOrgId(eventId, orgId)).thenReturn(Optional.of(event(from)));
+        when(eventRepository.findLockedById(eventId)).thenReturn(Optional.of(event(from)));
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setStatus(to);
+        UpdateEventRequest req = new UpdateEventRequest(null, null, null, null, null, to);
 
         assertThatThrownBy(() -> eventService.updateEvent(ownerId, orgId, eventId, req))
             .isInstanceOf(ValidationException.class);
@@ -109,10 +107,9 @@ class EventServiceTest {
     @Test
     void updateEvent_eventNotOwned_throwsResourceNotFound() {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
-        when(eventRepository.findByIdAndOrgId(eventId, orgId)).thenReturn(Optional.empty());
+        when(eventRepository.findLockedById(eventId)).thenReturn(Optional.empty());
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setTitle("New Title");
+        UpdateEventRequest req = new UpdateEventRequest("New Title", null, null, null, null, null);
 
         assertThatThrownBy(() -> eventService.updateEvent(ownerId, orgId, eventId, req))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -121,11 +118,9 @@ class EventServiceTest {
     @Test
     void updateEvent_endBeforeStart_throwsValidation() {
         when(organizationService.getOwnOrganizationEntity(ownerId, orgId)).thenReturn(org());
-        when(eventRepository.findByIdAndOrgId(eventId, orgId)).thenReturn(Optional.of(event(EventStatus.DRAFT)));
+        when(eventRepository.findLockedById(eventId)).thenReturn(Optional.of(event(EventStatus.DRAFT)));
 
-        UpdateEventRequest req = new UpdateEventRequest();
-        req.setStartsAt(LocalDateTime.of(2026, 6, 2, 10, 0));
-        req.setEndsAt(LocalDateTime.of(2026, 6, 1, 10, 0));
+        UpdateEventRequest req = new UpdateEventRequest(null, null, null, LocalDateTime.of(2026, 6, 2, 10, 0), LocalDateTime.of(2026, 6, 1, 10, 0), null);
 
         assertThatThrownBy(() -> eventService.updateEvent(ownerId, orgId, eventId, req))
             .isInstanceOf(ValidationException.class)
@@ -178,6 +173,7 @@ class EventServiceTest {
 
     @Test
     void getPublicEvent_publishedEvent_returnsResponse() {
+        when(organizationService.getOrganizationEntityById(orgId)).thenReturn(org());
         when(eventRepository.findById(eventId)).thenReturn(Optional.of(event(EventStatus.PUBLISHED)));
         when(eventMerchRepository.findByEventId(eventId)).thenReturn(Collections.emptyList());
         when(merchItemRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -186,7 +182,7 @@ class EventServiceTest {
 
         EventResponse response = eventService.getPublicEvent(eventId);
 
-        assertThat(response.getId()).isEqualTo(eventId);
+        assertThat(response.id()).isEqualTo(eventId);
     }
 
     @Test

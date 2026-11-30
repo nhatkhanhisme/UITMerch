@@ -1,8 +1,7 @@
 package com.uitmerch.backend.common.exception;
 
-import com.uitmerch.backend.common.model.ApiResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.uitmerch.backend.common.dto.ApiResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -11,21 +10,34 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error("Access denied"));
+    }
+
+    @ExceptionHandler({TypeMismatchException.class,
+        HttpMessageNotReadableException.class})
+    public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(Exception ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.error("Invalid request format."));
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(
         MethodArgumentNotValidException ex,
         WebRequest request
     ) {
-        logger.warn("Validation failed: {}", ex.getMessage());
+        log.warn("Request validation failed for {} field(s)", ex.getBindingResult().getErrorCount());
 
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
@@ -41,10 +53,12 @@ public class GlobalExceptionHandler {
         AppException ex,
         WebRequest request
     ) {
-        logger.warn("Application exception [{}]: {}", ex.getErrorCode(), ex.getMessage());
-        return ResponseEntity
-            .status(ex.getHttpStatus())
-            .body(ApiResponse.error(ex.getMessage()));
+        log.warn("Application exception [{}]: {}", ex.getErrorCode(), ex.getMessage());
+        var response = ResponseEntity.status(ex.getHttpStatus());
+        if (ex instanceof RateLimitException rateLimit) {
+            response.header("Retry-After", Long.toString(rateLimit.getRetryAfterSeconds()));
+        }
+        return response.body(ApiResponse.error(ex.getMessage()));
     }
 
     @ExceptionHandler(NoHandlerFoundException.class)
@@ -52,7 +66,7 @@ public class GlobalExceptionHandler {
         NoHandlerFoundException ex,
         WebRequest request
     ) {
-        logger.warn("Endpoint not found: {} {}", ex.getHttpMethod(), ex.getRequestURL());
+        log.warn("Endpoint not found: {} {}", ex.getHttpMethod(), ex.getRequestURL());
         return ResponseEntity
             .status(HttpStatus.NOT_FOUND)
             .body(ApiResponse.error("Endpoint not found: " + ex.getRequestURL()));
@@ -63,7 +77,7 @@ public class GlobalExceptionHandler {
         NoResourceFoundException ex,
         WebRequest request
     ) {
-        logger.warn("Endpoint not found: {} {}", ex.getHttpMethod(), ex.getResourcePath());
+        log.warn("Endpoint not found: {} {}", ex.getHttpMethod(), ex.getResourcePath());
         return ResponseEntity
             .status(HttpStatus.NOT_FOUND)
             .body(ApiResponse.error("Endpoint not found: " + ex.getResourcePath()));
@@ -74,7 +88,7 @@ public class GlobalExceptionHandler {
         Exception ex,
         WebRequest request
     ) {
-        logger.error("Unhandled exception: {}", ex.getMessage(), ex);
+        log.error("Unhandled exception: {}", ex.getMessage(), ex);
         return ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(ApiResponse.error("An unexpected error occurred"));

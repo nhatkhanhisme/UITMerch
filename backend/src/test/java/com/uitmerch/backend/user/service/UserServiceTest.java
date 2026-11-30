@@ -3,7 +3,7 @@ package com.uitmerch.backend.user.service;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.user.dto.UpdateProfileRequest;
 import com.uitmerch.backend.user.dto.UserProfileResponse;
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,9 +44,9 @@ class UserServiceTest {
 
         UserProfileResponse response = userService.getProfile(userId);
 
-        assertThat(response.getId()).isEqualTo(userId);
-        assertThat(response.getEmail()).isEqualTo("u@uit.edu.vn");
-        assertThat(response.getFullName()).isEqualTo("Nguyen Van A");
+        assertThat(response.id()).isEqualTo(userId);
+        assertThat(response.email()).isEqualTo("u@uit.edu.vn");
+        assertThat(response.fullName()).isEqualTo("Nguyen Van A");
     }
 
     @Test
@@ -66,11 +65,10 @@ class UserServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(u));
         when(userRepository.save(u)).thenReturn(u);
 
-        UpdateProfileRequest req = new UpdateProfileRequest();
-        req.setFullName("Tran Thi B");
+        UpdateProfileRequest req = new UpdateProfileRequest("Tran Thi B", null, null, null);
         // phone, address, avatarUrl not set — should remain unchanged
 
-        UserProfileResponse response = userService.updateProfile(userId, req);
+        userService.updateProfile(userId, req);
 
         assertThat(u.getFullName()).isEqualTo("Tran Thi B");
         assertThat(u.getPhone()).isEqualTo("0901234567"); // unchanged
@@ -83,11 +81,7 @@ class UserServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(u));
         when(userRepository.save(u)).thenReturn(u);
 
-        UpdateProfileRequest req = new UpdateProfileRequest();
-        req.setFullName("New Name");
-        req.setPhone("0999999999");
-        req.setAddress("New Address");
-        req.setAvatarUrl("https://example.com/avatar.jpg");
+        UpdateProfileRequest req = new UpdateProfileRequest("New Name", "0999999999", "New Address", "https://example.com/avatar.jpg");
 
         userService.updateProfile(userId, req);
 
@@ -101,7 +95,7 @@ class UserServiceTest {
     void updateProfile_userNotFound_throwsResourceNotFound() {
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.updateProfile(userId, new UpdateProfileRequest()))
+        assertThatThrownBy(() -> userService.updateProfile(userId, new UpdateProfileRequest(null, null, null, null)))
             .isInstanceOf(ResourceNotFoundException.class);
     }
 }

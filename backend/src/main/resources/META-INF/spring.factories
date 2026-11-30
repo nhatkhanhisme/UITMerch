@@ -1,0 +1,4 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.uitmerch.backend.common.config.ProfileDotenvEnvironmentPostProcessor
+org.springframework.boot.SpringApplicationRunListener=\
+com.uitmerch.backend.common.config.ProductionSafetyRunListener

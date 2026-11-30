@@ -8,7 +8,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-uitmerch.vercel.app-brightgreen?style=for-the-badge&logo=vercel)](https://uitmerch.vercel.app)
 [![Java](https://img.shields.io/badge/Java-21-blue.svg?style=for-the-badge&logo=java)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-green.svg?style=for-the-badge&logo=spring)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.1-green.svg?style=for-the-badge&logo=spring)](https://spring.io/projects/spring-boot)
 [![React](https://img.shields.io/badge/React-18-cyan.svg?style=for-the-badge&logo=react)](https://reactjs.org)
 
 </div>
@@ -66,7 +66,7 @@ The backend is a **modular monolith** built on Spring Boot, cleanly separating d
 | `/` | **Trang chủ** (Home) | Scroll-snap homepage with featured merch slider, organization grid, and campus info section |
 | `/merch` | **Kho Vật Phẩm** (Merch Store) | Full catalog with keyword search, category filters (Đồ lưu niệm, Trang phục, Đồ dùng), sorting, and pagination (16 items/page) |
 | `/organization` | **Tổ Chức** (Organizations) | Grid of 30+ clubs and faculties with search-all and sort |
-| `/event` | **Sự Kiện & Hoạt Động** (Events) | Event listing with status badges (Sắp diễn ra / Đang diễn ra / Đã kết thúc), filter by Newest or Upcoming |
+| `/events` | **Sự Kiện & Hoạt Động** (Events) | Event listing with status badges (Sắp diễn ra / Đang diễn ra / Đã kết thúc), filter by Newest or Upcoming |
 | `/auth` | **Tài Khoản** (Account) | Login / Register portal with role selection (Customer / Organizer), OTP email verification, and forgot-password / reset-password flow |
 
 ### Customer (login required)
@@ -81,7 +81,7 @@ The backend is a **modular monolith** built on Spring Boot, cleanly separating d
 - Create and manage an organization profile (subject to admin approval)
 - Publish, edit, and remove merchandise with multi-image gallery support
 - Create and manage events linked to their organization
-- Confirm and manage orders: PENDING → CONFIRMED → READY (via pickup schedule) → COMPLETED (check-in scan)
+- Confirm and manage orders: PENDING → CONFIRMED → READY (via pickup schedule) → COMPLETED (campus check-in)
 - Create pickup schedule slots that batch-transition CONFIRMED orders to READY and notify customers
 - Cancel PENDING or CONFIRMED orders with a reason
 - In-app notifications (SSE real-time) — notified on new orders and customer cancellations; persisted across page refreshes
@@ -90,6 +90,20 @@ The backend is a **modular monolith** built on Spring Boot, cleanly separating d
 - Approve or reject organization registration requests
 - Assign and revoke user roles
 - Platform-wide content oversight
+
+### Integrated features
+
+The backend and frontend implement the following features. Customer settings, guest tracking, campaign discovery and organizer tabs are documented in the [frontend reference](frontend/README.md). Local changes are distinct from the currently deployed version; see [combined validation](docs/reviews/2026-10-02-frontend-validation.md).
+
+| Feature | Behavior |
+|---|---|
+| Restock subscriptions | Customers subscribe to products and receive in-app alerts, with optional email, when stock changes from zero to positive |
+| QR pickup and order history | One-time pickup credentials for customers and guests, organizer verification/check-in, and an ownership-protected order audit trail |
+| Organization following | Customers choose merchandise/event alerts and receive notifications on an organization's first publication of each item |
+| Organizer analytics | Organization-scoped order, stock, product sales, daily activity, and pickup workload reports |
+| Preorder campaigns | Organizers set variants, a minimum quantity, and a deadline; customer reservations deduct stock and become fulfillable when the campaign succeeds |
+
+See the [backend API reference](backend/README.md#new-feature-apis) and [implementation notes](docs/reviews/2026-10-02-backend-features.md) for request bodies and workflow details.
 
 ---
 
@@ -108,10 +122,11 @@ The backend is a **modular monolith** built on Spring Boot, cleanly separating d
 ### Backend
 | Technology | Purpose |
 |---|---|
-| Java 21 + Spring Boot 3.3 | Core API framework (modular monolith) |
-| Spring Security + JWT | Authentication and role-based access control |
-| PostgreSQL + Flyway | Relational database with versioned migrations |
+| Java 21 + Spring Boot 4.1.1 | Core API framework (modular monolith) |
+| Spring Security + JWT | Persisted authentication sessions, refresh rotation, revocation, and role/ownership checks |
+| PostgreSQL + pgvector + Flyway | Relational database and migrations V1–V43; pgvector supports AI visual search |
 | Supabase Storage | Image hosting for merch and organization logos |
+| Database outbox + SMTP | Durable email and announcement delivery with retries |
 | Swagger / OpenAPI | Auto-generated API documentation |
 
 ### Frontend
@@ -129,8 +144,13 @@ The backend is a **modular monolith** built on Spring Boot, cleanly separating d
 
 ## Architecture & Docs
 
-- Backend SRS and architecture: [docs/UITMERCH_SRSv2.0.md](docs/UITMERCH_SRSv2.0.md)
-- Backend env setup: [backend/ENV_SETUP.md](backend/ENV_SETUP.md)
+- Backend SRS and architecture: [backend/docs/UITMERCH_SRSv2.0.md](backend/docs/UITMERCH_SRSv2.0.md)
+- Backend setup and API reference: [backend/README.md](backend/README.md)
+- Profile selection, frontend routing, and development/production workflow (Vietnamese): [docs/PROFILE_USAGE.md](docs/PROFILE_USAGE.md)
+- Documentation index: [docs/README.md](docs/README.md)
+- Implemented backend features: [docs/reviews/2026-10-02-backend-features.md](docs/reviews/2026-10-02-backend-features.md)
+- Recorded backend validation: [docs/reviews/2026-10-02-backend-feature-validation.json](docs/reviews/2026-10-02-backend-feature-validation.json)
+- Backend environment reference: [environment variables](backend/README.md#environment-variables)
 - Backend build config: [backend/pom.xml](backend/pom.xml)
 - Frontend entry point: [frontend/src/main.tsx](frontend/src/main.tsx)
 - Frontend scripts: [frontend/package.json](frontend/package.json)
@@ -141,46 +161,50 @@ The backend is a **modular monolith** built on Spring Boot, cleanly separating d
 
 ## Quickstart
 
-**Prerequisites:**
-- Java 21
-- Node.js 18+ and npm 9+
-- PostgreSQL (local or managed)
-- Docker (optional, recommended for backend)
+| Environment | Purpose |
+|---|---|
+| `local` | Backend development (Java 21, disposable H2) |
+| `docker` | FE development and local integration (Docker Compose) |
+| `production` | Real deployment with runtime secrets |
 
-### Backend — Docker (recommended)
+### Backend — Docker for frontend developers
+
+```bash
+docker compose up -d --build
+```
+
+Run at repository root. PostgreSQL with pgvector and Mailpit start automatically.
+API: `http://localhost:8080`; mail inbox: `http://localhost:8025`.
+No Java installation or external credentials needed. AI/storage use development substitutes.
+
+### Backend — Local debug
 
 ```bash
 cd backend
-docker compose up --build
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-- API → `http://localhost:8080`
-- Swagger UI → `http://localhost:8080/swagger-ui.html`
-- No `.env` file required — sample data is seeded automatically.
+Optional settings belong in ignored `backend/.env.local` (template: `.env.example`).
+H2 data resets on restart. Use Docker for persistent PostgreSQL and Flyway integration.
+Swagger: `http://localhost:8080/swagger-ui.html`.
 
-### Backend — Dev profile (local, H2 in-memory)
+### Automated tests
 
 ```bash
 cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-# Windows: .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+./mvnw test
+./scripts/test-postgres.sh
 ```
 
-No env vars required. Schema is generated by Hibernate and data resets on every restart.
-
-### Backend — Production (PostgreSQL + Supabase)
-
-```bash
-cd backend
-cp .env.example .env   # fill in values per backend/ENV_SETUP.md
-./mvnw spring-boot:run
-```
+Tests ignore developer dotenv files; the second command runs PostgreSQL integration coverage in a disposable database.
+See [profile usage](docs/PROFILE_USAGE.md) for production settings and pre-deploy verification.
 
 ### Frontend
 
 ```bash
 cd frontend
-npm install
+npm ci
+cp .env.example .env.local
 npm run dev        # development server at http://localhost:5173
 npm run build      # production build to dist/
 ```
@@ -197,14 +221,22 @@ npm run build      # production build to dist/
 | `GET` | `/api/v1/public/organizations` | Public | List active organizations |
 | `GET` | `/api/v1/public/events` | Public | List events |
 | `GET` | `/api/v1/categories` | Public | List all categories |
-| `GET/POST` | `/api/v1/customer/cart` | Customer | Cart management |
-| `GET/POST/PATCH` | `/api/v1/customer/orders` | Customer | Order history, instant order, cancel with reason |
-| `GET/PATCH` | `/api/v1/customer/notifications` | Customer | In-app notifications (unread count, mark read) |
-| `GET/PATCH` | `/api/v1/organizer/notifications` | Organizer | In-app notifications — new orders, customer cancellations |
+| `POST` | `/api/v1/customer/cart/checkout` | Customer | Checkout cart, grouped by organization |
+| `POST` | `/api/v1/customer/orders/instant` | Customer | Place a single-item order |
+| `PATCH` | `/api/v1/customer/orders/{id}/cancel` | Customer | Cancel own PENDING order and restore stock |
+| `GET` | `/api/v1/customer/notifications/stream` | Customer | Real-time notification stream |
+| `GET` | `/api/v1/organizer/notifications` | Organizer | Own persisted notifications |
 | `CRUD` | `/api/v1/organizations/{orgId}/merchs` | Organizer | Merch management |
 | `CRUD` | `/api/v1/organizations/{orgId}/events` | Organizer | Event management |
-| `GET/PATCH` | `/api/v1/organizations/{orgId}/orders` | Organizer | Order management, checkin, cancel, pickup schedules |
-| `GET/PATCH` | `/api/v1/admin/organizations` | Admin | Organization approval |
+| `GET` | `/api/v1/organizations/{orgId}/orders` | Organizer | Own organization orders |
+| `POST` | `/api/v1/customer/restock-subscriptions` | Customer | Subscribe to restock alerts |
+| `POST` | `/api/v1/customer/orders/{orderId}/pickup-token` | Customer | Issue a pickup credential for an owned READY order |
+| `POST` | `/api/v1/organizations/{orgId}/orders/pickup/checkin` | Organizer | Consume a pickup credential and complete its order |
+| `POST` | `/api/v1/customer/following/{orgId}` | Customer | Follow an organization with notification preferences |
+| `GET` | `/api/v1/organizations/{orgId}/analytics` | Organizer | Report for an owned organization, filtered by date |
+| `GET` | `/api/v1/public/campaigns` | Public | Discover preorder campaigns |
+| `POST` | `/api/v1/customer/campaigns/{id}/reservations` | Customer | Reserve a campaign variant using a unique request ID |
+| `PATCH` | `/api/v1/admin/organizations/{id}/status` | Admin | Approve or deactivate an organization |
 
 Full API reference: [backend/README.md](backend/README.md)
 
@@ -212,9 +244,11 @@ Full API reference: [backend/README.md](backend/README.md)
 
 ## Sample Development Credentials
 
+For the updated following, stock reminders, free products, order statuses, and preorder collections, use the opt-in [feature demo guide](docs/reviews/2026-10-03-app-management-refactor.md). Run `UITMERCH_ENV_FILE=/absolute/path/to/private-db-config python3 backend/scripts/seed-feature-demo.py --database configured` from root. The generated password for `demo.customer@uitmerch.test`, `demo.organizer@uitmerch.test`, and `demo.admin@uitmerch.test` stays in private, ignored `backend/.demo-credentials.json`.
+
 > For local development only. **Do not use in production.**
 
-**Docker / dev profile (auto-seeded):**
+**Dev profile (auto-seeded):**
 
 | Email | Password | Role |
 |---|---|---|
@@ -224,7 +258,7 @@ Full API reference: [backend/README.md](backend/README.md)
 | `cust1@uit.edu.vn` | `Cust1234` | CUSTOMER |
 | `cust2@uit.edu.vn` | `Cust1234` | CUSTOMER |
 
-**PostgreSQL real seed (V12–V15 migrations):**
+**PostgreSQL demonstration seed (V12–V16 migrations, including default Compose startup):**
 
 | Email | Password | Role |
 |---|---|---|
@@ -236,22 +270,28 @@ Full API reference: [backend/README.md](backend/README.md)
 
 ## Project Structure
 
-```
+```text
 UITMerch/
-├── backend/                        # Spring Boot application
-│   └── src/main/java/              # Domain modules (auth, merch, org, event, order)
-│   └── src/main/resources/
-│       └── db/migration/           # Flyway SQL migrations
-├── frontend/                       # React + TypeScript SPA
-│   └── src/
-│       ├── api/                    # API client functions
-│       ├── components/             # Reusable UI components
-│       ├── lib/                    # Utilities (sessionCache, etc.)
-│       ├── pages/                  # Route-level page components
-│       ├── stores/                 # Zustand global state
-│       └── types/                  # Shared TypeScript types
-│   └── vercel.json                 # SPA routing config for Vercel
-└── docs/                           # Architecture and SRS documentation
+├── compose.yaml                    # Root entry point for the local Docker stack
+├── backend/
+│   ├── src/main/java/              # Spring Boot domains and infrastructure
+│   ├── src/main/resources/         # Runtime profiles and Flyway V1–V50
+│   ├── src/test/                   # Isolated unit, H2 and PostgreSQL tests
+│   ├── scripts/                    # Test harness and explicit database maintenance
+│   ├── docs/UITMERCH_SRSv2.0.md     # Current requirements baseline
+│   ├── docker-compose.yml          # Backend + PostgreSQL + Mailpit
+│   └── README.md                   # API and backend reference
+├── frontend/
+│   ├── src/                        # API, components, features, hooks, pages, stores, tests
+│   ├── e2e/                        # Browser tests
+│   ├── public/                     # Static assets
+│   └── README.md                   # Frontend setup and behavior
+├── scripts/                        # Repository utilities
+└── docs/
+    ├── README.md                   # Documentation index
+    ├── PROFILE_USAGE.md            # Current environment workflows
+    ├── DATABASE_MAINTENANCE.md      # Migration and recovery reference
+    └── reviews/                    # Dated historical reviews and validation evidence
 ```
 
 ---
@@ -260,16 +300,27 @@ UITMerch/
 
 **Backend:**
 
-```powershell
+```bash
 cd backend
 ./mvnw test
 ./mvnw clean package
 ```
 
+PostgreSQL-dependent suites are skipped without a test database. To run the complete backend suite using a disposable PostgreSQL container, from the repository root:
+
+```bash
+backend/scripts/test-postgres.sh -q
+```
+
+The harness requires Bash, Docker and Java 21, uses a disposable database, and prints the retained test report location. The [latest recorded verification](docs/ENVIRONMENT_REFACTOR_VERIFICATION.md) reports **343 backend tests, no failures/errors, one opt-in performance audit skipped; 70 frontend tests and a successful build**. Historical results live under [docs/reviews](docs/reviews/README.md) and do not describe the current deployment.
+
 **Frontend:**
 
 ```bash
 cd frontend
+npm test
+npx playwright install --with-deps chromium
+npm run test:e2e
 npm run build
 ```
 
@@ -280,9 +331,15 @@ npm run build
 **Frontend** is deployed on **Vercel**: [https://uitmerch.vercel.app](https://uitmerch.vercel.app)
 
 - The `frontend/vercel.json` catch-all rewrite ensures React Router handles all client-side routes correctly on page refresh.
-- No additional build configuration is needed — Vite outputs to `dist/` and Vercel serves it automatically.
+- Configure root `frontend`, install `npm ci`, build `npm run build`, output `dist`. Local Vite uses `VITE_API_BASE_URL`; the built API client uses same-origin `/api/...` requests through the Vercel rewrite.
+- The current API rewrite points to production. Use local Vite with Docker for integration checks; see [profile usage](docs/PROFILE_USAGE.md).
+- Deploy backend V43 and the campaign context endpoints before this frontend. List exact production/preview origins in backend CORS.
+- GitHub CI runs isolated PostgreSQL backend tests plus frontend unit/browser/build checks before triggering Render on `main`. Vercel Git deployments are independent; its private settings must be checked separately.
+- See [combined validation and deploy findings](docs/reviews/2026-10-02-frontend-validation.md) for historical deployment findings and local results.
 
-**Backend** requires a Java 21 runtime with PostgreSQL and (optionally) a Supabase project for image storage. Refer to [backend/ENV_SETUP.md](backend/ENV_SETUP.md) for full configuration.
+**Backend** requires a Java 21 runtime, PostgreSQL with pgvector, SMTP configuration, and Supabase Storage configuration for the production profile. Refer to the [backend environment reference](backend/README.md#environment-variables) for configuration.
+
+Use `local` for backend debugging, `docker` for FE/integration development, and `production` for deployment. Production secrets come from runtime variables, never dotenv. Automated `test` configuration is separate.
 
 ---
 

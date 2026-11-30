@@ -36,6 +36,14 @@ class WishlistServiceTest {
     @Mock private MerchItemRepository merchItemRepository;
     @Mock private MerchImageRepository merchImageRepository;
 
+    @Mock private com.uitmerch.backend.auth.repository.UserRepository userRepository;
+
+    @org.junit.jupiter.api.BeforeEach
+    void existingAccount() {
+        org.mockito.Mockito.lenient().when(userRepository.findLockedById(any()))
+            .thenAnswer(inv -> Optional.of(com.uitmerch.backend.auth.entity.User.builder().id(inv.getArgument(0)).build()));
+    }
+
     @InjectMocks private WishlistService wishlistService;
 
     private final UUID userId    = UUID.randomUUID();
@@ -64,8 +72,8 @@ class WishlistServiceTest {
 
         var response = wishlistService.getWishlist(userId);
 
-        assertThat(response.getItems()).hasSize(1);
-        assertThat(response.getId()).isEqualTo(wishlistId);
+        assertThat(response.items()).hasSize(1);
+        assertThat(response.id()).isEqualTo(wishlistId);
     }
 
     @Test
@@ -77,7 +85,7 @@ class WishlistServiceTest {
 
         var response = wishlistService.getWishlist(userId);
 
-        assertThat(response.getItems()).isEmpty();
+        assertThat(response.items()).isEmpty();
         verify(wishlistRepository).save(any());
     }
 

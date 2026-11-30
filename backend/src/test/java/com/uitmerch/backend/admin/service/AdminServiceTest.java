@@ -5,9 +5,9 @@ import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.order.service.OrderService;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
@@ -75,7 +75,7 @@ class AdminServiceTest {
 
         var page = adminService.listUsers("ORGANIZER", Pageable.unpaged());
 
-        assertThat(page.getContent().get(0).getRole()).isEqualTo(UserRole.ORGANIZER);
+        assertThat(page.getContent().get(0).role()).isEqualTo(UserRole.ORGANIZER);
     }
 
     @Test
@@ -90,18 +90,18 @@ class AdminServiceTest {
     @Test
     void updateUserRole_success_changesRole() {
         User u = user(UserRole.CUSTOMER);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(u));
+        when(userRepository.findLockedById(userId)).thenReturn(Optional.of(u));
         when(userRepository.save(u)).thenReturn(u);
 
         UserSummaryResponse response = adminService.updateUserRole(userId, UserRole.ORGANIZER);
 
-        assertThat(response.getRole()).isEqualTo(UserRole.ORGANIZER);
+        assertThat(response.role()).isEqualTo(UserRole.ORGANIZER);
         verify(userRepository).save(u);
     }
 
     @Test
     void updateUserRole_userNotFound_throwsResourceNotFound() {
-        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findLockedById(userId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> adminService.updateUserRole(userId, UserRole.ADMIN))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -112,7 +112,7 @@ class AdminServiceTest {
     @Test
     void setUserActive_deactivate_setsActiveToFalse() {
         User u = user(UserRole.CUSTOMER);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(u));
+        when(userRepository.findLockedById(userId)).thenReturn(Optional.of(u));
         when(userRepository.save(u)).thenReturn(u);
 
         adminService.setUserActive(userId, false);
@@ -125,7 +125,7 @@ class AdminServiceTest {
     void setUserActive_activate_setsActiveToTrue() {
         User u = user(UserRole.CUSTOMER);
         u.setActive(false);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(u));
+        when(userRepository.findLockedById(userId)).thenReturn(Optional.of(u));
         when(userRepository.save(u)).thenReturn(u);
 
         adminService.setUserActive(userId, true);
@@ -135,7 +135,7 @@ class AdminServiceTest {
 
     @Test
     void setUserActive_userNotFound_throwsResourceNotFound() {
-        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(userRepository.findLockedById(userId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> adminService.setUserActive(userId, false))
             .isInstanceOf(ResourceNotFoundException.class);
