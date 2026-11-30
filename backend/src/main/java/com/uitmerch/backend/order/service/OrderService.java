@@ -64,6 +64,10 @@ public class OrderService {
     private final SseEmitterManager sseEmitterManager;
     private final PickupScheduleRepository pickupScheduleRepository;
 
+    private static final String EVENT_NEW_ORDER          = "NEW_ORDER";
+    private static final String EVENT_ORDER_CANCELLED    = "ORDER_CANCELLED";
+    private static final String EVENT_STATUS_CHANGED     = "ORDER_STATUS_CHANGED";
+
     // ------------------------------------------------------------------ //
     //  CART CHECKOUT
     // ------------------------------------------------------------------ //
@@ -143,7 +147,7 @@ public class OrderService {
             orderItems.forEach(item -> item.setOrderId(orderId));
             List<OrderItem> savedItems = orderItemRepository.saveAll(orderItems);
 
-            notifyOrganizer(orgId, order, "NEW_ORDER");
+            notifyOrganizer(orgId, order, EVENT_NEW_ORDER);
             notifyCustomerOrderPlaced(order);
             results.add(OrderResponse.from(order, savedItems));
         }
@@ -214,7 +218,7 @@ public class OrderService {
             .build();
         orderItem = orderItemRepository.save(orderItem);
 
-        notifyOrganizer(merch.getOrgId(), order, "NEW_ORDER");
+        notifyOrganizer(merch.getOrgId(), order, EVENT_NEW_ORDER);
         notifyCustomerOrderPlaced(order);
         var result = OrderResponse.from(order, List.of(orderItem));
         checkoutSecurity.finish(checkout, List.of(result));
@@ -313,7 +317,7 @@ public class OrderService {
             orderItems.forEach(item -> item.setOrderId(orderId));
             List<OrderItem> savedItems = orderItemRepository.saveAll(orderItems);
 
-            notifyOrganizer(orgId, order, "NEW_ORDER");
+            notifyOrganizer(orgId, order, EVENT_NEW_ORDER);
             notifyCustomerOrderPlaced(order);
             results.add(OrderResponse.from(order, savedItems));
         }
@@ -411,7 +415,7 @@ public class OrderService {
         PickupSchedule schedule = loadPickupSchedule(order);
 
         notifyCustomerInApp(order, newStatus);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_STATUS_CHANGED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_STATUS_CHANGED);
 
         return OrderResponse.from(order, items, schedule);
     }
@@ -452,7 +456,7 @@ public class OrderService {
         PickupSchedule schedule = loadPickupSchedule(order);
 
         notifyCustomerInApp(order, OrderStatus.COMPLETED);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_STATUS_CHANGED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_STATUS_CHANGED);
 
         return OrderResponse.from(order, items, schedule);
     }
@@ -593,7 +597,7 @@ public class OrderService {
 
         sendCancelEmail(order, "customer");
         notifyOrgOwnerOfCancel(order);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_CANCELLED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
 
         return OrderResponse.from(order, items);
     }
@@ -629,7 +633,7 @@ public class OrderService {
 
         sendCancelEmail(order, "organizer");
         notifyCustomerInApp(order, OrderStatus.CANCELLED);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_CANCELLED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
 
         return OrderResponse.from(order, items);
     }
@@ -647,15 +651,7 @@ public class OrderService {
         restoreStockForItems(orderItemRepository.findByOrderId(orderId));
         sendCancelEmail(order, "campaign");
         notifyCustomerInApp(order, OrderStatus.CANCELLED);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_CANCELLED");
-    }
-
-    //  GUEST ORDER TRACKING
-    // ------------------------------------------------------------------ //
-
-    @Transactional(readOnly = true)
-    public OrderResponse getGuestOrderByEmail(UUID orderId, String guestEmail) {
-        throw new ResourceNotFoundException("Order",orderId.toString());
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
     }
 
     @Transactional
@@ -668,7 +664,7 @@ public class OrderService {
         historyService.record(order,null,OrderStatus.PENDING,"SYSTEM");
         restoreStockForItems(orderItemRepository.findByOrderId(id));
         notifyCustomerInApp(order,OrderStatus.CANCELLED);
-        notifyOrganizer(order.getOrgId(),order,"ORDER_CANCELLED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
     }
 
     // ------------------------------------------------------------------ //
@@ -762,7 +758,7 @@ public class OrderService {
             Organization org = organizationService.getOrganizationEntityById(orgId);
             String shortId = order.getId().toString().substring(0, 8).toUpperCase();
 
-            if ("NEW_ORDER".equals(eventType)) {
+            if (EVENT_NEW_ORDER.equals(eventType)) {
                 notificationService.saveOnly(
                     org.getOwnerId(),
                     "Đơn hàng mới",
@@ -770,7 +766,7 @@ public class OrderService {
                     NotificationType.NEW_ORDER,
                     order.getId()
                 );
-            } else if ("ORDER_CANCELLED".equals(eventType)) {
+            } else if (EVENT_ORDER_CANCELLED.equals(eventType)) {
                 notificationService.saveOnly(
                     org.getOwnerId(),
                     "Đơn hàng bị huỷ",

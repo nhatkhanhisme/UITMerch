@@ -449,8 +449,6 @@ export const MOCK_PRODUCTS: MockProduct[] = [
   },
 ];
 
-export const FEATURED_PRODUCTS = MOCK_PRODUCTS.filter((p) => p.featured);
-
 export function findProductById(id: string | undefined) {
   return MOCK_PRODUCTS.find((product) => product.id === id);
 }

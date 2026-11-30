@@ -85,15 +85,6 @@ export function toAuthSession(payload: AuthResponse): AuthSession {
   };
 }
 
-export function setAuthHeader(token: string | null) {
-  if (token) {
-    apiClient.defaults.headers.common.Authorization = `Bearer ${token}`;
-    return;
-  }
-
-  delete apiClient.defaults.headers.common.Authorization;
-}
-
 export async function resendOtp(email: string) {
   const { data } = await apiClient.post<ApiResponse<null>>(
     "/api/v1/auth/resend-otp",
