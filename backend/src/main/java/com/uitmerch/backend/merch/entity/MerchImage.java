@@ -1,8 +1,8 @@
 package com.uitmerch.backend.merch.entity;
 
-import com.uitmerch.backend.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.UuidGenerator;
 
 import java.util.UUID;
 
@@ -13,7 +13,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class MerchImage extends BaseEntity {
+public class MerchImage {
+
+    @Id
+    @GeneratedValue
+    @UuidGenerator
+    @Column(updatable = false, nullable = false)
+    private UUID id;
 
     @Column(name = "merch_id", nullable = false, updatable = false)
     private UUID merchId;
