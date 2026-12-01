@@ -65,6 +65,12 @@ class ProfileStartupIntegrationTest {
                 "--app.dev.seed-data=false", "--spring.main.banner-mode=off"));
         args.add("--spring.profiles.active=" + profile);
         args.add("--app.dev.mock-mail=" + mock);
+        if (file.equals("local")) {
+            // The local profile is H2 create-drop by design; only docker and production use the PostgreSQL harness.
+            var kept = Files.readAllLines(directory.resolve(".env." + file)).stream()
+                    .filter(line -> !line.startsWith("SPRING_DATASOURCE_")).toList();
+            Files.write(directory.resolve(".env." + file), kept);
+        }
         for (String line : Files.readAllLines(directory.resolve(".env." + file))) {
             int equals = line.indexOf('=');
             if (equals > 0) args.add("--" + line.substring(0, equals).toLowerCase(Locale.ROOT).replace('_', '.') + line.substring(equals));
