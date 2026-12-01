@@ -53,9 +53,7 @@ public class AuthController {
             @Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest
     ) {
-        if (!rateLimiterService.isAllowed("register:" + ipUtil.extractClientIp(httpRequest), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)) {
-            throw new ValidationException("Too many registration attempts. Please try again later.");
-        }
+        limitPerIpAndEmail("register", request.email(), httpRequest, "Too many registration attempts. Please try again later.");
         authService.register(request);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -74,9 +72,7 @@ public class AuthController {
             @Valid @RequestBody RegisterOrganizerRequest request,
             HttpServletRequest httpRequest
     ) {
-        if (!rateLimiterService.isAllowed("register:" + ipUtil.extractClientIp(httpRequest), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)) {
-            throw new ValidationException("Too many registration attempts. Please try again later.");
-        }
+        limitPerIpAndEmail("register", request.email(), httpRequest, "Too many registration attempts. Please try again later.");
         authService.registerOrganizer(request);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -155,9 +151,7 @@ public class AuthController {
             @Valid @RequestBody ResendOtpRequest request,
             HttpServletRequest httpRequest
     ) {
-        if (!rateLimiterService.isAllowed("resend-otp:" + ipUtil.extractClientIp(httpRequest), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)) {
-            throw new ValidationException("Too many OTP requests. Please try again later.");
-        }
+        limitPerIpAndEmail("otp-resend", request.email(), httpRequest, "Too many OTP requests. Please try again later.");
         authService.resendOtp(request.email());
         return ResponseEntity.ok(BaseResponse.success("If your account is pending verification, a new code has been sent.", null));
     }
@@ -172,9 +166,7 @@ public class AuthController {
             @Valid @RequestBody ForgotPasswordRequest request,
             HttpServletRequest httpRequest
     ) {
-        if (!rateLimiterService.isAllowed("pwd-reset:" + ipUtil.extractClientIp(httpRequest), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)) {
-            throw new ValidationException("Too many password-reset attempts. Please try again later.");
-        }
+        limitPerIpAndEmail("forgot-password", request.email(), httpRequest, "Too many password-reset attempts. Please try again later.");
         authService.forgotPassword(request.email());
         return ResponseEntity.ok(BaseResponse.success("If the account exists, a reset code has been sent.", null));
     }
@@ -191,6 +183,18 @@ public class AuthController {
         limitOtpSubmission(request.email(), httpRequest);
         authService.resetPassword(request);
         return ResponseEntity.ok(BaseResponse.success("Password reset successfully. You can now log in.", null));
+    }
+
+    /**
+     * Unauthenticated flows that send mail or create accounts are limited twice: per client IP (one source
+     * spraying many addresses) and per canonical email (many sources hitting one mailbox). The IP bucket is
+     * checked first so a blocked source cannot also burn a victim's per-email allowance.
+     */
+    private void limitPerIpAndEmail(String action, String email, HttpServletRequest request, String message) {
+        if (!rateLimiterService.isAllowed(action + ":ip:" + ipUtil.extractClientIp(request), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)
+                || !rateLimiterService.isAllowed(action + ":email:" + EmailNormalizer.rateLimitKey(email), REGISTER_MAX_ATTEMPTS, REGISTER_WINDOW)) {
+            throw new ValidationException(message);
+        }
     }
 
     private void limitOtpSubmission(String email, HttpServletRequest request) {
