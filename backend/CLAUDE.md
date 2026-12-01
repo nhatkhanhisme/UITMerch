@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V31) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
+Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V52) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
 
 ## Package root
 
@@ -117,7 +117,18 @@ Swagger is disabled in production by default (`springdoc.swagger-ui.enabled: ${S
 
 `RateLimiterService` implements a per-key sliding-window counter (`ConcurrentHashMap<String, Deque<Instant>>`). Apply it at the Controller level using `IpUtil.extractClientIp(HttpServletRequest)` as the key suffix. Only trust `X-Forwarded-For` when `APP_TRUSTED_PROXY_IPS` is configured and the connecting IP is in the list.
 
-Current limits: login 10/15 min · register/resend-OTP/forgot-password 5/hr · guest checkout 20/hr.
+Current limits: login 10/15 min · guest checkout 20/hr · register, resend-OTP and forgot-password 5/hr **per client IP and, separately, per mailbox** (`register:ip|email`, `otp-resend:ip|email`, `forgot-password:ip|email`; both register endpoints share one bucket) · OTP submission 10/15 min per mailbox and 30/15 min per IP. Mailbox keys always come from `EmailNormalizer.rateLimitKey` (SHA-256 of the canonical email).
+
+### Emails and passwords
+
+- Every email lookup, uniqueness check, OTP flow and rate-limit key goes through `common/util/EmailNormalizer` (trim + `toLowerCase(Locale.ROOT)`). `users.email` is stored lower-case and `uq_users_email_lower` (V51) is unique.
+- Passwords are validated by `@StrongPassword` (8–128 characters, upper + lower + digit) as bean validation, so a weak password is a field-level 400 before any account lookup. Do not re-add service-level password checks.
+
+### Administrators
+
+- `AdminUserService` forbids self role change and self deactivation (403) and refuses to demote or deactivate the last active admin (409). Every admin-changing operation first locks all active admins in id order (`UserRepository#lockActiveAdmins`), then the target row.
+- Role and activation changes, and the bootstrap promotion, are appended to `admin_audit_log` (V52) by `AdminAuditService` in the same transaction; a failed audit insert rolls the change back. The log has no update/delete path.
+- `APP_BOOTSTRAP_ADMIN_EMAIL` (`app.bootstrap.admin-email`) promotes that verified account to ADMIN at startup **only while no active administrator exists**. Remove it after first use; the address is never logged.
 
 ### Dev endpoint
 
@@ -129,7 +140,7 @@ Flyway runs on startup (production/docker profiles). Migration files: `src/main/
 
 Never edit existing migration files. Always add a new `VN+1__description.sql` for schema changes.
 
-Current highest: **V31** (`NEW_ORDER` notification type).
+Current highest: **V52** (`admin_audit_log`). V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
 
 | Migration | Contents |
 |---|---|
