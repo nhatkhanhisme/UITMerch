@@ -88,15 +88,6 @@ class AdminAndRegistrationCharacterizationFeatureTest extends BackendFeatureTest
             .isIn(401, 403);
     }
 
-    @Test void adminTodayCanDemoteOrDeactivateThemselves() throws Exception {
-        // Characterization: P0 item 6 adds guards (self-change and last-admin) and flips these expectations.
-        var self = user(UserRole.ADMIN);
-        mvc.perform(patch("/api/v1/admin/users/" + self.getId() + "/role").header("Authorization", "Bearer " + token(self))
-            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("role", "CUSTOMER"))))
-            .andExpect(status().isOk());
-        assertThat(users.findById(self.getId()).orElseThrow().getRole()).isEqualTo(UserRole.CUSTOMER);
-    }
-
     @Test void organizerRegistrationCreatesAnUnverifiedOrganizerAndRefusesExistingEmails() throws Exception {
         String email = "reg-" + UUID.randomUUID() + "@uit.edu.vn";
         String body = json.writeValueAsString(Map.of("email", email, "password", "Password1", "fullName", "Club Lead"));
