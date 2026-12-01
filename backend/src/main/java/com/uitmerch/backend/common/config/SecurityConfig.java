@@ -70,6 +70,15 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    /** API responses are never rendered; Swagger UI (when enabled) needs its own scripts, styles and images. */
+    private String contentSecurityPolicy() {
+        if (swaggerEnabled) {
+            return "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                + "font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'";
+        }
+        return "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'";
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -100,7 +109,7 @@ public class SecurityConfig {
             
             .headers(headers -> headers
                 .referrerPolicy(policy -> policy.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
-                .contentSecurityPolicy(policy -> policy.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")))
+                .contentSecurityPolicy(policy -> policy.policyDirectives(contentSecurityPolicy())))
 
             // Define authorization rules
             .authorizeHttpRequests(authz -> {
