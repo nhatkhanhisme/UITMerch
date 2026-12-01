@@ -2,6 +2,8 @@ package com.uitmerch.backend.user.service;
 
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
+import com.uitmerch.backend.common.audit.AdminAuditAction;
+import com.uitmerch.backend.common.audit.AdminAuditService;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ForbiddenException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -26,6 +29,7 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final UserCacheService userCacheService;
+    private final AdminAuditService audit;
 
     public Page<UserSummaryResponse> listUsers(String roleFilter, Pageable pageable) {
         if (roleFilter != null) {
@@ -49,8 +53,12 @@ public class AdminUserService {
             throw new ForbiddenException("Administrators cannot change their own role.");
         if (user.getRole() == UserRole.ADMIN && user.isActive() && newRole != UserRole.ADMIN)
             requireAnotherActiveAdmin(activeAdmins, userId);
-        if (user.getRole() != newRole)
+        UserRole previousRole = user.getRole();
+        if (previousRole != newRole) {
             user.setAuthVersion(user.getAuthVersion() + 1);
+            audit.record(actorId, AdminAuditAction.USER_ROLE_CHANGED, "USER", userId,
+                    Map.of("role", previousRole.name()), Map.of("role", newRole.name()));
+        }
         user.setRole(newRole);
         UserSummaryResponse response = UserSummaryResponse.from(userRepository.save(user));
         userCacheService.evict(userId);
@@ -66,8 +74,11 @@ public class AdminUserService {
             throw new ForbiddenException("Administrators cannot deactivate their own account.");
         if (!active && user.getRole() == UserRole.ADMIN && user.isActive())
             requireAnotherActiveAdmin(activeAdmins, userId);
-        if (user.isActive() != active)
+        if (user.isActive() != active) {
             user.setAuthVersion(user.getAuthVersion() + 1);
+            audit.record(actorId, active ? AdminAuditAction.USER_ACTIVATED : AdminAuditAction.USER_DEACTIVATED, "USER", userId,
+                    Map.of("active", user.isActive()), Map.of("active", active));
+        }
         user.setActive(active);
         log.info("User {} {} by admin {}", userId, active ? "activated" : "deactivated", actorId);
         UserSummaryResponse response = UserSummaryResponse.from(userRepository.save(user));
