@@ -16,6 +16,7 @@ import com.uitmerch.backend.common.security.JwtTokenProvider;
 import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.common.security.TokenBlacklistService;
 import com.uitmerch.backend.common.security.UserCacheService;
+import com.uitmerch.backend.common.util.EmailNormalizer;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -75,7 +76,7 @@ public class AuthService {
         // Generic error for both unknown email and wrong code — prevents user enumeration
         final InvalidOtpException genericError = new InvalidOtpException("Invalid email or OTP code");
 
-        User user = userRepository.findLockedByEmail(request.email()).orElseThrow(() -> genericError);
+        User user = userRepository.findLockedByEmail(EmailNormalizer.normalize(request.email())).orElseThrow(() -> genericError);
         if (!user.isActive()) throw genericError;
 
         OtpToken otp = otpTokenRepository
@@ -115,7 +116,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findLockedByEmail(request.email())
+        User user = userRepository.findLockedByEmail(EmailNormalizer.normalize(request.email()))
                 .orElseThrow(() -> new AuthenticationException("Invalid email or password"));
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
@@ -174,6 +175,7 @@ public class AuthService {
             String email, String password, String fullName,
             String phone, String address, UserRole role
     ) {
+        email = EmailNormalizer.normalize(email);
         if (userRepository.existsByEmail(email)) {
             throw new UserAlreadyExistsException("Email is already registered");
         }
@@ -245,7 +247,7 @@ public class AuthService {
     @Transactional
     public void resendOtp(String email) {
         // Silent no-op for unknown, already-verified, or inactive accounts — prevents enumeration
-        userRepository.findLockedByEmail(email).ifPresent(user -> {
+        userRepository.findLockedByEmail(EmailNormalizer.normalize(email)).ifPresent(user -> {
             if (user.isActive() && !user.isVerified()) {
                 issueOtp(user);
                 log.info("OTP re-issued for unverified user {}", user.getId());
@@ -256,7 +258,7 @@ public class AuthService {
     @Transactional
     public void forgotPassword(String email) {
         // Use a generic response to avoid revealing whether an email is registered
-        userRepository.findLockedByEmail(email).ifPresent(user -> {
+        userRepository.findLockedByEmail(EmailNormalizer.normalize(email)).ifPresent(user -> {
             if (user.isActive() && user.isVerified()) {
                 OtpToken previous = otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user).orElse(null);
                 if (previous != null && previous.getLockedUntil() != null && previous.getLockedUntil().isAfter(LocalDateTime.now())) return;
@@ -282,7 +284,7 @@ public class AuthService {
     public void resetPassword(ResetPasswordRequest request) {
         final InvalidOtpException genericError = new InvalidOtpException("Invalid email or OTP code");
 
-        User user = userRepository.findLockedByEmail(request.email()).orElseThrow(() -> genericError);
+        User user = userRepository.findLockedByEmail(EmailNormalizer.normalize(request.email())).orElseThrow(() -> genericError);
         if (!user.isActive()) throw genericError;
 
         OtpToken otp = otpTokenRepository

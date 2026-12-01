@@ -9,6 +9,7 @@ import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.auth.service.AuthService;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.util.IpUtil;
+import com.uitmerch.backend.common.util.EmailNormalizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -22,7 +23,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
 import jakarta.servlet.http.HttpServletResponse;
-import java.util.Locale;
 import java.util.Map;
 
 @RestController
@@ -194,7 +194,7 @@ public class AuthController {
     }
 
     private void limitOtpSubmission(String email, HttpServletRequest request) {
-        String account = email.trim().toLowerCase(Locale.ROOT);
+        String account = EmailNormalizer.rateLimitKey(email);
         if (!rateLimiterService.isAllowed("otp-submit:account:" + account, 10, LOGIN_WINDOW)
             || !rateLimiterService.isAllowed("otp-submit:ip:" + ipUtil.extractClientIp(request), 30, LOGIN_WINDOW)) {
             throw new RateLimitException("Too many OTP attempts. Please try again later.", 900);
