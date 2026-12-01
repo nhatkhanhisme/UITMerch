@@ -72,7 +72,8 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public OrganizationResponse getOrganization(UUID orgId) {
-        Organization org = organizationRepository.findById(orgId)
+        // Public route: an organization that is not ACTIVE must be indistinguishable from a missing one.
+        Organization org = organizationRepository.findByIdAndStatus(orgId, OrganizationStatus.ACTIVE)
             .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
         return withFollowers(OrganizationResponse.from(org, countPublishedMerch(org.getId())), batchCountFollowers(List.of(org.getId())));
     }
