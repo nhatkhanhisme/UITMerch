@@ -180,8 +180,6 @@ public class AuthService {
             throw new UserAlreadyExistsException("Email is already registered");
         }
 
-        validatePassword(password);
-
         User user = User.builder()
                 .email(email)
                 .passwordHash(passwordEncoder.encode(password))
@@ -199,22 +197,6 @@ public class AuthService {
         }
 
         issueOtp(user);
-    }
-
-    private void validatePassword(String password) {
-        if (password == null || password.length() < 8) {
-            throw new ValidationException(
-                    "Password must be at least 8 characters and include uppercase, lowercase, and a number"
-            );
-        }
-        boolean hasUpper = password.chars().anyMatch(Character::isUpperCase);
-        boolean hasLower = password.chars().anyMatch(Character::isLowerCase);
-        boolean hasDigit = password.chars().anyMatch(Character::isDigit);
-        if (!hasUpper || !hasLower || !hasDigit) {
-            throw new ValidationException(
-                    "Password must be at least 8 characters and include uppercase, lowercase, and a number"
-            );
-        }
     }
 
     private void issueOtp(User user) {
@@ -309,8 +291,6 @@ public class AuthService {
             otpTokenRepository.save(otp);
             throw genericError;
         }
-
-        validatePassword(request.newPassword());
 
         otp.setUsed(true);
         otpTokenRepository.save(otp);
