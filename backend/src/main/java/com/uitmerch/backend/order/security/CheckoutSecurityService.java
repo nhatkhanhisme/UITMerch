@@ -1,17 +1,19 @@
 package com.uitmerch.backend.order.security;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uitmerch.backend.auth.repository.UserRepository;
-import com.uitmerch.backend.common.delivery.BackgroundJobService;
+import com.uitmerch.backend.background.BackgroundJobService;
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.order.dto.OrderResponse;
 import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.common.security.SecurityCredentials;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.*;
 import java.util.*;
+import jakarta.annotation.PostConstruct;
 
 @Service @RequiredArgsConstructor
 public class CheckoutSecurityService {
@@ -34,7 +37,7 @@ public class CheckoutSecurityService {
     @Value("${app.checkout.max-pending:3}") private int maxPending;
     @Value("${app.checkout.pending-hours:48}") private int pendingHours;
 
-    @jakarta.annotation.PostConstruct
+    @PostConstruct
     void validateConfiguration() {
         if(maxQuantity<1 || maxPending<1 || pendingHours<1) throw new IllegalStateException("Checkout limits must be positive.");
     }
@@ -44,7 +47,7 @@ public class CheckoutSecurityService {
         return value.trim().toLowerCase(Locale.ROOT);
     }
     private CheckoutActor lockedActor(String key) {
-        String dialect = jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
+        String dialect = jdbc.execute((ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
         if ("PostgreSQL".equals(dialect)) {
             jdbc.update("INSERT INTO checkout_actors(actor_key,failed_attempts) VALUES (?,0) ON CONFLICT DO NOTHING",key);
         } else {
@@ -111,7 +114,7 @@ public class CheckoutSecurityService {
             var attempt=new CheckoutAttempt();attempt.setId(id);attempt.setActorKey(key);attempt.setFingerprint(fingerprint);
             attempt.setCreatedAt(Instant.now());attempts.saveAndFlush(attempt);
             return new Started(id,key,null);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
+        } catch (JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
     }
     public void attach(Order order, Started checkout, boolean campaign) {
         order.setCheckoutId(checkout.id()); order.setCheckoutActor(checkout.actor());
@@ -119,6 +122,6 @@ public class CheckoutSecurityService {
     }
     public void finish(Started checkout,List<OrderResponse> orders) {
         try { attempts.findById(checkout.id()).orElseThrow().setResponseJson(json.writeValueAsString(orders)); }
-        catch (com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
+        catch (JsonProcessingException ex) { throw new IllegalStateException("Unable to persist checkout result",ex); }
     }
 }

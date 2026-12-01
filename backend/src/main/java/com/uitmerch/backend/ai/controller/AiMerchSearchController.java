@@ -2,10 +2,15 @@ package com.uitmerch.backend.ai.controller;
 
 import com.uitmerch.backend.ai.dto.VisualSearchResponse;
 import com.uitmerch.backend.ai.service.VisualSearchService;
-import com.uitmerch.backend.common.model.ApiResponse;
+import com.uitmerch.backend.common.dto.BaseResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.uitmerch.backend.common.exception.RateLimitException;
+import com.uitmerch.backend.common.service.RateLimiterService;
+import com.uitmerch.backend.common.util.IpUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import java.time.Duration;
 
 @RestController
 @RequestMapping("/api/v1/public/merch")
@@ -22,8 +28,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class AiMerchSearchController {
 
     private final VisualSearchService visualSearchService;
-    private final com.uitmerch.backend.common.service.RateLimiterService rateLimiter;
-    private final com.uitmerch.backend.common.util.IpUtil ipUtil;
+    private final RateLimiterService rateLimiter;
+    private final IpUtil ipUtil;
 
     @PostMapping(value = "/visual-search", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
@@ -32,17 +38,17 @@ public class AiMerchSearchController {
                       "Accepts JPEG, PNG, WebP up to 5 MB. No authentication required."
     )
     @ApiResponses({
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Search completed"),
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid file type, size, or AI error")
+        @ApiResponse(responseCode = "200", description = "Search completed"),
+        @ApiResponse(responseCode = "400", description = "Invalid file type, size, or AI error")
     })
-    public ResponseEntity<ApiResponse<VisualSearchResponse>> visualSearch(
-        @RequestPart("image") MultipartFile image, jakarta.servlet.http.HttpServletRequest request
+    public ResponseEntity<BaseResponse<VisualSearchResponse>> visualSearch(
+        @RequestPart("image") MultipartFile image, HttpServletRequest request
     ) {
-        if (!rateLimiter.isAllowed("visual-search:ip:" + ipUtil.extractClientIp(request), 5, java.time.Duration.ofMinutes(1))
-            || !rateLimiter.isAllowed("visual-search:global", 20, java.time.Duration.ofMinutes(1))) {
-            throw new com.uitmerch.backend.common.exception.RateLimitException("Too many image searches. Please try again later.", 60);
+        if (!rateLimiter.isAllowed("visual-search:ip:" + ipUtil.extractClientIp(request), 5, Duration.ofMinutes(1))
+            || !rateLimiter.isAllowed("visual-search:global", 20, Duration.ofMinutes(1))) {
+            throw new RateLimitException("Too many image searches. Please try again later.", 60);
         }
         VisualSearchResponse result = visualSearchService.search(image);
-        return ResponseEntity.ok(ApiResponse.success("Tìm kiếm thành công.", result));
+        return ResponseEntity.ok(BaseResponse.success("Tìm kiếm thành công.", result));
     }
 }

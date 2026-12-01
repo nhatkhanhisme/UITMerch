@@ -1,13 +1,17 @@
 package com.uitmerch.backend.common.config;
+import com.uitmerch.backend.common.constant.AppConstants;
 
+import com.uitmerch.backend.auth.service.AuthSessionService;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
-import com.uitmerch.backend.common.service.TokenBlacklistService;
+import com.uitmerch.backend.common.security.TokenBlacklistService;
+import com.uitmerch.backend.common.security.UserCacheService;
+import com.uitmerch.backend.common.security.UserSecurityContext;
+import org.springframework.security.authentication.BadCredentialsException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -18,33 +22,33 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Set;
+import java.util.UUID;
+
 
 /**
  * JWT Authentication Filter.
  * Intercepts every request, extracts JWT from Authorization header,
  * validates token, and sets Spring Security authentication.
- * 
+ *
  * NFR02: Strict role checks at Controller/Route level using @PreAuthorize("hasRole(...)").
  */
+@Slf4j
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-    
-    private static final Logger logger = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
-    private static final String AUTHORIZATION_HEADER = "Authorization";
-    private static final String BEARER_PREFIX = "Bearer ";
-    
+
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenBlacklistService tokenBlacklistService;
-    private final com.uitmerch.backend.auth.repository.UserRepository userRepository;
-    private final com.uitmerch.backend.auth.service.AuthSessionService authSessionService;
+    private final UserCacheService userCacheService;
+    private final AuthSessionService authSessionService;
 
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider,
                                    TokenBlacklistService tokenBlacklistService,
-                                   com.uitmerch.backend.auth.repository.UserRepository userRepository,
-                                   com.uitmerch.backend.auth.service.AuthSessionService authSessionService) {
+                                   UserCacheService userCacheService,
+                                   AuthSessionService authSessionService) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.tokenBlacklistService = tokenBlacklistService;
-        this.userRepository = userRepository;
+        this.userCacheService = userCacheService;
         this.authSessionService = authSessionService;
     }
 
@@ -53,7 +57,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // These endpoints authenticate their own credentials; stale browser access
         // headers must not prevent login or refresh. Cookie-authenticated logout checks CSRF in its handler.
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return java.util.Set.of("/api/v1/auth/logout", "/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/refresh",
+        return Set.of("/api/v1/auth/logout", "/api/v1/auth/csrf", "/api/v1/auth/login", "/api/v1/auth/refresh",
             "/api/v1/auth/register", "/api/v1/auth/register/organizer",
             "/api/v1/auth/verify-email", "/api/v1/auth/resend-otp",
             "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").contains(path);
@@ -70,17 +74,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             
             if (jwt != null) {
                 if (!jwtTokenProvider.validateAsAccessToken(jwt) || tokenBlacklistService.isBlacklisted(jwt)) {
-                    throw new org.springframework.security.authentication.BadCredentialsException("Invalid token");
+                    throw new BadCredentialsException("Invalid token");
                 }
-                // Extract claims and set authentication
                 String userId = jwtTokenProvider.getUserIdFromToken(jwt);
-                var user = userRepository.findById(java.util.UUID.fromString(userId))
-                    .orElseThrow(() -> new org.springframework.security.authentication.BadCredentialsException("Invalid token"));
-                if (!authSessionService.isActive(jwt, user)) {
-                    throw new org.springframework.security.authentication.BadCredentialsException("Invalid session");
+                UserSecurityContext ctx = userCacheService.findById(UUID.fromString(userId));
+                if (ctx == null) {
+                    throw new BadCredentialsException("Invalid token");
                 }
-                String email = user.getEmail();
-                String role = user.getRole().name();
+                if (!authSessionService.isActive(jwt, ctx)) {
+                    throw new BadCredentialsException("Invalid session");
+                }
+                String email = ctx.email();
+                String role = ctx.role().name();
                 
                 // Create authorities with "ROLE_" prefix for hasRole() matching
                 Collection<SimpleGrantedAuthority> authorities = new ArrayList<>();
@@ -100,16 +105,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
                 
                 // Store userId and role in request attributes for controller access
-                request.setAttribute("userId", userId);
-                request.setAttribute("email", email);
-                request.setAttribute("role", role);
-                request.setAttribute("sessionId", jwtTokenProvider.getSessionIdFromToken(jwt));
-                request.setAttribute("authVersion", user.getAuthVersion());
-                request.setAttribute("accessExpiresAt", jwtTokenProvider.getExpiryFromToken(jwt));
+                request.setAttribute(AppConstants.RequestAttr.USER_ID, userId);
+                request.setAttribute(AppConstants.RequestAttr.EMAIL, email);
+                request.setAttribute(AppConstants.RequestAttr.ROLE, role);
+                request.setAttribute(AppConstants.RequestAttr.SESSION_ID, jwtTokenProvider.getSessionIdFromToken(jwt));
+                request.setAttribute(AppConstants.RequestAttr.AUTH_VERSION, ctx.authVersion());
+                request.setAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT, jwtTokenProvider.getExpiryFromToken(jwt));
             }
         } catch (Exception e) {
             SecurityContextHolder.clearContext();
-            logger.debug("JWT authentication failed: {}", e.getClass().getSimpleName());
+            log.debug("JWT authentication failed: {}", e.getClass().getSimpleName());
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write("{\"success\":false,\"message\":\"Invalid or expired credentials\"}");
@@ -126,12 +131,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * @return JWT token or null if not found
      */
     private String extractToken(HttpServletRequest request) {
-        String authHeader = request.getHeader(AUTHORIZATION_HEADER);
-        if (authHeader != null && authHeader.startsWith(BEARER_PREFIX)) {
-            return authHeader.substring(BEARER_PREFIX.length());
-        }
-        if (authHeader != null) {
-            throw new org.springframework.security.authentication.BadCredentialsException("Invalid Authorization header");
+        String authHeader = request.getHeader(AppConstants.Http.AUTHORIZATION_HEADER);
+        if (authHeader != null && authHeader.startsWith(AppConstants.Http.BEARER_PREFIX)) {
+            return authHeader.substring(AppConstants.Http.BEARER_PREFIX.length());
         }
         return null;
     }

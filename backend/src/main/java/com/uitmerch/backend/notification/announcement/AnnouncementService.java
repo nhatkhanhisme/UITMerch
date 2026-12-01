@@ -1,7 +1,7 @@
 package com.uitmerch.backend.notification.announcement;
 
-import com.uitmerch.backend.common.delivery.BackgroundJobService;
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.background.BackgroundJobService;
+import com.uitmerch.backend.common.enums.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

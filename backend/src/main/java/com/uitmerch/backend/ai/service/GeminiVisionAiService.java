@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uitmerch.backend.common.exception.ValidationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
@@ -14,25 +15,35 @@ import java.net.http.HttpResponse;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
+import java.time.Instant;
 
 @Slf4j
 @Service
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 public class GeminiVisionAiService implements VisionAiService {
 
-    private static final String ENDPOINT =
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-
     private static final String PROMPT =
-        "Mô tả ngắn gọn sản phẩm trong ảnh: tên sản phẩm, màu sắc, loại hàng. Tối đa 20 từ bằng tiếng Việt.";
+        "Nhận diện vật phẩm chính trong ảnh. Trả đúng một dòng, ba phần ngăn bởi dấu phẩy: " +
+        "loại sản phẩm ngắn gọn, màu sắc, chữ hoặc tên/logo thực sự nhìn thấy trên vật phẩm. " +
+        "Giữ nguyên chữ tiếng Anh và tên riêng; không đoán thương hiệu. " +
+        "Nếu không đọc được chữ, ghi 'không rõ'. Bỏ qua nhãn trang trí bên ngoài vật phẩm. " +
+        "Ví dụ: áo thun, màu kem, Build with AI. Tối đa 40 từ, không Markdown.";
 
     private final GeminiKeyRotator rotator;
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
+    private final URI endpoint;
+    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
-    public GeminiVisionAiService(GeminiKeyRotator rotator, ObjectMapper objectMapper) {
+    public GeminiVisionAiService(GeminiKeyRotator rotator, ObjectMapper objectMapper,
+            @Value("${app.ai.model:gemini-3.5-flash-lite}") String model) {
         this.rotator = rotator;
         this.objectMapper = objectMapper;
+        if (model == null || !model.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
+            throw new IllegalArgumentException("app.ai.model must be a Gemini model identifier.");
+        }
+        this.endpoint = URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
+            + model + ":generateContent");
     }
 
     @Override
@@ -71,13 +82,13 @@ public class GeminiVisionAiService implements VisionAiService {
 
     private HttpResponse<String> callWithRotation(String requestBody) throws Exception {
         int attempts = Math.min(rotator.keyCount(), 3);
-        java.time.Instant deadline = java.time.Instant.now().plusSeconds(20);
+        Instant deadline = Instant.now().plusSeconds(20);
         for (int i = 0; i < attempts; i++) {
-            java.time.Duration remaining = java.time.Duration.between(java.time.Instant.now(), deadline);
+            Duration remaining = Duration.between(Instant.now(), deadline);
             if (remaining.isNegative() || remaining.isZero()) throw new ValidationException("AI service timed out.");
             String key = (i == 0) ? rotator.currentKey() : rotator.rotateAndGet();
             HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(ENDPOINT))
+                .uri(endpoint)
                 .timeout(remaining)
                 .header("x-goog-api-key", key)
                 .header("Content-Type", "application/json")

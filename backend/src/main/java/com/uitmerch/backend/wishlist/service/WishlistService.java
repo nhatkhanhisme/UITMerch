@@ -2,6 +2,7 @@ package com.uitmerch.backend.wishlist.service;
 
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
+import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.entity.MerchImage;
 import com.uitmerch.backend.merch.entity.MerchItem;
@@ -31,7 +32,7 @@ public class WishlistService {
     private final WishlistItemRepository wishlistItemRepository;
     private final MerchItemRepository merchItemRepository;
     private final MerchImageRepository merchImageRepository;
-    private final com.uitmerch.backend.auth.repository.UserRepository userRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public WishlistResponse getWishlist(UUID userId) {
@@ -52,21 +53,18 @@ public class WishlistService {
 
         List<WishlistItemResponse> itemResponses = items.stream()
             .filter(item -> merchById.containsKey(item.getMerchId()))
-            .map(item -> WishlistItemResponse.builder()
-                .id(item.getId())
-                .merch(MerchResponse.from(
+            .map(item -> new WishlistItemResponse(
+                item.getId(),
+                MerchResponse.from(
                     merchById.get(item.getMerchId()),
                     null,
                     imageMap.getOrDefault(item.getMerchId(), List.of())
-                ))
-                .addedAt(item.getCreatedAt())
-                .build())
+                ),
+                item.getCreatedAt()
+            ))
             .toList();
 
-        return WishlistResponse.builder()
-            .id(wishlist.getId())
-            .items(itemResponses)
-            .build();
+        return new WishlistResponse(wishlist.getId(), itemResponses);
     }
 
     @Transactional

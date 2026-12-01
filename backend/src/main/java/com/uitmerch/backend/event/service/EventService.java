@@ -3,8 +3,11 @@ package com.uitmerch.backend.event.service;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.EventStatus;
+import com.uitmerch.backend.common.enums.EventStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.event.dto.CreateEventRequest;
+import com.uitmerch.backend.following.service.PublicationService;
 import com.uitmerch.backend.event.dto.EventResponse;
 import com.uitmerch.backend.event.dto.UpdateEventRequest;
 import com.uitmerch.backend.event.entity.Event;
@@ -43,29 +46,29 @@ public class EventService {
     private final MerchImageRepository merchImageRepository;
     private final CategoryRepository categoryRepository;
     private final OrganizationService organizationService;
-    private final com.uitmerch.backend.following.PublicationService publicationService;
+    private final PublicationService publicationService;
 
     @Transactional
     public EventResponse createEvent(UUID ownerId, UUID orgId, CreateEventRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
 
-        validateDates(request.getStartsAt(), request.getEndsAt());
+        validateDates(request.startsAt(), request.endsAt());
 
-        EventStatus status = request.getStatus() != null ? request.getStatus() : EventStatus.DRAFT;
+        EventStatus status = request.status() != null ? request.status() : EventStatus.DRAFT;
         if (status == EventStatus.ENDED || status == EventStatus.CANCELLED) {
             throw new ValidationException("Cannot create an event with status " + status + ".");
         }
 
-        if (status == EventStatus.PUBLISHED && org.getStatus() != com.uitmerch.backend.common.model.OrganizationStatus.ACTIVE) {
+        if (status == EventStatus.PUBLISHED && org.getStatus() != OrganizationStatus.ACTIVE) {
             throw new ValidationException("Organization must be ACTIVE to publish an event.");
         }
         Event event = Event.builder()
             .orgId(org.getId())
-            .title(request.getTitle())
-            .description(request.getDescription())
-            .coverUrl(request.getCoverUrl())
-            .startsAt(request.getStartsAt())
-            .endsAt(request.getEndsAt())
+            .title(request.title())
+            .description(request.description())
+            .coverUrl(request.coverUrl())
+            .startsAt(request.startsAt())
+            .endsAt(request.endsAt())
             .status(status)
             .build();
 
@@ -96,29 +99,29 @@ public class EventService {
         Event event = eventRepository.findLockedById(eventId).filter(e -> e.getOrgId().equals(org.getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Event", eventId.toString()));
 
-        if ((request.getStatus() == EventStatus.PUBLISHED || event.getStatus() == EventStatus.PUBLISHED)
-            && org.getStatus() != com.uitmerch.backend.common.model.OrganizationStatus.ACTIVE
-            && request.getStatus() != EventStatus.DRAFT && request.getStatus() != EventStatus.CANCELLED) {
+        if ((request.status() == EventStatus.PUBLISHED || event.getStatus() == EventStatus.PUBLISHED)
+            && org.getStatus() != OrganizationStatus.ACTIVE
+            && request.status() != EventStatus.DRAFT && request.status() != EventStatus.CANCELLED) {
             throw new ValidationException("Organization must be ACTIVE to publish an event.");
         }
-        if (request.getStatus() != null && !request.getStatus().equals(event.getStatus())) {
-            validateStatusTransition(event.getStatus(), request.getStatus());
-            event.setStatus(request.getStatus());
+        if (request.status() != null && !request.status().equals(event.getStatus())) {
+            validateStatusTransition(event.getStatus(), request.status());
+            event.setStatus(request.status());
         }
-        if (request.getTitle() != null && !request.getTitle().isBlank()) {
-            event.setTitle(request.getTitle());
+        if (request.title() != null && !request.title().isBlank()) {
+            event.setTitle(request.title());
         }
-        if (request.getDescription() != null) {
-            event.setDescription(request.getDescription());
+        if (request.description() != null) {
+            event.setDescription(request.description());
         }
-        if (request.getCoverUrl() != null) {
-            event.setCoverUrl(request.getCoverUrl());
+        if (request.coverUrl() != null) {
+            event.setCoverUrl(request.coverUrl());
         }
-        if (request.getStartsAt() != null) {
-            event.setStartsAt(request.getStartsAt());
+        if (request.startsAt() != null) {
+            event.setStartsAt(request.startsAt());
         }
-        if (request.getEndsAt() != null) {
-            event.setEndsAt(request.getEndsAt());
+        if (request.endsAt() != null) {
+            event.setEndsAt(request.endsAt());
         }
 
         validateDates(event.getStartsAt(), event.getEndsAt());
@@ -195,13 +198,13 @@ public class EventService {
             .orElseThrow(() -> new ResourceNotFoundException("Event", eventId.toString()));
 
         if (!PUBLIC_STATUSES.contains(event.getStatus())
-            || organizationService.getOrganizationEntityById(event.getOrgId()).getStatus() != com.uitmerch.backend.common.model.OrganizationStatus.ACTIVE) {
+            || organizationService.getOrganizationEntityById(event.getOrgId()).getStatus() != OrganizationStatus.ACTIVE) {
             throw new ResourceNotFoundException("Event", eventId.toString());
         }
 
         List<MerchResponse> merch = fetchMerchForEvent(eventId).stream()
-            .filter(m -> m.getStatus() == com.uitmerch.backend.common.model.MerchItemStatus.PUBLISHED)
-            .filter(m -> event.getOrgId().equals(m.getOrgId()))
+            .filter(m -> m.status() == MerchItemStatus.PUBLISHED)
+            .filter(m -> event.getOrgId().equals(m.orgId()))
             .toList();
         return EventResponse.from(event, merch);
     }

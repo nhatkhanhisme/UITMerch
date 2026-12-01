@@ -1,6 +1,7 @@
 package com.uitmerch.backend.common.exception;
 
 import org.springframework.http.HttpStatus;
+import java.io.Serial;
 
 /**
  * Thrown when file upload to Supabase Storage fails.
@@ -9,6 +10,9 @@ import org.springframework.http.HttpStatus;
  * NFR03: Supabase Storage used for images; Base64/BLOB persistence in DB is strictly prohibited.
  */
 public class StorageException extends AppException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
     
     public StorageException(String message) {
         super(message, HttpStatus.INTERNAL_SERVER_ERROR, "STORAGE_ERROR");

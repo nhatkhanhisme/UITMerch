@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import java.util.Random;
 
 @Service
-@Profile("dev | docker")
+@Profile("local | docker | test")
 public class DevEmbeddingService implements EmbeddingService {
 
     @Override

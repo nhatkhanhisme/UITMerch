@@ -1,23 +1,30 @@
 package com.uitmerch.backend.features;
 
+import com.uitmerch.backend.ai.service.MerchEmbeddingService;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.dto.LoginRequest;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.auth.service.AuthService;
-import com.uitmerch.backend.common.model.*;
-import com.uitmerch.backend.common.service.EmailService;
-import com.uitmerch.backend.common.delivery.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
+import com.uitmerch.backend.common.email.EmailService;
+import com.uitmerch.backend.background.*;
+import com.uitmerch.backend.common.exception.AppException;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.merch.service.MerchService;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,7 +33,7 @@ import java.math.BigDecimal;
 import java.util.*;
 
 @SpringBootTest(properties = {"app.jwt.secret=uitmerch-disposable-feature-test-secret-2026", "app.delivery.enabled=false"})
-@ActiveProfiles("docker") @AutoConfigureMockMvc
+@ActiveProfiles("test") @AutoConfigureMockMvc
 abstract class BackendFeatureTest {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -45,8 +52,8 @@ abstract class BackendFeatureTest {
     @Autowired TransactionTemplate tx;
     @Autowired ObjectMapper json;
     @Autowired MockMvc mvc;
-    @MockBean(name = "mailTransport") EmailService transport;
-    @MockBean com.uitmerch.backend.ai.service.MerchEmbeddingService embeddings;
+    @MockitoBean(name = "mailTransport") EmailService transport;
+    @MockitoBean MerchEmbeddingService embeddings;
 
     @BeforeEach void clearQueuedJobs() { jobs.deleteAll(); }
     User user(UserRole role) {
@@ -63,24 +70,24 @@ abstract class BackendFeatureTest {
             .stock(stock).price(new BigDecimal("100000")).status(MerchItemStatus.PUBLISHED).build());
     }
     String token(User user) {
-        LoginRequest login = new LoginRequest(); login.setEmail(user.getEmail()); login.setPassword("Password1");
-        return auth.login(login).getToken();
+        LoginRequest login = new LoginRequest(user.getEmail(), "Password1");
+        return auth.login(login).token();
     }
     void drain() {
         for (int i = 0; i < 200; i++) if (!dispatcher.dispatchNext()) return;
         throw new AssertionError("Job queue did not drain");
     }
     List<Boolean> parallel(int count, Runnable operation) throws Exception {
-        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(count)) {
-            var start = new java.util.concurrent.CountDownLatch(1);
-            List<java.util.concurrent.Future<Boolean>> futures = new ArrayList<>();
+        try (var executor = Executors.newFixedThreadPool(count)) {
+            var start = new CountDownLatch(1);
+            List<Future<Boolean>> futures = new ArrayList<>();
             for (int i = 0; i < count; i++) futures.add(executor.submit(() -> {
                 start.await();
                 try { operation.run(); return true; }
-                catch (com.uitmerch.backend.common.exception.AppException expected) { return false; }
+                catch (AppException expected) { return false; }
             }));
             start.countDown(); List<Boolean> results = new ArrayList<>();
-            for (var future : futures) results.add(future.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            for (var future : futures) results.add(future.get(20, TimeUnit.SECONDS));
             return results;
         }
     }

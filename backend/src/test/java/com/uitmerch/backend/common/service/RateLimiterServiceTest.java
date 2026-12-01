@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,7 +14,8 @@ class RateLimiterServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RateLimiterService();
+        service = new RateLimiterService(new StaticListableBeanFactory()
+            .getBeanProvider(SharedRateLimitStore.class));
     }
 
     @Test

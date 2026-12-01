@@ -1,19 +1,22 @@
 package com.uitmerch.backend.features;
 
 import com.uitmerch.backend.common.exception.*;
-import com.uitmerch.backend.common.model.*;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.common.security.SecurityCredentials;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.order.dto.*;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.order.service.OrderService;
 import com.uitmerch.backend.order.security.*;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.mockito.ArgumentCaptor;
 import java.time.*;
 import java.util.*;
+import org.springframework.data.domain.PageRequest;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -30,12 +33,10 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
     @Autowired RateLimiterService rates;
 
     private InstantOrderRequest instant(UUID merch,int quantity,UUID id) {
-        var r=new InstantOrderRequest();r.setMerchId(merch);r.setQuantity(quantity);r.setRequestId(id);return r;
+        return new InstantOrderRequest(id, merch, quantity, null);
     }
     private GuestOrderRequest guest(UUID merch,String email,String token) {
-        var item=new GuestOrderItemRequest();item.setMerchId(merch);item.setQuantity(1);
-        var r=new GuestOrderRequest();r.setRequestId(UUID.randomUUID());r.setItems(List.of(item));r.setGuestName("Guest");
-        r.setGuestPhone("0901234567");r.setGuestEmail(email);r.setGuestCheckoutToken(token);return r;
+        return new GuestOrderRequest(UUID.randomUUID(), token, List.of(new GuestOrderItemRequest(merch, 1)), "Guest", "0901234567", null, email, null);
     }
     private String[] verification(String email) {
         reset(transport);
@@ -55,7 +56,7 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
         assertThatThrownBy(()->orders.createGuestOrder(guest(product.getId(),"foreign@uit.edu.vn",grant)))
             .isInstanceOf(AuthenticationException.class);
         var placed=orders.createGuestOrder(guest(product.getId(),email,grant)).getFirst();
-        assertThat(placed.getUserId()).isNull();assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(19);
+        assertThat(placed.userId()).isNull();assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(19);
         tx.executeWithoutResult(s->actors.locked("guest:"+SecurityCredentials.hash(email)).orElseThrow().setVerifiedUntil(Instant.now().minusSeconds(1)));
         assertThatThrownBy(()->orders.createGuestOrder(guest(product.getId(),email,grant))).isInstanceOf(AuthenticationException.class);
         assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(19);
@@ -65,16 +66,15 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
         assertThat(parallel(5,()->orders.createInstantOrder(user.getId(),instant(product.getId(),2,key)))).containsOnly(true);
         assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(18);
         var original=orders.createInstantOrder(user.getId(),instant(product.getId(),2,key));
-        assertThat(repository.findByUserId(user.getId(),org.springframework.data.domain.PageRequest.of(0,20)).getTotalElements()).isEqualTo(1);
-        assertThat(orders.createInstantOrder(user.getId(),instant(product.getId(),2,key)).getId()).isEqualTo(original.getId());
+        assertThat(repository.findByUserId(user.getId(),PageRequest.of(0,20)).getTotalElements()).isEqualTo(1);
+        assertThat(orders.createInstantOrder(user.getId(),instant(product.getId(),2,key)).id()).isEqualTo(original.id());
         assertThatThrownBy(()->orders.createInstantOrder(user.getId(),instant(product.getId(),3,key))).isInstanceOf(AppException.class);
     }
     @Test void quantityAggregationAndConcurrentPendingQuotaCannotBeBypassed() throws Exception {
         var user=user(UserRole.CUSTOMER);var product=product(organization(),100);
-        var request=guest(product.getId(),user.getEmail(),null);
-        request.getItems().getFirst().setQuantity(6);
-        var duplicate=new GuestOrderItemRequest();duplicate.setMerchId(product.getId());duplicate.setQuantity(6);
-        request.setItems(List.of(request.getItems().getFirst(),duplicate));
+        var item6=new GuestOrderItemRequest(product.getId(),6);
+        var duplicate=new GuestOrderItemRequest(product.getId(),6);
+        var request=new GuestOrderRequest(UUID.randomUUID(), null, List.of(item6, duplicate), "Guest", "0901234567", null, user.getEmail(), null);
         assertThatThrownBy(()->orders.createPublicOrder(user.getId(),request)).isInstanceOf(ValidationException.class);
         assertThat(parallel(8,()->orders.createInstantOrder(user.getId(),instant(product.getId(),1,UUID.randomUUID()))))
             .filteredOn(Boolean::booleanValue).hasSize(3);
@@ -83,30 +83,30 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
     @Test void expiryRestoresOnceAndPreventsLateConfirmation() throws Exception {
         var user=user(UserRole.CUSTOMER);var org=organization();var product=product(org,10);
         var result=orders.createInstantOrder(user.getId(),instant(product.getId(),2,UUID.randomUUID()));
-        var pending=repository.findById(result.getId()).orElseThrow();
+        var pending=repository.findById(result.id()).orElseThrow();
         assertThat(pending.getPendingExpiresAt()).isBetween(Instant.now().plusSeconds(47*3600),Instant.now().plusSeconds(49*3600));
         pending.setPendingExpiresAt(Instant.now().minusSeconds(1));repository.saveAndFlush(pending);
-        assertThatThrownBy(()->orders.updateOrderStatus(org.getOwnerId(),org.getId(),result.getId(),OrderStatus.CONFIRMED)).isInstanceOf(ValidationException.class);
-        assertThat(parallel(4,()->orders.expirePendingOrder(result.getId()))).containsOnly(true);
-        assertThat(repository.findById(result.getId()).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThatThrownBy(()->orders.updateOrderStatus(org.getOwnerId(),org.getId(),result.id(),OrderStatus.CONFIRMED)).isInstanceOf(ValidationException.class);
+        assertThat(parallel(4,()->orders.expirePendingOrder(result.id()))).containsOnly(true);
+        assertThat(repository.findById(result.id()).orElseThrow().getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(10);
     }
     @Test void guestTrackingRequiresEmailPossessionAndRedactsPrivateFields() throws Exception {
         String email=UUID.randomUUID()+"@uit.edu.vn";var verification=verification(email);
         var token=security.verify(email,UUID.fromString(verification[0]),verification[1]);
         var result=orders.createGuestOrder(guest(product(organization(),10).getId(),email,token)).getFirst();
-        reset(transport);tracking.request(result.getId(),email);drain();
+        reset(transport);tracking.request(result.id(),email);drain();
         var message=ArgumentCaptor.forClass(String.class);
         verify(transport).sendAnnouncement(eq(email),eq("Mã tra cứu đơn hàng"),message.capture());
-        var matcher=java.util.regex.Pattern.compile("[A-Za-z0-9_-]{43}").matcher(message.getValue());assertThat(matcher.find()).isTrue();
+        var matcher=Pattern.compile("[A-Za-z0-9_-]{43}").matcher(message.getValue());assertThat(matcher.find()).isTrue();
         String credential=matcher.group();
-        assertThatThrownBy(()->tracking.read(result.getId(),null)).isInstanceOf(ResourceNotFoundException.class);
-        var read=tracking.read(result.getId(),credential);assertThat(read.getGuestEmail()).isNull();assertThat(read.getGuestPhone()).isNull();assertThat(read.getNote()).isNull();
-        mvc.perform(get("/api/v1/public/orders/"+result.getId()).param("email",email)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/public/orders/"+result.getId()+"/tracking").header("X-Guest-Tracking",credential))
+        assertThatThrownBy(()->tracking.read(result.id(),null)).isInstanceOf(ResourceNotFoundException.class);
+        var read=tracking.read(result.id(),credential);assertThat(read.guestEmail()).isNull();assertThat(read.guestPhone()).isNull();assertThat(read.note()).isNull();
+        mvc.perform(get("/api/v1/public/orders/"+result.id()).param("email",email)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/public/orders/"+result.id()+"/tracking").header("X-Guest-Tracking",credential))
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
-        var row=trackingCredentials.findById(result.getId()).orElseThrow();row.setExpiresAt(Instant.now().minusSeconds(1));trackingCredentials.save(row);
-        assertThatThrownBy(()->tracking.read(result.getId(),credential)).isInstanceOf(ResourceNotFoundException.class);
+        var row=trackingCredentials.findById(result.id()).orElseThrow();row.setExpiresAt(Instant.now().minusSeconds(1));trackingCredentials.save(row);
+        assertThatThrownBy(()->tracking.read(result.id(),credential)).isInstanceOf(ResourceNotFoundException.class);
     }
     @Test void sharedRateLimitSerializesConcurrentRequestsAndSurvivesFacadeReplacement() throws Exception {
         String key="security-test:"+UUID.randomUUID();

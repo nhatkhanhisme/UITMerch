@@ -1,0 +1,4 @@
+name: uitmerch
+# Run from the repository root: docker compose up -d --build
+include:
+  - backend/docker-compose.yml

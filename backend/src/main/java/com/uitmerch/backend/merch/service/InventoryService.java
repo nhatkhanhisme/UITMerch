@@ -2,7 +2,7 @@ package com.uitmerch.backend.merch.service;
 
 import com.uitmerch.backend.common.exception.*;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
-import com.uitmerch.backend.restock.RestockService;
+import com.uitmerch.backend.restock.service.RestockService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

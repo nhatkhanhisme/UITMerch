@@ -1,5 +1,6 @@
 package com.uitmerch.backend.common.service;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
  * In-memory sliding-window rate limiter.
@@ -16,12 +18,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class RateLimiterService {
-    @org.springframework.beans.factory.annotation.Autowired(required=false)
-    private SharedRateLimitStore sharedStore;
-    @org.springframework.beans.factory.annotation.Value("${app.rate-limit.shared:true}")
+    private final SharedRateLimitStore sharedStore;
+    @Value("${app.rate-limit.shared:true}")
     private boolean shared;
 
     private final ConcurrentHashMap<String, Deque<Instant>> windowMap = new ConcurrentHashMap<>();
+
+    public RateLimiterService(ObjectProvider<SharedRateLimitStore> sharedStore) {
+        this.sharedStore = sharedStore.getIfAvailable();
+    }
 
     /**
      * Returns true if the caller is within the allowed rate, false if the limit is exceeded.

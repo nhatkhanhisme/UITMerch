@@ -1,5 +1,5 @@
 package com.uitmerch.backend.order.security;
-import com.uitmerch.backend.common.delivery.BackgroundJobService;
+import com.uitmerch.backend.background.BackgroundJobService;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.security.SecurityCredentials;
 import com.uitmerch.backend.order.dto.OrderResponse;
@@ -35,10 +35,14 @@ public class GuestTrackingService {
         if (!grant.getExpiresAt().isAfter(Instant.now()) || !SecurityCredentials.matches(token,grant.getTokenHash())) throw missing(id);
         var order=orders.findById(id).filter(o->o.getUserId()==null).orElseThrow(()->missing(id));
         var schedule=order.getPickupScheduleId()==null?null:schedules.findById(order.getPickupScheduleId()).orElse(null);
-        var result=OrderResponse.from(order,items.findByOrderId(id),schedule);
-        result.setGuestName(null);result.setGuestEmail(null);result.setGuestPhone(null);result.setNote(null);result.setCancelReasonNote(null);
-        if(result.getPickupSchedule()!=null) result.getPickupSchedule().setNotes(null);
-        return result;
+        var base=OrderResponse.from(order,items.findByOrderId(id),schedule);
+        OrderResponse.PickupInfo pickup = base.pickupSchedule() == null ? null
+            : new OrderResponse.PickupInfo(base.pickupSchedule().id(), base.pickupSchedule().pickupDate(),
+                base.pickupSchedule().pickupTimeSlot(), base.pickupSchedule().location(), null);
+        return new OrderResponse(base.id(), base.userId(), base.orgId(), null, null, null, null,
+            base.totalAmount(), base.status(), base.paymentMethod(), base.paymentStatus(), null,
+            base.items(), base.cancelledBy(), base.cancelReason(), null, base.cancelledAt(),
+            base.pickupScheduleId(), pickup, base.createdAt(), base.updatedAt());
     }
     private ResourceNotFoundException missing(UUID id) { return new ResourceNotFoundException("Order",id.toString()); }
 }

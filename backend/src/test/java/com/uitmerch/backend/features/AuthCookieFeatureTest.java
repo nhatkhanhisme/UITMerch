@@ -1,8 +1,9 @@
 package com.uitmerch.backend.features;
 
 import com.uitmerch.backend.auth.service.AuthCookieService;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import jakarta.servlet.http.Cookie;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -35,7 +36,7 @@ class AuthCookieFeatureTest extends BackendFeatureTest {
         mvc.perform(post("/api/v1/auth/refresh").cookie(csrf,old).header("X-CSRF-TOKEN",csrf.getValue())).andExpect(status().isUnauthorized());
         String access=json.readTree(rotated.getContentAsString()).path("data").path("token").asText();
         mvc.perform(post("/api/v1/auth/logout").cookie(csrf,fresh).header("X-CSRF-TOKEN",csrf.getValue()))
-            .andExpect(status().isOk()).andExpect(header().stringValues("Set-Cookie",org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("Max-Age=0"))));
+            .andExpect(status().isOk()).andExpect(header().stringValues("Set-Cookie",Matchers.hasItem(Matchers.containsString("Max-Age=0"))));
         mvc.perform(get("/api/v1/customer/orders").header("Authorization","Bearer "+access)).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/auth/refresh").cookie(csrf,fresh).header("X-CSRF-TOKEN",csrf.getValue())).andExpect(status().isUnauthorized());
     }

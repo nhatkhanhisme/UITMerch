@@ -17,7 +17,10 @@ def database_environment(mode):
     env = os.environ.copy()
     if mode == "configured":
         values = {}
-        for line in (BACKEND / ".env").read_text().splitlines():
+        if not env.get("UITMERCH_ENV_FILE"):
+            raise RuntimeError("Set UITMERCH_ENV_FILE explicitly, or use --database pg-env with PG* variables.")
+        env_file = Path(env["UITMERCH_ENV_FILE"])
+        for line in env_file.read_text().splitlines():
             line = line.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
@@ -50,7 +53,7 @@ def literal(value):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", required=True, choices=("configured", "pg-env"),
-                        help="configured reads backend/.env; pg-env uses PG* environment variables")
+                        help="configured requires an explicit UITMERCH_ENV_FILE; pg-env uses PG* environment variables")
     parser.add_argument("--credentials", type=Path, default=BACKEND / ".demo-credentials.json")
     args = parser.parse_args()
     env = database_environment(args.database)

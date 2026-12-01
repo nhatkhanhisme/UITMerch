@@ -1,5 +1,6 @@
 package com.uitmerch.backend.ai.service;
 
+import com.uitmerch.backend.common.exception.ValidationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -23,7 +24,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 public class GeminiKeyRotator {
 
     private final List<String> keys;
@@ -90,6 +91,6 @@ public class GeminiKeyRotator {
                 return keys.get(next);
             }
         }
-        return keys.get(index.get() % keys.size());
+        throw new ValidationException("All Gemini API keys are revoked or rate-limited. Try again later.");
     }
 }

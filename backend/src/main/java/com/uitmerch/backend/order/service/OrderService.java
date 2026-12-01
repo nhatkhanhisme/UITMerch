@@ -1,14 +1,16 @@
 package com.uitmerch.backend.order.service;
 
 import com.uitmerch.backend.auth.repository.UserRepository;
+import com.uitmerch.backend.campaign.service.CampaignOrderPolicy;
 import com.uitmerch.backend.cart.entity.Cart;
+import com.uitmerch.backend.merch.service.InventoryService;
 import com.uitmerch.backend.cart.entity.CartItem;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.NotificationType;
-import com.uitmerch.backend.common.model.OrderStatus;
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.NotificationType;
+import com.uitmerch.backend.common.enums.OrderStatus;
+import com.uitmerch.backend.common.email.EmailService;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.notification.service.NotificationService;
@@ -19,7 +21,9 @@ import com.uitmerch.backend.order.entity.OrderItem;
 import com.uitmerch.backend.order.entity.PickupSchedule;
 import com.uitmerch.backend.order.repository.OrderItemRepository;
 import com.uitmerch.backend.order.repository.OrderRepository;
+import com.uitmerch.backend.order.history.OrderHistoryService;
 import com.uitmerch.backend.order.repository.PickupScheduleRepository;
+import com.uitmerch.backend.order.security.CheckoutSecurityService;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;
@@ -37,16 +41,19 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderService {
-    private final com.uitmerch.backend.order.security.CheckoutSecurityService checkoutSecurity;
-    private final com.uitmerch.backend.merch.service.InventoryService inventoryService;
-    private final com.uitmerch.backend.order.history.OrderHistoryService historyService;
+    private final CheckoutSecurityService checkoutSecurity;
+    private final InventoryService inventoryService;
+    private final OrderHistoryService historyService;
 
-    private final com.uitmerch.backend.campaign.CampaignOrderPolicy campaignPolicy;
+    private final CampaignOrderPolicy campaignPolicy;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final MerchItemRepository merchItemRepository;
@@ -56,6 +63,10 @@ public class OrderService {
     private final NotificationService notificationService;
     private final SseEmitterManager sseEmitterManager;
     private final PickupScheduleRepository pickupScheduleRepository;
+
+    private static final String EVENT_NEW_ORDER          = "NEW_ORDER";
+    private static final String EVENT_ORDER_CANCELLED    = "ORDER_CANCELLED";
+    private static final String EVENT_STATUS_CHANGED     = "ORDER_STATUS_CHANGED";
 
     // ------------------------------------------------------------------ //
     //  CART CHECKOUT
@@ -136,7 +147,7 @@ public class OrderService {
             orderItems.forEach(item -> item.setOrderId(orderId));
             List<OrderItem> savedItems = orderItemRepository.saveAll(orderItems);
 
-            notifyOrganizer(orgId, order, "NEW_ORDER");
+            notifyOrganizer(orgId, order, EVENT_NEW_ORDER);
             notifyCustomerOrderPlaced(order);
             results.add(OrderResponse.from(order, savedItems));
         }
@@ -160,29 +171,29 @@ public class OrderService {
     }
 
     private OrderResponse createSingleOrder(UUID userId, InstantOrderRequest request, UUID campaignId) {
-        requirePositiveQuantity(request.getQuantity());
-        checkoutSecurity.quantities(Map.of(request.getMerchId(), request.getQuantity()));
-        var checkout = checkoutSecurity.begin(userId, null, null, request.getRequestId(),
+        requirePositiveQuantity(request.quantity());
+        checkoutSecurity.quantities(Map.of(request.merchId(), request.quantity()));
+        var checkout = checkoutSecurity.begin(userId, null, null, request.requestId(),
             campaignId == null ? "instant" : "campaign:" + campaignId, request);
         if (checkout.replay() != null) return checkout.replay().getFirst();
-        checkoutSecurity.availableProducts(Set.of(request.getMerchId()));
-        MerchItem merch = merchItemRepository.findLockedById(request.getMerchId())
-            .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.getMerchId().toString()));
+        checkoutSecurity.availableProducts(Set.of(request.merchId()));
+        MerchItem merch = merchItemRepository.findLockedById(request.merchId())
+            .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.merchId().toString()));
 
         if (merch.getStatus() != MerchItemStatus.PUBLISHED) {
             throw new ValidationException("This item is not available for purchase.");
         }
         campaignPolicy.validateMerch(merch.getId(), campaignId);
-        if (merch.getStock() < request.getQuantity()) {
+        if (merch.getStock() < request.quantity()) {
             throw new ValidationException(
                 "Insufficient stock for \"" + merch.getName() + "\". Available: " + merch.getStock()
             );
         }
 
         BigDecimal unitPrice = campaignId == null ? merch.getPrice() : campaignPolicy.price(campaignId, merch.getId());
-        BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(request.getQuantity()));
+        BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(request.quantity()));
 
-        if (merchItemRepository.deductStock(merch.getId(), request.getQuantity()) == 0) {
+        if (merchItemRepository.deductStock(merch.getId(), request.quantity()) == 0) {
             throw new ValidationException(
                 "\"" + merch.getName() + "\" just sold out — please try again."
             );
@@ -192,7 +203,7 @@ public class OrderService {
             .userId(userId)
             .orgId(merch.getOrgId())
             .totalAmount(subtotal)
-            .note(request.getNote())
+            .note(request.note())
             .build();
         checkoutSecurity.attach(order, checkout, campaignId != null);
         order = orderRepository.save(order);
@@ -202,12 +213,12 @@ public class OrderService {
             .merchId(merch.getId())
             .merchName(merch.getName())
             .unitPrice(unitPrice)
-            .quantity(request.getQuantity())
+            .quantity(request.quantity())
             .subtotal(subtotal)
             .build();
         orderItem = orderItemRepository.save(orderItem);
 
-        notifyOrganizer(merch.getOrgId(), order, "NEW_ORDER");
+        notifyOrganizer(merch.getOrgId(), order, EVENT_NEW_ORDER);
         notifyCustomerOrderPlaced(order);
         var result = OrderResponse.from(order, List.of(orderItem));
         checkoutSecurity.finish(checkout, List.of(result));
@@ -225,33 +236,33 @@ public class OrderService {
 
     @Transactional
     public List<OrderResponse> createPublicOrder(UUID userId, GuestOrderRequest request) {
-        List<GuestOrderItemRequest> items = request.getItems();
+        List<GuestOrderItemRequest> items = request.items();
         if (items == null || items.isEmpty() || items.size() > 100 || items.stream().anyMatch(Objects::isNull)) {
             throw new ValidationException("Order must contain between 1 and 100 valid items.");
         }
-        items.forEach(item -> requirePositiveQuantity(item.getQuantity()));
+        items.forEach(item -> requirePositiveQuantity(item.quantity()));
         Map<UUID,Integer> quantities = new TreeMap<>();
-        items.forEach(item -> quantities.merge(item.getMerchId(), item.getQuantity(), this::sumQuantity));
+        items.forEach(item -> quantities.merge(item.merchId(), item.quantity(), this::sumQuantity));
         checkoutSecurity.quantities(quantities);
         var payload = new LinkedHashMap<String,Object>();
-        payload.put("items",quantities);payload.put("name",request.getGuestName());payload.put("phone",request.getGuestPhone());
-        payload.put("email",request.getGuestEmail());payload.put("note",request.getNote());
-        var checkout = checkoutSecurity.begin(userId, request.getGuestEmail(), request.getGuestCheckoutToken(),
-            request.getRequestId(), "public", payload);
+        payload.put("items",quantities);payload.put("name",request.guestName());payload.put("phone",request.guestPhone());
+        payload.put("email",request.guestEmail());payload.put("note",request.note());
+        var checkout = checkoutSecurity.begin(userId, request.guestEmail(), request.guestCheckoutToken(),
+            request.requestId(), "public", payload);
         if (checkout.replay() != null) return checkout.replay();
         checkoutSecurity.availableProducts(quantities.keySet());
-        List<UUID> merchIds = items.stream().map(GuestOrderItemRequest::getMerchId).toList();
+        List<UUID> merchIds = items.stream().map(GuestOrderItemRequest::merchId).toList();
         Map<UUID, MerchItem> merchMap = merchItemRepository.findAllLockedByIds(merchIds)
             .stream().collect(Collectors.toMap(MerchItem::getId, m -> m));
 
         for (GuestOrderItemRequest item : items) {
-            MerchItem merch = merchMap.get(item.getMerchId());
+            MerchItem merch = merchMap.get(item.merchId());
             if (merch == null || merch.getStatus() != MerchItemStatus.PUBLISHED) {
-                String name = merch != null ? merch.getName() : item.getMerchId().toString();
+                String name = merch != null ? merch.getName() : item.merchId().toString();
                 throw new ValidationException("Item is no longer available: " + name);
             }
             campaignPolicy.validateMerch(merch.getId(), null);
-            if (merch.getStock() < item.getQuantity()) {
+            if (merch.getStock() < item.quantity()) {
                 throw new ValidationException(
                     "Insufficient stock for \"" + merch.getName() + "\". Available: " + merch.getStock()
                 );
@@ -259,7 +270,7 @@ public class OrderService {
         }
 
         Map<UUID, List<GuestOrderItemRequest>> byOrg = items.stream()
-            .collect(Collectors.groupingBy(i -> merchMap.get(i.getMerchId()).getOrgId()));
+            .collect(Collectors.groupingBy(i -> merchMap.get(i.merchId()).getOrgId()));
 
         List<OrderResponse> results = new ArrayList<>();
 
@@ -271,19 +282,19 @@ public class OrderService {
             BigDecimal total = BigDecimal.ZERO;
 
             for (GuestOrderItemRequest item : orgItems) {
-                MerchItem merch = merchMap.get(item.getMerchId());
-                BigDecimal subtotal = merch.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+                MerchItem merch = merchMap.get(item.merchId());
+                BigDecimal subtotal = merch.getPrice().multiply(BigDecimal.valueOf(item.quantity()));
                 total = total.add(subtotal);
 
                 orderItems.add(OrderItem.builder()
                     .merchId(merch.getId())
                     .merchName(merch.getName())
                     .unitPrice(merch.getPrice())
-                    .quantity(item.getQuantity())
+                    .quantity(item.quantity())
                     .subtotal(subtotal)
                     .build());
 
-                if (merchItemRepository.deductStock(merch.getId(), item.getQuantity()) == 0) {
+                if (merchItemRepository.deductStock(merch.getId(), item.quantity()) == 0) {
                     throw new ValidationException(
                         "\"" + merch.getName() + "\" just sold out — please try again."
                     );
@@ -293,11 +304,11 @@ public class OrderService {
             Order order = Order.builder()
                 .userId(userId)
                 .orgId(orgId)
-                .guestName(request.getGuestName())
-                .guestEmail(request.getGuestEmail())
-                .guestPhone(request.getGuestPhone())
+                .guestName(request.guestName())
+                .guestEmail(request.guestEmail())
+                .guestPhone(request.guestPhone())
                 .totalAmount(total)
-                .note(request.getNote())
+                .note(request.note())
                 .build();
             checkoutSecurity.attach(order, checkout, false);
             order = orderRepository.save(order);
@@ -306,7 +317,7 @@ public class OrderService {
             orderItems.forEach(item -> item.setOrderId(orderId));
             List<OrderItem> savedItems = orderItemRepository.saveAll(orderItems);
 
-            notifyOrganizer(orgId, order, "NEW_ORDER");
+            notifyOrganizer(orgId, order, EVENT_NEW_ORDER);
             notifyCustomerOrderPlaced(order);
             results.add(OrderResponse.from(order, savedItems));
         }
@@ -391,7 +402,7 @@ public class OrderService {
 
         campaignPolicy.ensureCanProgress(order.getId());
         if (order.getStatus()==OrderStatus.PENDING && order.getPendingExpiresAt()!=null
-                && !order.getPendingExpiresAt().isAfter(java.time.Instant.now()))
+                && !order.getPendingExpiresAt().isAfter(Instant.now()))
             throw new ValidationException("The pending order has expired.");
         validateStatusTransition(order.getStatus(), newStatus);
 
@@ -404,7 +415,7 @@ public class OrderService {
         PickupSchedule schedule = loadPickupSchedule(order);
 
         notifyCustomerInApp(order, newStatus);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_STATUS_CHANGED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_STATUS_CHANGED);
 
         return OrderResponse.from(order, items, schedule);
     }
@@ -445,7 +456,7 @@ public class OrderService {
         PickupSchedule schedule = loadPickupSchedule(order);
 
         notifyCustomerInApp(order, OrderStatus.COMPLETED);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_STATUS_CHANGED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_STATUS_CHANGED);
 
         return OrderResponse.from(order, items, schedule);
     }
@@ -458,16 +469,16 @@ public class OrderService {
     public PickupScheduleResponse createPickupSchedule(UUID ownerId, UUID orgId, PickupScheduleRequest request) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
 
-        if (request.getPickupDate() == null || request.getPickupDate().isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")))) {
+        if (request.pickupDate() == null || request.pickupDate().isBefore(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) {
             throw new ValidationException("Pickup date cannot be in the past.");
         }
-        if (request.getOrderIds() == null || request.getOrderIds().isEmpty()
-            || request.getOrderIds().size() > 100 || request.getOrderIds().stream().anyMatch(Objects::isNull)
-            || new HashSet<>(request.getOrderIds()).size() != request.getOrderIds().size()) {
+        if (request.orderIds() == null || request.orderIds().isEmpty()
+            || request.orderIds().size() > 100 || request.orderIds().stream().anyMatch(Objects::isNull)
+            || new HashSet<>(request.orderIds()).size() != request.orderIds().size()) {
             throw new ValidationException("Pickup orders must be distinct, non-null IDs (maximum 100).");
         }
         // Validate all orders belong to this org and are CONFIRMED
-        List<Order> orders = request.getOrderIds().stream().sorted()
+        List<Order> orders = request.orderIds().stream().sorted()
             .map(id -> orderRepository.findLockedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", id.toString())))
             .toList();
@@ -486,14 +497,14 @@ public class OrderService {
 
         PickupSchedule schedule = pickupScheduleRepository.save(PickupSchedule.builder()
             .orgId(org.getId())
-            .pickupDate(request.getPickupDate())
-            .pickupTimeSlot(request.getPickupTimeSlot())
-            .location(request.getLocation())
-            .notes(request.getNotes())
+            .pickupDate(request.pickupDate())
+            .pickupTimeSlot(request.pickupTimeSlot())
+            .location(request.location())
+            .notes(request.notes())
             .build());
 
         // Move each order CONFIRMED → READY and link to schedule
-        String pickupDateStr = request.getPickupDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String pickupDateStr = request.pickupDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         for (Order order : orders) {
             order.setStatus(OrderStatus.READY);
             order.setPickupScheduleId(schedule.getId());
@@ -542,13 +553,13 @@ public class OrderService {
         PickupSchedule schedule = pickupScheduleRepository.findById(scheduleId)
             .filter(value -> org.getId().equals(value.getOrgId()))
             .orElseThrow(() -> new ResourceNotFoundException("Pickup schedule", scheduleId.toString()));
-        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by("createdAt").descending();
+        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.sort(Order.class).by(Order::getCreatedAt).descending();
         for (Sort.Order field : sort) {
             if (!Set.of("createdAt", "id", "status", "totalAmount").contains(field.getProperty())) {
                 throw new ValidationException("Unsupported pickup order sort field: " + field.getProperty());
             }
         }
-        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.by("id").descending());
+        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.sort(Order.class).by(Order::getId).descending());
         Pageable bounded = PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 100), sort);
         Page<Order> orders = orderRepository.findByOrgIdAndPickupScheduleId(org.getId(), scheduleId, bounded);
         Map<UUID, List<OrderItem>> items = loadOrderItems(orders.getContent());
@@ -574,7 +585,7 @@ public class OrderService {
             );
         }
 
-        applyCancel(order, "customer", request.getCancelReason(), request.getCancelReasonNote());
+        applyCancel(order, "customer", request.cancelReason(), request.cancelReasonNote());
         // saveAndFlush ensures the UPDATE is sent to DB before restoreStockForItems() calls
         // @Modifying(clearAutomatically = true), which would otherwise evict the pending
         // order UPDATE from Hibernate's action queue via session.clear().
@@ -586,7 +597,7 @@ public class OrderService {
 
         sendCancelEmail(order, "customer");
         notifyOrgOwnerOfCancel(order);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_CANCELLED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
 
         return OrderResponse.from(order, items);
     }
@@ -613,7 +624,7 @@ public class OrderService {
         }
 
         OrderStatus previous = order.getStatus();
-        applyCancel(order, "organizer", request.getCancelReason(), request.getCancelReasonNote());
+        applyCancel(order, "organizer", request.cancelReason(), request.cancelReasonNote());
         order = orderRepository.saveAndFlush(order);
         historyService.record(order, ownerId, previous, "ORGANIZER");
 
@@ -622,7 +633,7 @@ public class OrderService {
 
         sendCancelEmail(order, "organizer");
         notifyCustomerInApp(order, OrderStatus.CANCELLED);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_CANCELLED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
 
         return OrderResponse.from(order, items);
     }
@@ -640,28 +651,20 @@ public class OrderService {
         restoreStockForItems(orderItemRepository.findByOrderId(orderId));
         sendCancelEmail(order, "campaign");
         notifyCustomerInApp(order, OrderStatus.CANCELLED);
-        notifyOrganizer(order.getOrgId(), order, "ORDER_CANCELLED");
-    }
-
-    //  GUEST ORDER TRACKING
-    // ------------------------------------------------------------------ //
-
-    @Transactional(readOnly = true)
-    public OrderResponse getGuestOrderByEmail(UUID orderId, String guestEmail) {
-        throw new ResourceNotFoundException("Order",orderId.toString());
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
     }
 
     @Transactional
     public void expirePendingOrder(UUID id) {
         var order=orderRepository.findLockedById(id).orElse(null);
         if (order==null || order.getStatus()!=OrderStatus.PENDING || order.getPendingExpiresAt()==null
-                || order.getPendingExpiresAt().isAfter(java.time.Instant.now())) return;
+                || order.getPendingExpiresAt().isAfter(Instant.now())) return;
         applyCancel(order,"system","Pending checkout expired after 48 hours",null);
         orderRepository.saveAndFlush(order);
         historyService.record(order,null,OrderStatus.PENDING,"SYSTEM");
         restoreStockForItems(orderItemRepository.findByOrderId(id));
         notifyCustomerInApp(order,OrderStatus.CANCELLED);
-        notifyOrganizer(order.getOrgId(),order,"ORDER_CANCELLED");
+        notifyOrganizer(order.getOrgId(), order, EVENT_ORDER_CANCELLED);
     }
 
     // ------------------------------------------------------------------ //
@@ -755,7 +758,7 @@ public class OrderService {
             Organization org = organizationService.getOrganizationEntityById(orgId);
             String shortId = order.getId().toString().substring(0, 8).toUpperCase();
 
-            if ("NEW_ORDER".equals(eventType)) {
+            if (EVENT_NEW_ORDER.equals(eventType)) {
                 notificationService.saveOnly(
                     org.getOwnerId(),
                     "Đơn hàng mới",
@@ -763,7 +766,7 @@ public class OrderService {
                     NotificationType.NEW_ORDER,
                     order.getId()
                 );
-            } else if ("ORDER_CANCELLED".equals(eventType)) {
+            } else if (EVENT_ORDER_CANCELLED.equals(eventType)) {
                 notificationService.saveOnly(
                     org.getOwnerId(),
                     "Đơn hàng bị huỷ",

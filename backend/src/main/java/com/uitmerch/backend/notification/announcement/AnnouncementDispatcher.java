@@ -1,8 +1,10 @@
 package com.uitmerch.backend.notification.announcement;
 
-import com.uitmerch.backend.common.delivery.BackgroundJobService;
-import com.uitmerch.backend.common.model.*;
-import com.uitmerch.backend.common.service.EmailService;
+import com.uitmerch.backend.background.BackgroundJobService;
+import com.uitmerch.backend.common.enums.*;
+import com.uitmerch.backend.common.dto.*;
+import com.uitmerch.backend.common.email.EmailService;
+import com.uitmerch.backend.event.repository.EventRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import com.uitmerch.backend.notification.service.NotificationService;
@@ -21,7 +23,7 @@ public class AnnouncementDispatcher {
     private final NotificationService notifications;
     private final EmailService mail;
     private final BackgroundJobService jobs;
-    private final com.uitmerch.backend.event.repository.EventRepository scheduledEvents;
+    private final EventRepository scheduledEvents;
 
     @Transactional
     public void deliverBatch(UUID id) {

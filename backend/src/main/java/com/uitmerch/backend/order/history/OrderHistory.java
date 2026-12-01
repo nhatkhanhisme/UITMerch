@@ -1,5 +1,5 @@
 package com.uitmerch.backend.order.history;
-import com.uitmerch.backend.common.model.OrderStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

@@ -8,7 +8,7 @@ import com.uitmerch.backend.cart.repository.CartRepository;
 import com.uitmerch.backend.cart.service.CartService;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.merch.entity.Category;
 import com.uitmerch.backend.merch.repository.CategoryRepository;
 import com.uitmerch.backend.merch.service.CategoryService;
@@ -16,12 +16,14 @@ import com.uitmerch.backend.merch.service.MerchService;
 import com.uitmerch.backend.order.dto.OrderResponse;
 import com.uitmerch.backend.order.service.OrderService;
 import jakarta.persistence.EntityManagerFactory;
+import java.util.HashSet;
+import java.util.stream.IntStream;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
@@ -34,7 +36,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -52,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "logging.level.org.hibernate.stat=OFF",
     "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=OFF"
 })
-@ActiveProfiles("docker")
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "UITMERCH_TEST_DATABASE_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:.*")
 class ApiOptimizationRegressionTest {
@@ -110,10 +111,10 @@ class ApiOptimizationRegressionTest {
             assertThat(statistics().getPrepareStatementCount()).isLessThanOrEqualTo(4);
             assertThat(page.getTotalElements()).isEqualTo(105);
             assertThat(page.getContent()).hasSize(size).allSatisfy(order -> {
-                assertThat(order.getPickupSchedule().getId()).isEqualTo(f.scheduleId());
-                assertThat(order.getItems()).singleElement().satisfies(item -> {
-                    assertThat(item.getMerchName()).isEqualTo("Historical name");
-                    assertThat(item.getUnitPrice()).isEqualByComparingTo("12000");
+                assertThat(order.pickupSchedule().id()).isEqualTo(f.scheduleId());
+                assertThat(order.items()).singleElement().satisfies(item -> {
+                    assertThat(item.merchName()).isEqualTo("Historical name");
+                    assertThat(item.unitPrice()).isEqualByComparingTo("12000");
                 });
             });
         }
@@ -128,7 +129,7 @@ class ApiOptimizationRegressionTest {
         assertThat(statistics().getPrepareStatementCount()).isLessThanOrEqualTo(6);
         statistics().clear();
         var adminPage = orders.getAllOrders(null, PageRequest.of(0, 100));
-        assertThat(adminPage.getContent()).hasSize(100).allSatisfy(order -> assertThat(order.getPickupSchedule()).isNull());
+        assertThat(adminPage.getContent()).hasSize(100).allSatisfy(order -> assertThat(order.pickupSchedule()).isNull());
         assertThat(statistics().getPrepareStatementCount()).isLessThanOrEqualTo(3);
     }
 
@@ -149,9 +150,9 @@ class ApiOptimizationRegressionTest {
         assertThat(first.getTotalElements()).isEqualTo(105);
         assertThat(first.getContent()).hasSize(100);
         assertThat(second.getContent()).hasSize(5);
-        assertThat(first.getContent().stream().map(OrderResponse::getId).toList())
-            .doesNotContainAnyElementsOf(second.getContent().stream().map(OrderResponse::getId).toList());
-        assertThat(first.getContent()).allSatisfy(order -> assertThat(order.getPickupScheduleId()).isEqualTo(f.scheduleId()));
+        assertThat(first.getContent().stream().map(OrderResponse::id).toList())
+            .doesNotContainAnyElementsOf(second.getContent().stream().map(OrderResponse::id).toList());
+        assertThat(first.getContent()).allSatisfy(order -> assertThat(order.pickupScheduleId()).isEqualTo(f.scheduleId()));
         assertThatThrownBy(() -> orders.getPickupScheduleOrderPage(f.owner().getId(), f.orgId(), f.scheduleId(),
             PageRequest.of(0, 20, Sort.by("guestEmail")))).isInstanceOf(ValidationException.class);
     }
@@ -175,12 +176,11 @@ class ApiOptimizationRegressionTest {
         var page = orders.getPickupSchedules(f.owner().getId(), f.orgId(), PageRequest.of(0, 100));
         assertThat(statistics().getPrepareStatementCount()).isLessThanOrEqualTo(4);
         assertThat(page.getContent()).hasSize(25);
-        assertThat(page.getContent().stream().mapToInt(value -> value.getOrderCount()).sum()).isEqualTo(7);
+        assertThat(page.getContent().stream().mapToInt(value -> value.orderCount()).sum()).isEqualTo(7);
     }
 
     String accessToken(User user) {
-        LoginRequest login = new LoginRequest(); login.setEmail(user.getEmail()); login.setPassword("Password1");
-        return auth.login(login).getToken();
+        return auth.login(new LoginRequest(user.getEmail(), "Password1")).token();
     }
 
     @Test
@@ -204,26 +204,26 @@ class ApiOptimizationRegressionTest {
         caches.getCache("categories").clear();
         categoryService.listAll();
         statistics().clear();
-        assertThat(categoryService.listAll()).anySatisfy(value -> assertThat(value.getId()).isEqualTo(category.getId()));
+        assertThat(categoryService.listAll()).anySatisfy(value -> assertThat(value.id()).isEqualTo(category.getId()));
         assertThat(statistics().getPrepareStatementCount()).isZero();
         transaction.executeWithoutResult(status -> {
             Category update = categories.findById(category.getId()).orElseThrow();
             update.setName("Rolled back"); categories.save(update); status.setRollbackOnly();
         });
-        assertThat(categoryService.listAll()).filteredOn(value -> value.getId().equals(category.getId()))
-            .singleElement().satisfies(value -> assertThat(value.getName()).isEqualTo("Before"));
+        assertThat(categoryService.listAll()).filteredOn(value -> value.id().equals(category.getId()))
+            .singleElement().satisfies(value -> assertThat(value.name()).isEqualTo("Before"));
         transaction.executeWithoutResult(status -> {
             Category update = categories.findById(category.getId()).orElseThrow();
             update.setName("Committed"); categories.save(update);
         });
-        assertThat(categoryService.listAll()).filteredOn(value -> value.getId().equals(category.getId()))
-            .singleElement().satisfies(value -> assertThat(value.getName()).isEqualTo("Committed"));
+        assertThat(categoryService.listAll()).filteredOn(value -> value.id().equals(category.getId()))
+            .singleElement().satisfies(value -> assertThat(value.name()).isEqualTo("Committed"));
     }
 
     @Test
     void readingAnExistingCartDoesNotWaitForTheUserWriteLock() throws Exception {
         User user = user(UserRole.CUSTOMER);
-        UUID cartId = carts.getCart(user.getId()).getId();
+        UUID cartId = carts.getCart(user.getId()).id();
         CountDownLatch locked = new CountDownLatch(1), release = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
             var holder = executor.submit(() -> transaction.executeWithoutResult(status -> {
@@ -234,7 +234,7 @@ class ApiOptimizationRegressionTest {
             try {
                 assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
                 var read = executor.submit(() -> carts.getCart(user.getId()));
-                assertThat(read.get(3, TimeUnit.SECONDS).getId()).isEqualTo(cartId);
+                assertThat(read.get(3, TimeUnit.SECONDS).id()).isEqualTo(cartId);
             } finally { release.countDown(); }
             holder.get(5, TimeUnit.SECONDS);
         }
@@ -245,11 +245,11 @@ class ApiOptimizationRegressionTest {
         User user = user(UserRole.CUSTOMER);
         CountDownLatch start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(4)) {
-            var tasks = java.util.stream.IntStream.range(0, 4).mapToObj(i -> executor.submit(() -> {
-                start.await(); return carts.getCart(user.getId()).getId();
+            var tasks = IntStream.range(0, 4).mapToObj(i -> executor.submit(() -> {
+                start.await(); return carts.getCart(user.getId()).id();
             })).toList();
             start.countDown();
-            var ids = new java.util.HashSet<UUID>();
+            var ids = new HashSet<UUID>();
             for (var task : tasks) ids.add(task.get(15, TimeUnit.SECONDS));
             assertThat(ids).hasSize(1);
             assertThat(cartRepository.findByUserId(user.getId())).hasSize(1);
@@ -263,6 +263,6 @@ class ApiOptimizationRegressionTest {
         String keyword = "needle-" + UUID.randomUUID();
         jdbc.update("INSERT INTO merch_items(id,org_id,name,price,stock,status) VALUES (gen_random_uuid(),?,?,1000,10,'PUBLISHED'),(gen_random_uuid(),?,?,1000,10,'ARCHIVED')", f.orgId(), keyword.toUpperCase(), f.orgId(), keyword);
         assertThat(merch.listPublished(keyword, null, PageRequest.of(0, 20)).getContent())
-            .singleElement().satisfies(value -> assertThat(value.getName()).isEqualTo(keyword.toUpperCase()));
+            .singleElement().satisfies(value -> assertThat(value.name()).isEqualTo(keyword.toUpperCase()));
     }
 }

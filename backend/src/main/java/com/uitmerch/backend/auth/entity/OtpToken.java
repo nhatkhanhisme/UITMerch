@@ -1,13 +1,11 @@
 package com.uitmerch.backend.auth.entity;
 
+import com.uitmerch.backend.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.Builder;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Entity
 @Table(name = "otp_tokens")
@@ -16,13 +14,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class OtpToken {
-
-    @Id
-    @GeneratedValue
-    @UuidGenerator
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class OtpToken extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
@@ -47,8 +39,4 @@ public class OtpToken {
 
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
 }

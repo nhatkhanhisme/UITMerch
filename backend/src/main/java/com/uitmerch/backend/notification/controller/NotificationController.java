@@ -1,7 +1,8 @@
 package com.uitmerch.backend.notification.controller;
+import com.uitmerch.backend.common.constant.AppConstants;
 
-import com.uitmerch.backend.common.model.ApiResponse;
-import com.uitmerch.backend.common.model.PaginationMeta;
+import com.uitmerch.backend.common.dto.BaseResponse;
+import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.notification.dto.NotificationResponse;
 import com.uitmerch.backend.notification.service.NotificationService;
 import com.uitmerch.backend.notification.service.SseEmitterManager;
@@ -22,6 +23,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Map;
 import java.util.UUID;
+import java.util.List;
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/v1/customer/notifications")
@@ -36,51 +39,51 @@ public class NotificationController {
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "SSE stream — real-time notification push for the authenticated customer")
-    public SseEmitter stream(@RequestAttribute("userId") String userId,
-        @RequestAttribute("sessionId") String sessionId, @RequestAttribute("authVersion") long authVersion,
-        @RequestAttribute("accessExpiresAt") java.time.Instant expiresAt) {
+    public SseEmitter stream(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
+        @RequestAttribute(AppConstants.RequestAttr.SESSION_ID) String sessionId, @RequestAttribute(AppConstants.RequestAttr.AUTH_VERSION) long authVersion,
+        @RequestAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT) Instant expiresAt) {
         return sseEmitterManager.add(UUID.fromString(userId), sessionId, authVersion, expiresAt);
     }
 
     @GetMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "List in-app notifications for the authenticated customer")
-    public ResponseEntity<ApiResponse<java.util.List<NotificationResponse>>> getNotifications(
+    public ResponseEntity<BaseResponse<List<NotificationResponse>>> getNotifications(
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         Page<NotificationResponse> page = notificationService.getForUser(UUID.fromString(userId), pageable);
-        return ResponseEntity.ok(ApiResponse.success("Notifications retrieved.", page.getContent(), PaginationMeta.from(page)));
+        return ResponseEntity.ok(BaseResponse.success("Notifications retrieved.", page.getContent(), PaginationMeta.from(page)));
     }
 
     @GetMapping("/unread-count")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Get unread notification count")
-    public ResponseEntity<ApiResponse<Map<String, Long>>> getUnreadCount(
-        @RequestAttribute("userId") String userId
+    public ResponseEntity<BaseResponse<Map<String, Long>>> getUnreadCount(
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         long count = notificationService.countUnread(UUID.fromString(userId));
-        return ResponseEntity.ok(ApiResponse.success("Unread count retrieved.", Map.of("unreadCount", count)));
+        return ResponseEntity.ok(BaseResponse.success("Unread count retrieved.", Map.of("unreadCount", count)));
     }
 
     @PatchMapping("/{id}/read")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Mark a notification as read")
-    public ResponseEntity<ApiResponse<NotificationResponse>> markRead(
+    public ResponseEntity<BaseResponse<NotificationResponse>> markRead(
         @PathVariable UUID id,
-        @RequestAttribute("userId") String userId
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         NotificationResponse n = notificationService.markRead(UUID.fromString(userId), id);
-        return ResponseEntity.ok(ApiResponse.success("Notification marked as read.", n));
+        return ResponseEntity.ok(BaseResponse.success("Notification marked as read.", n));
     }
 
     @PatchMapping("/read-all")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(summary = "Mark all notifications as read")
-    public ResponseEntity<ApiResponse<Map<String, Integer>>> markAllRead(
-        @RequestAttribute("userId") String userId
+    public ResponseEntity<BaseResponse<Map<String, Integer>>> markAllRead(
+        @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
     ) {
         int updated = notificationService.markAllRead(UUID.fromString(userId));
-        return ResponseEntity.ok(ApiResponse.success("All notifications marked as read.", Map.of("updated", updated)));
+        return ResponseEntity.ok(BaseResponse.success("All notifications marked as read.", Map.of("updated", updated)));
     }
 }

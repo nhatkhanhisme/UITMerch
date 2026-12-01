@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isAxiosError } from "axios";
 import { searchMerchByImage } from "../../api/merch";
 import { ProductCard } from "../ui/ProductCard";
 import { mapMerchToMockProduct } from "../../types/shared";
@@ -12,7 +13,7 @@ type State =
   | { kind: "previewing"; file: File; preview: string }
   | { kind: "loading"; preview: string }
   | { kind: "done"; preview: string; result: VisualSearchResponse }
-  | { kind: "error"; preview?: string; message: string };
+  | { kind: "error"; file: File; preview: string; message: string };
 
 function CameraIcon() {
   return (
@@ -41,25 +42,56 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
   const [dragOver, setDragOver] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const previewRef = useRef<string | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  const releasePreview = useCallback(() => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = null;
+  }, []);
 
   // Reset state when modal closes
   useEffect(() => {
     if (!open) {
+      requestRef.current?.abort();
+      requestRef.current = null;
+      releasePreview();
       setState({ kind: "idle" });
       setFileError(null);
       setDragOver(false);
     }
-  }, [open]);
+  }, [open, releasePreview]);
+
+  useEffect(() => () => {
+    requestRef.current?.abort();
+    releasePreview();
+  }, [releasePreview]);
 
   // Close on Escape
   useEffect(() => {
     if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const previous = document.activeElement as HTMLElement | null;
+    modalRef.current?.focus();
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        const items = modalRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(.hidden), [tabindex="0"]');
+        if (!items?.length) { e.preventDefault(); return; }
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (document.activeElement === last || document.activeElement === modalRef.current)) { e.preventDefault(); first.focus(); }
+      }
+    };
     document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    return () => { document.removeEventListener("keydown", handler); previous?.focus(); };
   }, [open, onClose]);
 
   const validateAndPreview = (file: File): boolean => {
+    if (file.size === 0) {
+      setFileError("Ảnh trống. Vui lòng chọn ảnh khác.");
+      return false;
+    }
     if (!ALLOWED_TYPES.includes(file.type)) {
       setFileError("Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP.");
       return false;
@@ -74,9 +106,11 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
 
   const handleFile = useCallback((file: File) => {
     if (!validateAndPreview(file)) return;
+    releasePreview();
     const preview = URL.createObjectURL(file);
+    previewRef.current = preview;
     setState({ kind: "previewing", file, preview });
-  }, []);
+  }, [releasePreview]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -92,22 +126,36 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
   };
 
   const handleSearch = async () => {
-    if (state.kind !== "previewing") return;
+    if ((state.kind !== "previewing" && state.kind !== "error") || requestRef.current) return;
     const { file, preview } = state;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setState({ kind: "loading", preview });
     try {
-      const res = await searchMerchByImage(file);
+      const res = await searchMerchByImage(file, controller.signal);
+      if (controller.signal.aborted) return;
       setState({ kind: "done", preview, result: res.data });
     } catch (err: unknown) {
-      const message =
-        err && typeof err === "object" && "response" in err
-          ? ((err as { response?: { data?: { message?: string } } }).response?.data?.message ?? "Đã có lỗi xảy ra. Vui lòng thử lại.")
-          : "Đã có lỗi xảy ra. Vui lòng thử lại.";
-      setState({ kind: "error", message });
+      if (controller.signal.aborted) return;
+      let message = "Không thể tìm kiếm lúc này. Vui lòng thử lại.";
+      if (isAxiosError(err)) {
+        const serverMessage = err.response?.data?.message;
+        if (err.response?.status === 429) message = "Bạn tìm kiếm quá nhanh hoặc AI đang bận. Vui lòng chờ một phút rồi thử lại.";
+        else if (err.code === "ECONNABORTED" || err.code === "ETIMEDOUT") message = "AI xử lý lâu hơn dự kiến. Vui lòng thử lại hoặc chọn ảnh rõ hơn.";
+        else if (!err.response) message = "Không kết nối được máy chủ. Kiểm tra kết nối mạng rồi thử lại.";
+        else if (typeof serverMessage === "string" && /Gemini|Vision|AI service|HTTP 50|API key/i.test(serverMessage)) message = "Dịch vụ nhận diện ảnh đang tạm thời không khả dụng. Vui lòng thử lại sau.";
+        else if (typeof serverMessage === "string") message = serverMessage;
+      }
+      setState({ kind: "error", file, preview, message });
+    } finally {
+      if (requestRef.current === controller) requestRef.current = null;
     }
   };
 
   const reset = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    releasePreview();
     setState({ kind: "idle" });
     setFileError(null);
   };
@@ -120,11 +168,11 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
       style={{ background: "rgba(10,30,40,0.35)", backdropFilter: "blur(6px)" }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-white/40 bg-white/90 shadow-glass backdrop-blur-2xl scrollbar-hide sm:max-h-[88vh] sm:rounded-[32px]">
+      <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="visual-search-title" tabIndex={-1} className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-white/40 bg-white/90 shadow-glass backdrop-blur-2xl scrollbar-hide sm:max-h-[88vh] sm:rounded-[32px]">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-white/30 px-4 pb-4 pt-5 sm:items-center sm:px-7 sm:pb-5 sm:pt-7">
           <div>
-            <h2 className="font-fredoka text-xl font-bold text-black-blue sm:text-2xl">Tìm kiếm bằng ảnh</h2>
+            <h2 id="visual-search-title" className="font-fredoka text-xl font-bold text-black-blue sm:text-2xl">Tìm kiếm bằng ảnh</h2>
             <p className="mt-0.5 font-sans text-xs text-ink/50">AI sẽ nhận diện vật phẩm và gợi ý sản phẩm phù hợp</p>
           </div>
           <button
@@ -142,6 +190,9 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
           {state.kind === "idle" && (
             <div className="flex flex-col items-center gap-4">
               <div
+                role="button"
+                tabIndex={0}
+                aria-label="Chọn ảnh từ thiết bị"
                 className={[
                   "relative flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-[20px] border-2 border-dashed p-6 transition sm:rounded-[24px] sm:p-10",
                   dragOver
@@ -149,6 +200,7 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
                     : "border-white/50 bg-white/30 hover:border-aqua/60 hover:bg-white/50",
                 ].join(" ")}
                 onClick={() => inputRef.current?.click()}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inputRef.current?.click(); } }}
                 onDragLeave={(e) => { e.preventDefault(); setDragOver(false); }}
                 onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                 onDrop={handleDrop}
@@ -164,6 +216,7 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
                 <p className="font-sans text-sm text-red-500">{fileError}</p>
               )}
               <input
+                aria-label="Chọn ảnh tìm kiếm"
                 accept="image/jpeg,image/png,image/webp"
                 className="hidden"
                 onChange={handleInputChange}
@@ -216,7 +269,9 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
                   <div className="size-10 animate-spin rounded-full border-4 border-white/20 border-t-aqua" />
                 </div>
               </div>
-              <p className="font-sans text-sm text-ink/60">Đang phân tích ảnh bằng AI…</p>
+              <p role="status" className="font-sans text-sm text-ink/60">Đang phân tích ảnh bằng AI…</p>
+              <p className="text-center font-sans text-xs text-ink/50">Ảnh rõ, có chữ hoặc logo sẽ giúp tìm chính xác hơn. Có thể mất khoảng 10–40 giây.</p>
+              <button type="button" onClick={reset} className="rounded-full px-6 py-3 font-sans text-sm text-ink/60">Hủy tìm kiếm</button>
             </div>
           )}
 
@@ -235,17 +290,19 @@ export function VisualSearchModal({ open, onClose }: VisualSearchModalProps) {
               <div className="flex size-16 items-center justify-center rounded-full border border-red-200 bg-red-50">
                 <span className="text-2xl">😕</span>
               </div>
-              <div className="text-center">
+              <img alt="Ảnh cần thử lại" src={state.preview} className="size-24 rounded-[14px] object-cover" />
+              <div role="alert" className="text-center">
                 <p className="font-fredoka text-lg font-semibold text-black-blue">Đã có lỗi xảy ra</p>
                 <p className="mt-1 font-sans text-sm text-ink/60">{state.message}</p>
               </div>
               <button
                 className="rounded-full border border-white/60 bg-white/50 px-6 py-2.5 font-sans text-sm font-semibold text-ink transition hover:bg-white/80"
-                onClick={reset}
+                onClick={handleSearch}
                 type="button"
               >
                 Thử lại
               </button>
+              <button type="button" onClick={reset} className="rounded-full px-6 py-3 font-sans text-sm text-ink/60">Đổi ảnh</button>
             </div>
           )}
         </div>
@@ -277,9 +334,9 @@ function DoneState({
           src={preview}
         />
         <div className="flex-1 min-w-0">
-          <div className="flex w-full min-w-0 items-center gap-1.5 rounded-full border border-aqua/40 bg-aqua/15 px-3 py-1.5 font-sans text-xs font-semibold text-black-blue">
+          <div className="flex w-full min-w-0 items-start gap-1.5 rounded-2xl border border-aqua/40 bg-aqua/15 px-3 py-1.5 font-sans text-xs font-semibold text-black-blue">
             <SparkleIcon />
-            <span className="truncate min-w-0">AI nhận ra: {result.aiDescription}</span>
+            <span className="min-w-0 break-words">AI nhận ra: {result.aiDescription}</span>
           </div>
           <p className="mt-1.5 font-sans text-xs text-ink/50">
             {products.length > 0 ? `${products.length} vật phẩm phù hợp` : "Không tìm thấy vật phẩm"}
@@ -307,7 +364,7 @@ function DoneState({
         <div className="flex flex-col items-center gap-3 rounded-[20px] border border-white/30 bg-white/30 py-10">
           <span className="text-3xl">🔍</span>
           <p className="font-sans text-sm text-ink/60 text-center">
-            Không tìm thấy vật phẩm phù hợp.<br />Thử ảnh khác nhé!
+            Không tìm thấy vật phẩm phù hợp.<br />Chọn ảnh chụp gần sản phẩm, thấy rõ chữ hoặc logo.
           </p>
         </div>
       )}

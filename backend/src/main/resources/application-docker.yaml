@@ -1,38 +1,41 @@
+# Self-contained development stack; never deploy this profile publicly.
+app:
+  environment: docker
+  jwt:
+    secret: uitmerch-disposable-docker-profile-secret-2026
+  auth:
+    cookie-secure: false
+  dev:
+    mock-mail: false
 spring:
+  main:
+    lazy-initialization: false
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://db:5432/uitmerch}
-    username: ${SPRING_DATASOURCE_USERNAME:uitmerch}
-    password: ${SPRING_DATASOURCE_PASSWORD:uitmerch_dev}
-    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://postgres:5432/uitmerch
+    username: uitmerch
+    password: uitmerch_dev
     hikari:
       maximum-pool-size: 5
       minimum-idle: 1
-      connection-timeout: 30000
+  mail:
+    host: mailpit
+    port: 1025
+    username: noreply@uitmerch.test
+    password: ""
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+            required: false
+  data:
+    redis:
+      host: redis
+      port: 6379
 
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: none
-
-  flyway:
+springdoc:
+  swagger-ui:
     enabled: true
-    locations: classpath:db/migration
-    validate-on-migrate: true
-    out-of-order: false
-
-app:
-  jwt:
-    secret: ${APP_JWT_SECRET}
-    expiration: ${APP_JWT_EXPIRATION:86400000}
-    refresh-expiration: ${APP_JWT_REFRESH_EXPIRATION:604800000}
-
-management:
-  health:
-    mail:
-      enabled: false
-
-logging:
-  level:
-    root: INFO
-    com.uitmerch: DEBUG
-    org.flywaydb: INFO
+  api-docs:
+    enabled: true

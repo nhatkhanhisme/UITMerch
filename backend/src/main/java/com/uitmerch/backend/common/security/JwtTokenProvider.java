@@ -2,13 +2,9 @@ package com.uitmerch.backend.common.security;
 
 import jakarta.annotation.PostConstruct;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.MalformedJwtException;
-import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.security.Keys;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -17,14 +13,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * JWT token provider for generation and validation.
  */
+@Slf4j
 @Component
 public class JwtTokenProvider {
-
-    private static final Logger logger = LoggerFactory.getLogger(JwtTokenProvider.class);
 
     private static final String ISSUER = "uitmerch";
     private static final String USER_ID_CLAIM = "userId";
@@ -53,37 +49,29 @@ public class JwtTokenProvider {
         }
     }
 
-    public String generateAccessToken(String userId, String email, String role) {
-        return generateToken(
-            Map.of(
-                USER_ID_CLAIM, userId,
-                EMAIL_CLAIM, email,
-                ROLE_CLAIM, role,
-                TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE
-            ),
-            accessTokenExpiration
-        );
-    }
-
-    public String generateRefreshToken(String userId) {
-        return generateToken(
-            Map.of(USER_ID_CLAIM, userId, TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE),
-            refreshTokenExpiration
-        );
-    }
-
     public boolean validateToken(String token) {
         try {
             getAllClaims(token);
             return true;
         } catch (io.jsonwebtoken.JwtException | IllegalArgumentException e) {
-            logger.debug("JWT validation failed: {}", e.getClass().getSimpleName());
+            log.debug("JWT validation failed: {}", e.getClass().getSimpleName());
             return false;
         }
     }
 
     public boolean validateAsAccessToken(String token) {
         return validateToken(token) && ACCESS_TOKEN_TYPE.equals(getClaim(token, TOKEN_TYPE_CLAIM, String.class));
+    }
+
+    // Test-only helpers — production code uses generateSessionAccessToken / generateSessionRefreshToken
+    public String generateAccessToken(String userId, String email, String role) {
+        return generateToken(Map.of(USER_ID_CLAIM, userId, EMAIL_CLAIM, email, ROLE_CLAIM, role,
+            TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE), accessTokenExpiration);
+    }
+
+    public String generateRefreshToken(String userId) {
+        return generateToken(Map.of(USER_ID_CLAIM, userId, TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE),
+            refreshTokenExpiration);
     }
 
     public String generateSessionAccessToken(String userId, String email, String role, String sessionId, long version) {
@@ -127,21 +115,13 @@ public class JwtTokenProvider {
         return expiry.toInstant();
     }
 
-    public long getAccessTokenExpiration() {
-        return accessTokenExpiration;
-    }
-
-    public Instant getAccessTokenExpiryInstant() {
-        return Instant.now().plusMillis(accessTokenExpiration);
-    }
-
     private String generateToken(Map<String, ?> claims, long expirationMs) {
         Date now = new Date();
         Date expiration = new Date(now.getTime() + expirationMs);
 
         return Jwts.builder()
             .claims(claims)
-            .id(java.util.UUID.randomUUID().toString())
+            .id(UUID.randomUUID().toString())
             .issuer(ISSUER)
             .issuedAt(now)
             .expiration(expiration)

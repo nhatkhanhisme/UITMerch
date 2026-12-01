@@ -78,13 +78,6 @@ export async function getOrgOrders(orgId: string, params?: GetOrgOrdersParams) {
   return data;
 }
 
-export async function getOrgOrder(orgId: string, orderId: string) {
-  const { data } = await apiClient.get<ApiResponse<OrderResponse>>(
-    `/api/v1/organizations/${orgId}/orders/${orderId}`,
-  );
-  return data;
-}
-
 export async function updateOrgOrderStatus(
   orgId: string,
   orderId: string,

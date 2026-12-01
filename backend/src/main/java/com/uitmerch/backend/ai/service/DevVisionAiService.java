@@ -4,7 +4,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("dev | docker")
+@Profile("local | docker | test")
 public class DevVisionAiService implements VisionAiService {
 
     @Override

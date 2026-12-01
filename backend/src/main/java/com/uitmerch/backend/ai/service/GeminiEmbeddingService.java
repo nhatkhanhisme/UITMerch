@@ -13,10 +13,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
+import java.time.Instant;
 
 @Slf4j
 @Service
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 public class GeminiEmbeddingService implements EmbeddingService {
 
     private static final String ENDPOINT =
@@ -29,7 +31,7 @@ public class GeminiEmbeddingService implements EmbeddingService {
     public GeminiEmbeddingService(GeminiKeyRotator rotator, ObjectMapper objectMapper) {
         this.rotator = rotator;
         this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
+        this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     @Override
@@ -70,9 +72,9 @@ public class GeminiEmbeddingService implements EmbeddingService {
 
     private HttpResponse<String> callWithRotation(String requestBody) throws Exception {
         int attempts = Math.min(rotator.keyCount(), 3);
-        java.time.Instant deadline = java.time.Instant.now().plusSeconds(20);
+        Instant deadline = Instant.now().plusSeconds(20);
         for (int i = 0; i < attempts; i++) {
-            java.time.Duration remaining = java.time.Duration.between(java.time.Instant.now(), deadline);
+            Duration remaining = Duration.between(Instant.now(), deadline);
             if (remaining.isNegative() || remaining.isZero()) throw new ValidationException("AI service timed out.");
             String key = (i == 0) ? rotator.currentKey() : rotator.rotateAndGet();
             HttpRequest request = HttpRequest.newBuilder()

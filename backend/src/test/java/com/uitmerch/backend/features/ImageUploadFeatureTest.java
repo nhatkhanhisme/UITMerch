@@ -1,9 +1,12 @@
 package com.uitmerch.backend.features;
-import com.uitmerch.backend.common.model.UserRole;
-import com.uitmerch.backend.common.security.SafeImageFile;
-import com.uitmerch.backend.common.service.StorageService;
-import com.uitmerch.backend.common.util.FileUploadResponse;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import com.uitmerch.backend.common.enums.UserRole;
+import com.uitmerch.backend.common.upload.SafeImageFile;
+import com.uitmerch.backend.common.storage.StorageService;
+import com.uitmerch.backend.common.upload.FileUploadResponse;
+import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
+import javax.imageio.ImageIO;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -14,10 +17,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 @EnabledIfEnvironmentVariable(named="UITMERCH_TEST_DATABASE_URL",matches="jdbc:postgresql:.*")
 class ImageUploadFeatureTest extends BackendFeatureTest {
-    @MockBean StorageService storage;
+    @MockitoBean StorageService storage;
     private byte[] png() throws Exception {
         var output=new ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1,1,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",output);
+        ImageIO.write(new BufferedImage(1,1,BufferedImage.TYPE_INT_RGB),"png",output);
         return output.toByteArray();
     }
     @Test void uploadsRequireAuthenticationRoleAndOrganizationOwnership() throws Exception {
@@ -28,7 +31,7 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
         mvc.perform(multipart(route).file(file).header("Authorization","Bearer "+token(user(UserRole.ORGANIZER)))).andExpect(status().isNotFound());
         verifyNoInteractions(storage);
         when(storage.uploadFile(any(),eq("org-assets"),eq("organizations/"+org.getId()+"/logo")))
-            .thenReturn(FileUploadResponse.builder().fileUrl("https://storage.example.test/image.png").build());
+            .thenReturn(new FileUploadResponse(null, "https://storage.example.test/image.png", null, null));
         mvc.perform(multipart(route).file(file).header("Authorization","Bearer "+token(owner))).andExpect(status().isOk());
         verify(storage).uploadFile(isA(SafeImageFile.class),eq("org-assets"),eq("organizations/"+org.getId()+"/logo"));
     }
@@ -41,9 +44,9 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
         verifyNoInteractions(storage);
         var source=new ByteArrayOutputStream();source.write(png());source.write("<script>injected</script>".getBytes());
         when(storage.uploadFile(any(),eq("avatars"),eq(customer.getId().toString()))).thenAnswer(call->{
-            SafeImageFile image=call.getArgument(0);assertThat(new String(image.getBytes(),java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
+            SafeImageFile image=call.getArgument(0);assertThat(new String(image.getBytes(),StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
             assertThat(image.getContentType()).isEqualTo("image/png");
-            return FileUploadResponse.builder().fileUrl("https://storage.example.test/image.png").build();
+            return new FileUploadResponse(null, "https://storage.example.test/image.png", null, null);
         });
         mvc.perform(multipart("/api/v1/uploads/avatar").file(new MockMultipartFile("file","../../image.html","image/png",source.toByteArray()))
             .header("Authorization","Bearer "+access)).andExpect(status().isOk());

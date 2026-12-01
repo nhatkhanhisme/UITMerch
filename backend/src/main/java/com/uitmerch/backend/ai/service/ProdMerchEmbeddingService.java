@@ -1,10 +1,10 @@
 package com.uitmerch.backend.ai.service;
 
+import com.uitmerch.backend.background.BackgroundJobService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,13 +12,12 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 @RequiredArgsConstructor
 public class ProdMerchEmbeddingService implements MerchEmbeddingService {
 
     private final JdbcTemplate jdbcTemplate;
-    private final EmbeddingService embeddingService;
-    private final com.uitmerch.backend.common.delivery.BackgroundJobService jobs;
+    private final BackgroundJobService jobs;
 
     @Override
     public void storeAsync(UUID merchId, String text) {

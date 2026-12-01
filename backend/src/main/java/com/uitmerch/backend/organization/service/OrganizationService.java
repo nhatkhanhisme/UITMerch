@@ -1,8 +1,9 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.MerchItemStatus;
-import com.uitmerch.backend.common.model.OrganizationStatus;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.following.repository.FollowRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
@@ -26,14 +27,14 @@ public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
     private final MerchItemRepository merchItemRepository;
-    private final com.uitmerch.backend.following.FollowRepository followRepository;
+    private final FollowRepository followRepository;
 
     @Transactional
     public OrganizationResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
         Organization org = Organization.builder()
             .ownerId(ownerId)
-            .name(request.getName())
-            .description(request.getDescription())
+            .name(request.name())
+            .description(request.description())
             .build();
 
         return OrganizationResponse.from(organizationRepository.save(org), 0L);
@@ -52,17 +53,17 @@ public class OrganizationService {
         Organization org = organizationRepository.findByIdAndOwnerId(orgId, ownerId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
 
-        if (request.getName() != null && !request.getName().isBlank()) {
-            org.setName(request.getName());
+        if (request.name() != null && !request.name().isBlank()) {
+            org.setName(request.name());
         }
-        if (request.getDescription() != null) {
-            org.setDescription(request.getDescription());
+        if (request.description() != null) {
+            org.setDescription(request.description());
         }
-        if (request.getLogoUrl() != null) {
-            org.setLogoUrl(request.getLogoUrl());
+        if (request.logoUrl() != null) {
+            org.setLogoUrl(request.logoUrl());
         }
-        if (request.getCoverUrl() != null) {
-            org.setCoverUrl(request.getCoverUrl());
+        if (request.coverUrl() != null) {
+            org.setCoverUrl(request.coverUrl());
         }
 
         Organization saved = organizationRepository.save(org);
@@ -98,9 +99,13 @@ public class OrganizationService {
             .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
     }
 
-    private OrganizationResponse withFollowers(OrganizationResponse response, Map<UUID, Long> followers) {
-        response.setFollowerCount(followers.getOrDefault(response.getId(), 0L));
-        return response;
+    private OrganizationResponse withFollowers(OrganizationResponse r, Map<UUID, Long> followers) {
+        long count = followers.getOrDefault(r.id(), 0L);
+        return new OrganizationResponse(
+            r.id(), r.ownerId(), r.name(), r.description(),
+            r.logoUrl(), r.coverUrl(), r.status(), r.totalMerch(),
+            count, r.createdAt(), r.updatedAt()
+        );
     }
     private Map<UUID, Long> batchCountFollowers(List<UUID> orgIds) {
         if (orgIds.isEmpty()) return Map.of();

@@ -86,13 +86,13 @@ export async function deleteMerch(orgId: string, merchId: string) {
 
 // ─── AI Visual Search ─────────────────────────────────────────────────────────
 
-export async function searchMerchByImage(file: File) {
+export async function searchMerchByImage(file: File, signal?: AbortSignal) {
   const formData = new FormData();
   formData.append("image", file);
   const { data } = await apiClient.post<ApiResponse<VisualSearchResponse>>(
     "/api/v1/public/merch/visual-search",
     formData,
-    { headers: { "Content-Type": "multipart/form-data" } },
+    { signal, timeout: 60000 },
   );
   return data;
 }

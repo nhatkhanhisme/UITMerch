@@ -1,18 +1,17 @@
 package com.uitmerch.backend.common.config;
 
-import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.util.IpUtil;
 import com.uitmerch.backend.order.controller.PublicOrderController;
-import com.uitmerch.backend.order.dto.OrderResponse;
 import com.uitmerch.backend.order.service.OrderService;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,14 +22,15 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@AutoConfigureCache
 @WebMvcTest(PublicOrderController.class)
 @Import({SecurityConfig.class, JwtAuthenticationEntryPoint.class})
 class GuestOrderSecurityTest {
     @Autowired MockMvc mvc;
-    @MockBean OrderService orders;
-    @MockBean RateLimiterService rateLimiter;
-    @MockBean IpUtil ipUtil;
-    @MockBean JwtAuthenticationFilter jwtFilter;
+    @MockitoBean OrderService orders;
+    @MockitoBean RateLimiterService rateLimiter;
+    @MockitoBean IpUtil ipUtil;
+    @MockitoBean JwtAuthenticationFilter jwtFilter;
 
     @BeforeEach void forwardAnonymousRequests() throws Exception {
         doAnswer(call -> {
@@ -53,9 +53,9 @@ class GuestOrderSecurityTest {
             .andExpect(status().isNotFound());
     }
 
-    @Test void malformedOrderIdReturnsBadRequest() throws Exception {
+    @Test void malformedOrderIdIsNotFoundBecauseNoTrackingEndpointExists() throws Exception {
         mvc.perform(get("/api/v1/public/orders/invalid").param("email", "guest@example.com"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
         verifyNoInteractions(orders);
     }
 

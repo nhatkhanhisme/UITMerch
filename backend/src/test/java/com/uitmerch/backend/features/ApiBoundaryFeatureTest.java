@@ -1,5 +1,5 @@
 package com.uitmerch.backend.features;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;

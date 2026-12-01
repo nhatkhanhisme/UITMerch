@@ -1,6 +1,7 @@
 package com.uitmerch.backend.features;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import java.sql.*;
@@ -27,7 +28,7 @@ class MigrationUpgradeFeatureTest {
                     try(ResultSet rs=sql.executeQuery("SELECT SUM(stock) FROM merch_items")){rs.next();stock=rs.getLong(1);}
                 }
                 var configuration=Flyway.configure().dataSource(upgrade,"postgres","uitmerch_test_only");
-                configuration.getPluginRegister().getPlugin(org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension.class)
+                configuration.getPluginRegister().getExact(PostgreSQLConfigurationExtension.class)
                     .setTransactionalLock(false);
                 Flyway current=configuration.load();
                 assertThat(current.migrate().migrationsExecuted).isEqualTo(16); current.validate();

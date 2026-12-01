@@ -4,6 +4,7 @@ import com.uitmerch.backend.auth.entity.*;
 import com.uitmerch.backend.auth.repository.AuthSessionRepository;
 import com.uitmerch.backend.common.exception.AuthenticationException;
 import com.uitmerch.backend.common.security.JwtTokenProvider;
+import com.uitmerch.backend.common.security.UserSecurityContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Service
 @RequiredArgsConstructor
@@ -20,7 +22,7 @@ public class AuthSessionService {
     public record Tokens(String accessToken, String refreshToken) {}
 
     @Transactional
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3_600_000)
+    @Scheduled(fixedDelay = 3_600_000)
     public void purgeExpiredSessions() {
         sessions.deleteExpiredBefore(Instant.now());
     }
@@ -46,9 +48,9 @@ public class AuthSessionService {
     }
 
     @Transactional(readOnly = true)
-    public boolean isActive(String token, User user) {
+    public boolean isActive(String token, UserSecurityContext ctx) {
         try {
-            return sessions.findById(sessionId(token)).filter(s -> isUsable(s, user, token)).isPresent();
+            return sessions.findById(sessionId(token)).filter(s -> isUsable(s, ctx, token)).isPresent();
         } catch (IllegalArgumentException | AuthenticationException e) {
             return false;
         }
@@ -70,6 +72,12 @@ public class AuthSessionService {
         return user.isActive() && user.isVerified() && session.getUserId().equals(user.getId())
             && session.getRevokedAt() == null && session.getExpiresAt().isAfter(Instant.now())
             && jwt.getAuthVersionFromToken(token) == user.getAuthVersion();
+    }
+
+    private boolean isUsable(AuthSession session, UserSecurityContext ctx, String token) {
+        return ctx.active() && ctx.verified() && session.getUserId().equals(ctx.id())
+            && session.getRevokedAt() == null && session.getExpiresAt().isAfter(Instant.now())
+            && jwt.getAuthVersionFromToken(token) == ctx.authVersion();
     }
 
     private Tokens issue(AuthSession session, User user) {

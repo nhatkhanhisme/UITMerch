@@ -1,25 +1,26 @@
 package com.uitmerch.backend.common.config;
 
+import java.net.URI;
 import java.util.Set;
-import org.springframework.boot.ConfigurableBootstrapContext;
+import org.springframework.boot.bootstrap.ConfigurableBootstrapContext;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationRunListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Profiles;
 
-/** Fail closed after config files and spring-dotenv have been loaded, before bean creation. */
+/** Fail closed after config files and profile dotenv have been loaded, before bean creation. */
 public class ProductionSafetyRunListener implements SpringApplicationRunListener, Ordered {
     public ProductionSafetyRunListener(SpringApplication application, String[] args) {}
 
     @Override
     public void environmentPrepared(ConfigurableBootstrapContext bootstrap, ConfigurableEnvironment environment) {
         String deployment = environment.getProperty("app.environment", "production");
-        if (!Set.of("local", "test", "staging", "production").contains(deployment)) {
-            throw new IllegalStateException("app.environment must be local, test, staging or production.");
+        if (!Set.of("local", "docker", "test", "production").contains(deployment)) {
+            throw new IllegalStateException("app.environment must be local, docker, test or production.");
         }
-        boolean deployed = Set.of("staging", "production").contains(deployment)
-            || environment.acceptsProfiles(Profiles.of("prod", "production"))
+        boolean deployed = "production".equals(deployment)
+            || environment.acceptsProfiles(Profiles.of("production"))
             || environment.getProperty("RENDER", Boolean.class, false);
         if (!deployed) return;
         String signingKey=environment.getProperty("app.jwt.secret", "");
@@ -34,8 +35,8 @@ public class ProductionSafetyRunListener implements SpringApplicationRunListener
         if (!environment.getProperty("app.checkout.expiry-enabled", Boolean.class, true)) {
             throw new IllegalStateException("Deployed environments require pending checkout expiration.");
         }
-        if (environment.acceptsProfiles(Profiles.of("dev", "docker"))) {
-            throw new IllegalStateException("Deployed environments cannot enable the dev or docker Spring profiles.");
+        if (environment.acceptsProfiles(Profiles.of("local", "docker"))) {
+            throw new IllegalStateException("Deployed environments cannot enable the local or docker Spring profiles.");
         }
         for (String feature : Set.of("otp-endpoint", "seed-data", "mock-mail")) {
             if (environment.getProperty("app.dev." + feature, Boolean.class, false)) {
@@ -53,7 +54,7 @@ public class ProductionSafetyRunListener implements SpringApplicationRunListener
         if(origins.isBlank()) throw new IllegalStateException("Deployed environments require explicit HTTPS frontend origins.");
         for(String value:origins.split(",")) {
             try {
-                java.net.URI origin=java.net.URI.create(value.trim());
+                URI origin=URI.create(value.trim());
                 if(!"https".equals(origin.getScheme()) || origin.getHost()==null || origin.getUserInfo()!=null
                     || (origin.getRawPath()!=null && !origin.getRawPath().isEmpty()) || origin.getQuery()!=null || origin.getFragment()!=null)
                     throw new IllegalArgumentException();

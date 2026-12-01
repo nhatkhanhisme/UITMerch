@@ -8,7 +8,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-uitmerch.vercel.app-brightgreen?style=for-the-badge&logo=vercel)](https://uitmerch.vercel.app)
 [![Java](https://img.shields.io/badge/Java-21-blue.svg?style=for-the-badge&logo=java)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-green.svg?style=for-the-badge&logo=spring)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1.1-green.svg?style=for-the-badge&logo=spring)](https://spring.io/projects/spring-boot)
 [![React](https://img.shields.io/badge/React-18-cyan.svg?style=for-the-badge&logo=react)](https://reactjs.org)
 
 </div>
@@ -122,7 +122,7 @@ See the [backend API reference](backend/README.md#new-feature-apis) and [impleme
 ### Backend
 | Technology | Purpose |
 |---|---|
-| Java 21 + Spring Boot 3.3 | Core API framework (modular monolith) |
+| Java 21 + Spring Boot 4.1.1 | Core API framework (modular monolith) |
 | Spring Security + JWT | Persisted authentication sessions, refresh rotation, revocation, and role/ownership checks |
 | PostgreSQL + pgvector + Flyway | Relational database and migrations V1–V43; pgvector supports AI visual search |
 | Supabase Storage | Image hosting for merch and organization logos |
@@ -146,7 +146,8 @@ See the [backend API reference](backend/README.md#new-feature-apis) and [impleme
 
 - Backend SRS and architecture: [backend/docs/UITMERCH_SRSv2.0.md](backend/docs/UITMERCH_SRSv2.0.md)
 - Backend setup and API reference: [backend/README.md](backend/README.md)
-- Backend feature plan: [docs/reviews/2026-10-01-backend-plan.md](docs/reviews/2026-10-01-backend-plan.md)
+- Profile selection, frontend routing, and development/production workflow (Vietnamese): [docs/PROFILE_USAGE.md](docs/PROFILE_USAGE.md)
+- Documentation index: [docs/README.md](docs/README.md)
 - Implemented backend features: [docs/reviews/2026-10-02-backend-features.md](docs/reviews/2026-10-02-backend-features.md)
 - Recorded backend validation: [docs/reviews/2026-10-02-backend-feature-validation.json](docs/reviews/2026-10-02-backend-feature-validation.json)
 - Backend environment reference: [environment variables](backend/README.md#environment-variables)
@@ -160,47 +161,43 @@ See the [backend API reference](backend/README.md#new-feature-apis) and [impleme
 
 ## Quickstart
 
-**Prerequisites:**
-- Java 21
-- Node.js 22 LTS and npm
-- PostgreSQL with the `vector` extension available (for PostgreSQL runs)
-- Docker (optional for the application; required for the isolated PostgreSQL test harness)
+| Environment | Purpose |
+|---|---|
+| `local` | Backend development (Java 21, disposable H2) |
+| `docker` | FE development and local integration (Docker Compose) |
+| `production` | Real deployment with runtime secrets |
 
-### Backend — Docker (configured PostgreSQL)
+### Backend — Docker for frontend developers
+
+```bash
+docker compose up -d --build
+```
+
+Run at repository root. PostgreSQL with pgvector and Mailpit start automatically.
+API: `http://localhost:8080`; mail inbox: `http://localhost:8025`.
+No Java installation or external credentials needed. AI/storage use development substitutes.
+
+### Backend — Local debug
 
 ```bash
 cd backend
-cp .env.example .env
-# Fill in database, JWT, mail, storage, and CORS values.
-# Set SWAGGER_ENABLED=true in .env to use local Swagger.
-docker compose up --build
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-- API → `http://localhost:8080`
-- Swagger UI → `http://localhost:8080/swagger-ui.html` when enabled
-- Compose runs the backend container and connects to the PostgreSQL database configured in `.env`; it does not create a database container. Flyway applies migrations on startup.
+Optional settings belong in ignored `backend/.env.local` (template: `.env.example`).
+H2 data resets on restart. Use Docker for persistent PostgreSQL and Flyway integration.
+Swagger: `http://localhost:8080/swagger-ui.html`.
 
-### Backend — Dev profile (local, H2 in-memory)
+### Automated tests
 
 ```bash
 cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-# Windows: .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev
+./mvnw test
+./scripts/test-postgres.sh
 ```
 
-No external database or `.env` is required. Hibernate generates the H2 schema and sample data resets on every restart. Mail and storage use development substitutes. Flyway is disabled in this profile.
-
-Swagger UI: `http://localhost:8080/swagger-ui.html` (enabled automatically in `dev`).
-
-### Backend — Default profile (PostgreSQL + Supabase)
-
-```bash
-cd backend
-cp .env.example .env   # fill in values per backend/README.md
-./mvnw spring-boot:run
-```
-
-The default profile uses PostgreSQL, real SMTP, and Supabase Storage. The database must support pgvector and allow Flyway to create the `vector` extension, including when AI API keys are omitted. Swagger defaults to disabled; set `SWAGGER_ENABLED=true` for local API exploration.
+Tests ignore developer dotenv files; the second command runs PostgreSQL integration coverage in a disposable database.
+See [profile usage](docs/PROFILE_USAGE.md) for production settings and pre-deploy verification.
 
 ### Frontend
 
@@ -247,7 +244,7 @@ Full API reference: [backend/README.md](backend/README.md)
 
 ## Sample Development Credentials
 
-For the updated following, stock reminders, free products, order statuses, and preorder collections, use the opt-in [feature demo guide](docs/reviews/2026-10-03-app-management-refactor.md). Run `python3 backend/scripts/seed-feature-demo.py --database configured` from root. The generated password for `demo.customer@uitmerch.test`, `demo.organizer@uitmerch.test`, and `demo.admin@uitmerch.test` stays in private, ignored `backend/.demo-credentials.json`.
+For the updated following, stock reminders, free products, order statuses, and preorder collections, use the opt-in [feature demo guide](docs/reviews/2026-10-03-app-management-refactor.md). Run `UITMERCH_ENV_FILE=/absolute/path/to/private-db-config python3 backend/scripts/seed-feature-demo.py --database configured` from root. The generated password for `demo.customer@uitmerch.test`, `demo.organizer@uitmerch.test`, and `demo.admin@uitmerch.test` stays in private, ignored `backend/.demo-credentials.json`.
 
 > For local development only. **Do not use in production.**
 
@@ -273,24 +270,28 @@ For the updated following, stock reminders, free products, order statuses, and p
 
 ## Project Structure
 
-```
+```text
 UITMerch/
-├── backend/                        # Spring Boot application
-│   ├── src/main/java/              # Core domains + restock, pickup, following, analytics, campaign
-│   ├── src/main/resources/
-│   │   └── db/migration/           # Flyway migrations V1–V43
-│   ├── src/test/                   # Unit, H2, PostgreSQL, migration and concurrency tests
-│   └── scripts/test-postgres.sh    # Isolated full-suite test runner
-├── frontend/                       # React + TypeScript SPA
-│   └── src/
-│       ├── api/                    # API client functions
-│       ├── components/             # Reusable UI components
-│       ├── lib/                    # Utilities (sessionCache, etc.)
-│       ├── pages/                  # Route-level page components
-│       ├── stores/                 # Zustand global state
-│       └── types/                  # Shared TypeScript types
-│   └── vercel.json                 # SPA routing config for Vercel
-└── docs/                           # Architecture and SRS documentation
+├── compose.yaml                    # Root entry point for the local Docker stack
+├── backend/
+│   ├── src/main/java/              # Spring Boot domains and infrastructure
+│   ├── src/main/resources/         # Runtime profiles and Flyway V1–V50
+│   ├── src/test/                   # Isolated unit, H2 and PostgreSQL tests
+│   ├── scripts/                    # Test harness and explicit database maintenance
+│   ├── docs/UITMERCH_SRSv2.0.md     # Current requirements baseline
+│   ├── docker-compose.yml          # Backend + PostgreSQL + Mailpit
+│   └── README.md                   # API and backend reference
+├── frontend/
+│   ├── src/                        # API, components, features, hooks, pages, stores, tests
+│   ├── e2e/                        # Browser tests
+│   ├── public/                     # Static assets
+│   └── README.md                   # Frontend setup and behavior
+├── scripts/                        # Repository utilities
+└── docs/
+    ├── README.md                   # Documentation index
+    ├── PROFILE_USAGE.md            # Current environment workflows
+    ├── DATABASE_MAINTENANCE.md      # Migration and recovery reference
+    └── reviews/                    # Dated historical reviews and validation evidence
 ```
 
 ---
@@ -311,9 +312,7 @@ PostgreSQL-dependent suites are skipped without a test database. To run the comp
 backend/scripts/test-postgres.sh -q
 ```
 
-The harness requires Bash, Docker, and Java 21, copies the backend into a temporary directory, and prints the retained report location. It creates and removes its own test database container. The [recorded validation on 2 October 2026](docs/reviews/2026-10-02-backend-feature-validation.json) contains **253 tests across 27 classes, with no failures, errors, or skips**. The [earlier combined validation](docs/reviews/2026-10-02-frontend-validation.md) includes the campaign context APIs: **257 backend tests, 40 frontend unit/component tests and 17 browser scenarios**. The [backend environment fixes](docs/reviews/2026-10-02-backend-environment-fixes.md) restore the deployed migration lineage through V43 and verify runtime environment bindings. The [3 October Docker validation](docs/reviews/2026-10-03-docker-validation.md) passes **265 backend tests across 30 classes, 40 frontend tests and 45 browser scenarios**, verifies a healthy rebuilt container and fixes public campaign pagination.
-
-The [latest interface and management validation](docs/reviews/2026-10-03-app-management-refactor.md) verifies **269 backend tests, 42 frontend tests, 73 browser cases across the full and expanded management runs**, plus 15 live API endpoints and 9 frontend screens against a healthy rebuilt Docker backend.
+The harness requires Bash, Docker and Java 21, uses a disposable database, and prints the retained test report location. The [latest recorded verification](docs/ENVIRONMENT_REFACTOR_VERIFICATION.md) reports **343 backend tests, no failures/errors, one opt-in performance audit skipped; 70 frontend tests and a successful build**. Historical results live under [docs/reviews](docs/reviews/README.md) and do not describe the current deployment.
 
 **Frontend:**
 
@@ -332,12 +331,15 @@ npm run build
 **Frontend** is deployed on **Vercel**: [https://uitmerch.vercel.app](https://uitmerch.vercel.app)
 
 - The `frontend/vercel.json` catch-all rewrite ensures React Router handles all client-side routes correctly on page refresh.
-- Configure root `frontend`, install `npm ci`, build `npm run build`, output `dist`, and environment-specific `VITE_API_BASE_URL`.
+- Configure root `frontend`, install `npm ci`, build `npm run build`, output `dist`. Local Vite uses `VITE_API_BASE_URL`; the built API client uses same-origin `/api/...` requests through the Vercel rewrite.
+- The current API rewrite points to production. Use local Vite with Docker for integration checks; see [profile usage](docs/PROFILE_USAGE.md).
 - Deploy backend V43 and the campaign context endpoints before this frontend. List exact production/preview origins in backend CORS.
 - GitHub CI runs isolated PostgreSQL backend tests plus frontend unit/browser/build checks before triggering Render on `main`. Vercel Git deployments are independent; its private settings must be checked separately.
-- See [combined validation and deploy findings](docs/reviews/2026-10-02-frontend-validation.md) for the current production mismatch and local results.
+- See [combined validation and deploy findings](docs/reviews/2026-10-02-frontend-validation.md) for historical deployment findings and local results.
 
-**Backend** requires a Java 21 runtime, PostgreSQL with pgvector, SMTP configuration, and Supabase Storage configuration for the default profile. Refer to the [backend environment reference](backend/README.md#environment-variables) for configuration.
+**Backend** requires a Java 21 runtime, PostgreSQL with pgvector, SMTP configuration, and Supabase Storage configuration for the production profile. Refer to the [backend environment reference](backend/README.md#environment-variables) for configuration.
+
+Use `local` for backend debugging, `docker` for FE/integration development, and `production` for deployment. Production secrets come from runtime variables, never dotenv. Automated `test` configuration is separate.
 
 ---
 

@@ -1,8 +1,8 @@
 package com.uitmerch.backend.ai;
 
-import com.uitmerch.backend.ai.service.EmbeddingService;
 import com.uitmerch.backend.ai.service.MerchEmbeddingService;
-import com.uitmerch.backend.common.model.MerchItemStatus;
+import com.uitmerch.backend.background.BackgroundJobService;
+import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,13 +20,13 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-@Profile("!(dev | docker)")
+@Profile("!(local | docker | test)")
 @RequiredArgsConstructor
 public class MerchEmbeddingBackfillRunner {
 
     private final MerchItemRepository merchItemRepository;
     private final MerchEmbeddingService merchEmbeddingService;
-    private final com.uitmerch.backend.common.delivery.BackgroundJobService jobs;
+    private final BackgroundJobService jobs;
 
     @Async
     @EventListener(ApplicationReadyEvent.class)

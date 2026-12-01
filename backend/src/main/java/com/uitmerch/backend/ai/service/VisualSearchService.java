@@ -2,10 +2,13 @@ package com.uitmerch.backend.ai.service;
 
 import com.uitmerch.backend.ai.dto.MerchWithSimilarity;
 import com.uitmerch.backend.ai.dto.VisualSearchResponse;
+import com.uitmerch.backend.common.exception.RateLimitException;
 import com.uitmerch.backend.common.exception.ValidationException;
+import com.uitmerch.backend.common.upload.ImageContentValidator;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.service.MerchService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -15,25 +18,33 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
+import java.util.Comparator;
+import java.util.Locale;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.concurrent.Semaphore;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class VisualSearchService {
 
     private static final Set<String> ALLOWED_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
     private static final long MAX_SIZE_BYTES = 5 * 1024 * 1024;
     private static final int MAX_RESULTS = 8;
+    private static final int MAX_CANDIDATES = 24;
 
     private final VisionAiService visionAiService;
     private final EmbeddingService embeddingService;
     private final MerchEmbeddingService merchEmbeddingService;
     private final MerchService merchService;
-    private final java.util.concurrent.Semaphore searches = new java.util.concurrent.Semaphore(2);
+    private final Semaphore searches = new Semaphore(2);
 
     public VisualSearchResponse search(MultipartFile file) {
         validateFile(file);
         if (!searches.tryAcquire()) {
-            throw new com.uitmerch.backend.common.exception.RateLimitException("Image search is busy. Please try again later.", 1);
+            throw new RateLimitException("Image search is busy. Please try again later.", 1);
         }
         try {
             return searchValidated(file);
@@ -50,24 +61,33 @@ public class VisualSearchService {
             throw new ValidationException("Không thể đọc file ảnh.");
         }
 
-        com.uitmerch.backend.common.util.ImageContentValidator.validate(bytes, file.getContentType());
+        ImageContentValidator.validate(bytes, file.getContentType());
         String aiDescription = visionAiService.describeImage(bytes, file.getContentType());
 
-        List<MerchWithSimilarity> results = vectorSearch(aiDescription);
-        if (results.isEmpty()) {
-            results = keywordFallback(aiDescription);
+        List<String> terms = searchTerms(aiDescription);
+        Map<UUID, MerchWithSimilarity> candidates = new LinkedHashMap<>();
+        for (MerchWithSimilarity result : vectorSearch(aiDescription)) {
+            candidates.put(result.merch().id(), result);
         }
+        // Include readable names/logos even when a product has no embedding yet.
+        for (String term : terms) {
+            for (MerchResponse merch : merchService.listPublished(term, null,
+                    PageRequest.of(0, MAX_CANDIDATES)).getContent()) {
+                candidates.putIfAbsent(merch.id(), new MerchWithSimilarity(merch, 0));
+            }
+        }
+        List<MerchWithSimilarity> results = candidates.values().stream()
+            .sorted(Comparator.comparingInt((MerchWithSimilarity item) -> rankingScore(item, terms))
+                .reversed().thenComparing(item -> item.merch().id()))
+            .limit(MAX_RESULTS).toList();
 
-        return VisualSearchResponse.builder()
-            .aiDescription(aiDescription)
-            .results(results)
-            .build();
+        return new VisualSearchResponse(aiDescription, results);
     }
 
     private List<MerchWithSimilarity> vectorSearch(String description) {
         try {
             float[] queryVec = embeddingService.embed(description);
-            List<MerchSimilarityEntry> entries = merchEmbeddingService.findNearest(queryVec, MAX_RESULTS);
+            List<MerchSimilarityEntry> entries = merchEmbeddingService.findNearest(queryVec, MAX_CANDIDATES);
             if (entries.isEmpty()) return List.of();
 
             List<UUID> ids = entries.stream().map(MerchSimilarityEntry::id).toList();
@@ -79,27 +99,52 @@ public class VisualSearchService {
             ));
 
             return merch.stream()
-                .map(m -> MerchWithSimilarity.builder()
-                    .merch(m)
-                    .similarity(simMap.getOrDefault(m.getId(), 0))
-                    .build())
+                .map(m -> new MerchWithSimilarity(m, simMap.getOrDefault(m.id(), 0)))
                 .toList();
         } catch (Exception e) {
+            log.warn("Visual search vector lookup unavailable; using keyword candidates ({})", e.getClass().getSimpleName());
             return List.of();
         }
     }
 
-    // Fallback for dev profile (no pgvector) or when no embeddings exist yet.
-    // Only searches by the first keyword (product type) to avoid generic terms matching everything.
-    private List<MerchWithSimilarity> keywordFallback(String aiDescription) {
-        String firstKeyword = aiDescription.split(",")[0].trim();
-        if (firstKeyword.isBlank()) return List.of();
-        return merchService
-            .listPublished(firstKeyword, null, PageRequest.of(0, MAX_RESULTS))
-            .getContent()
-            .stream()
-            .map(m -> MerchWithSimilarity.builder().merch(m).similarity(0).build())
-            .toList();
+    private List<String> searchTerms(String description) {
+        String[] parts = description.split(",", 4);
+        ArrayList<String> terms = new ArrayList<>();
+        String type = cleanTerm(parts[0]);
+        // Older providers may return a sentence rather than the requested comma format.
+        if (parts.length == 1) {
+            for (String prefix : List.of("áo thun", "áo", "túi vải", "túi canvas", "túi", "móc khóa", "sổ tay", "bình", "nón", "sticker")) {
+                if (normalize(type).startsWith(normalize(prefix) + " ")) { type = prefix; break; }
+            }
+        }
+        if (!type.isBlank()) terms.add(type);
+        // The second part is color: avoid broad color-only catalog matches.
+        if (parts.length >= 3) {
+            String identifier = cleanTerm(parts[2]);
+            if (identifier.length() >= 3 && !Set.of("khong ro", "khong co", "none", "unknown", "n a")
+                    .contains(normalize(identifier)) && !terms.contains(identifier)) terms.add(identifier);
+        }
+        return terms;
+    }
+
+    private static String cleanTerm(String term) {
+        String cleaned = term.replaceAll("[\"“”']", "").replaceAll("[%_]", " ").trim();
+        return cleaned.length() > 80 ? cleaned.substring(0, 80).trim() : cleaned;
+    }
+
+    private static String normalize(String text) {
+        return Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).replace('đ', 'd')
+            .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    private int rankingScore(MerchWithSimilarity item, List<String> terms) {
+        String name = " " + normalize(item.merch().name()) + " ";
+        int score = item.similarity();
+        for (int i = 0; i < terms.size(); i++) {
+            if (name.contains(" " + normalize(terms.get(i)) + " ")) score += i == 0 ? 8 : 200;
+        }
+        return score;
     }
 
     private void validateFile(MultipartFile file) {

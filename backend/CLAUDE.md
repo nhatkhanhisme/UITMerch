@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Spring Boot 3.3.5 · Java 21 · PostgreSQL · Flyway (V1–V31) · JWT (JJWT 0.12.3) · springdoc-openapi 2.6.0 · Maven · logstash-logback-encoder 7.4
+Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V31) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
 
 ## Package root
 
@@ -32,7 +32,7 @@ Throw only from Service — never from Controller.
 
 ## Response shape
 
-Every response uses `ApiResponse<T>`:
+Every response uses `BaseResponse<T>`:
 
 ```json
 {
@@ -46,7 +46,7 @@ Every response uses `ApiResponse<T>`:
 
 - `meta` is `null` for non-paginated responses.
 - `traceId` comes from `TraceIdInterceptor` (MDC) — never pass manually.
-- Use the static factory methods: `ApiResponse.success(message, data)` / `ApiResponse.success(message, data, meta)` / `ApiResponse.error(message)`.
+- Use the static factory methods: `BaseResponse.success(message, data)` / `BaseResponse.success(message, data, meta)` / `BaseResponse.error(message)`.
 
 ## HTTP status semantics
 
@@ -99,9 +99,10 @@ Swagger is disabled in production by default (`springdoc.swagger-ui.enabled: ${S
 
 ## Profiles
 
-- **`dev`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, `DevEmailService` (logs OTP), `DevStorageService` (placeholder URL), `DevOtpController` active. No env vars needed.
-- **`docker`** — Same stubs as `dev` but uses real PostgreSQL (from Docker Compose). `DevOtpController` active.
-- **default** — PostgreSQL + `SupabaseStorageServiceImpl` + `JavaMailEmailService` (async). Requires `.env`.
+- **`local`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, log-only mail and placeholder storage. Optional `.env.local`; OTP/seed explicitly opt-in.
+- **`docker`** — PostgreSQL + pgvector and Mailpit from Compose; mock AI/storage, no real credentials needed.
+- **`production`** — PostgreSQL + Supabase Storage + SMTP; runtime secrets only. No default profile or dotenv fallback.
+- Automated tests are separate; see [profile usage](../docs/PROFILE_USAGE.md).
 
 ## Security
 
@@ -120,11 +121,11 @@ Current limits: login 10/15 min · register/resend-OTP/forgot-password 5/hr · g
 
 ### Dev endpoint
 
-`/api/v1/dev/**` is only opened in `SecurityConfig` when the `dev` or `docker` profile is active (`Environment.acceptsProfiles`). `DevOtpController` itself is also `@Profile("dev | docker")`.
+`/api/v1/dev/**` is only opened in `SecurityConfig` when the `local` or `docker` profile is active (`Environment.acceptsProfiles`). `DevOtpController` itself is also `@Profile("local | docker | test")`.
 
 ## Schema migrations
 
-Flyway runs on startup (default/docker profiles). Migration files: `src/main/resources/db/migration/VN__description.sql`.
+Flyway runs on startup (production/docker profiles). Migration files: `src/main/resources/db/migration/VN__description.sql`.
 
 Never edit existing migration files. Always add a new `VN+1__description.sql` for schema changes.
 
@@ -144,8 +145,8 @@ Current highest: **V31** (`NEW_ORDER` notification type).
 
 `StorageService` interface — two implementations selected by `@Profile`:
 
-- `DevStorageService` — returns a fake URL, no-op delete. Active on `dev` and `docker`.
-- `SupabaseStorageServiceImpl` — S3-compatible Supabase Storage. Active on default.
+- `DevStorageService` — returns a fake URL, no-op delete. Active on `local` and `docker`.
+- `SupabaseStorageServiceImpl` — S3-compatible Supabase Storage. Active on production.
 
 Never persist images as Base64 or BLOB in the database. Maximum 10 images per merch item (`@Size(max=10)` on `imageUrls`). Each URL must be a valid HTTP/HTTPS URL (`@URL` constraint).
 
@@ -153,7 +154,7 @@ Never persist images as Base64 or BLOB in the database. Maximum 10 images per me
 
 `EmailService` has six methods: `sendOtp`, `sendPasswordReset`, `sendOrderPlacedConfirmation`, `sendOrderStatusUpdate`, `sendPickupScheduleNotification`, `sendOrderCancelledNotification`.
 
-- `DevEmailService` — logs to console; no-op. Active on `dev` and `docker`.
+- `DevEmailService` — log-only mail for local/test. Docker uses SMTP through Mailpit.
 - `JavaMailEmailService` — sends via SMTP. All six methods are `@Async` — they never block the calling thread. Email failures are caught and logged as WARN; they never propagate to the caller.
 
 `@EnableAsync` is on `BackendApplication`.
@@ -199,9 +200,9 @@ When an order is cancelled (`PENDING → CANCELLED` or `CONFIRMED → CANCELLED`
 
 ## Logging
 
-Production logging uses `LogstashEncoder` (logstash-logback-encoder 7.4) outputting JSON to stdout. Every log line includes `traceId` from MDC (set by `TraceIdInterceptor`). `RequestLoggingInterceptor` logs `METHOD URI → STATUS (Xms) [traceId]` for every `/api/**` request.
+Production logging uses `LogstashEncoder` (logstash-logback-encoder 8.0) outputting JSON to stdout. Every log line includes `traceId` from MDC (set by `TraceIdInterceptor`). `RequestLoggingInterceptor` logs `METHOD URI → STATUS (Xms) [traceId]` for every `/api/**` request.
 
-Dev/docker profiles use human-readable coloured output with `DEBUG` for `com.uitmerch`.
+Local/docker profiles use human-readable console output; production uses JSON.
 
 ## Validation constraints on DTOs
 
@@ -252,10 +253,10 @@ All delegate to the same `NotificationService` methods used by the customer cont
 
 ## Testing
 
-Tests run with `./mvnw test`. All 169 tests use `@ActiveProfiles("dev")` — H2 in-memory, no PostgreSQL or env vars required.
+Run `./mvnw test` for isolated tests and `./scripts/test-postgres.sh` for full PostgreSQL integration coverage. Test resources disable dotenv; H2 tests exercise local, PostgreSQL tests use test profile and a disposable database.
 
 ### @DataJpaTest notes
 
 - `@Modifying` queries need `clearAutomatically = true` to avoid reading stale L1-cached entities in the same transaction.
 - Concurrent tests must commit test data before spawning threads. Use `TransactionTemplate` to explicitly commit in a separate transaction; `@Transactional(propagation = NOT_SUPPORTED)` alone is insufficient because `@BeforeEach` data is not visible across connections without a commit.
-- If dotenv fails to parse `.env` in the test context, Surefire passes `dotenv.ignoreIfMalformed=true` and `dotenv.ignoreIfMissing=true` as JVM system properties (configured in `pom.xml`).
+- Tests never read developer dotenv files. Profile-loader tests explicitly use temporary fixture directories.

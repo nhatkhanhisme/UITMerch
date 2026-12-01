@@ -1,6 +1,6 @@
 package com.uitmerch.backend.notification.announcement;
 
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.common.enums.NotificationType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

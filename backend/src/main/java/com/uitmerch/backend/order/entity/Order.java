@@ -1,17 +1,16 @@
 package com.uitmerch.backend.order.entity;
 
-import com.uitmerch.backend.common.model.OrderStatus;
-import com.uitmerch.backend.common.model.PaymentMethod;
-import com.uitmerch.backend.common.model.PaymentStatus;
+import com.uitmerch.backend.common.entity.AuditableEntity;
+import com.uitmerch.backend.common.enums.OrderStatus;
+import com.uitmerch.backend.common.enums.PaymentMethod;
+import com.uitmerch.backend.common.enums.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -22,13 +21,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Order {
-
-    @Id
-    @GeneratedValue
-    @UuidGenerator
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class Order extends AuditableEntity {
 
     @Column(name = "user_id")
     private UUID userId;
@@ -52,7 +45,7 @@ public class Order {
     private String checkoutId;
     @Column(length=80)
     private String checkoutActor;
-    private java.time.Instant pendingExpiresAt;
+    private Instant pendingExpiresAt;
 
     @Builder.Default
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
@@ -93,12 +86,4 @@ public class Order {
 
     @Column(name = "pickup_schedule_id")
     private UUID pickupScheduleId;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 }

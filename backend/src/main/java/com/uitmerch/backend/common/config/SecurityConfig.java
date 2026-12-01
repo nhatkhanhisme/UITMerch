@@ -1,7 +1,6 @@
 package com.uitmerch.backend.common.config;
 
 import jakarta.servlet.DispatcherType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +14,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -42,8 +42,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
-    @Autowired
-    private Environment environment;
+    private final Environment environment;
 
     @Value("${app.cors.allowed-origins:https://uitmerch.vercel.app, http://localhost:3000,http://localhost:5173}")
     private String allowedOrigins;
@@ -53,10 +52,12 @@ public class SecurityConfig {
 
     public SecurityConfig(
         JwtAuthenticationFilter jwtAuthenticationFilter,
-        JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint
+        JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+        Environment environment
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.jwtAuthenticationEntryPoint = jwtAuthenticationEntryPoint;
+        this.environment = environment;
     }
     
     /**
@@ -75,7 +76,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(origin -> !origin.isEmpty()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Content-Type", "Authorization", "X-Requested-With", "X-Guest-Tracking", "X-CSRF-TOKEN"));
-        configuration.setExposedHeaders(List.of("Authorization"));
+        configuration.setExposedHeaders(List.of("Authorization", "X-Trace-Id"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
@@ -84,25 +85,7 @@ public class SecurityConfig {
         return source;
     }
     
-    /**
-     * Main security filter chain configuration.
-     * 
-     * PUBLIC ENDPOINTS:
-     * - POST /api/v1/auth/register (FR01)
-     * - POST /api/v1/auth/login (FR02)
-     * - GET /api/v1/public/merch (FR03)
-     * - GET /swagger-ui/** (documentation)
-     * - GET /v3/api-docs/** (OpenAPI)
-     * 
-     * PROTECTED ENDPOINTS:
-     * - /api/v1/customer/** (requires ROLE_CUSTOMER)
-     * - /api/v1/organizer/** (requires ROLE_ORGANIZER)
-     * - /api/v1/admin/** (requires ROLE_ADMIN)
-     * 
-     * @param http HTTP security builder
-     * @return SecurityFilterChain bean
-     * @throws Exception if configuration fails
-     */
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
@@ -116,8 +99,8 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             
             .headers(headers -> headers
-                .referrerPolicy(policy -> policy.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
-                .contentSecurityPolicy(policy -> policy.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'").reportOnly()))
+                .referrerPolicy(policy -> policy.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                .contentSecurityPolicy(policy -> policy.policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")))
 
             // Define authorization rules
             .authorizeHttpRequests(authz -> {
@@ -138,7 +121,7 @@ public class SecurityConfig {
                 }
 
                 // Dev OTP endpoint — only opened on dev or docker profiles
-                if (environment.acceptsProfiles(Profiles.of("dev", "docker"))
+                if (environment.acceptsProfiles(Profiles.of("local", "docker"))
                         && environment.getProperty("app.dev.otp-endpoint", Boolean.class, false)) {
                     authz.requestMatchers("/api/v1/dev/**").permitAll();
                 }

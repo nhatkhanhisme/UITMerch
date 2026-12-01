@@ -10,7 +10,11 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:5173`. Set `VITE_API_BASE_URL` to your backend origin (default `http://localhost:8080`, without `/api/v1`). Optional Supabase public URL/anon key and existing bucket names enable image uploads. Missing storage configuration leaves browsing available and shows an error when uploading. Never put server credentials in `VITE_*`.
+Open `http://localhost:5173`. Leave `VITE_API_BASE_URL` empty and set `API_PROXY_TARGET=http://localhost:8080` in `.env.local`. Vite forwards same-origin `/api/...` requests to that backend; use port 8081 in the proxy target if needed. The local proxy removes Origin only for matching loopback frontend requests and preserves foreign origins and cross-site metadata. Optional Supabase public URL/anon key and existing bucket names enable image uploads. Missing storage configuration leaves browsing available and shows an error when uploading. Never put server credentials in `VITE_*`.
+
+Start the backend with `docker compose up -d --build` from the repository root. This includes PostgreSQL and Mailpit, with no private credentials. Read OTP/email at `http://localhost:8025`. Backend developers can alternatively use `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` from `backend/` for disposable H2. FE selects a backend URL, not a Spring profile. Restart Vite after changing `.env.local`.
+
+See the [Vietnamese environment guide](../docs/PROFILE_USAGE.md) for `local`, `docker`, production and separate automated tests.
 
 ## Routes and features
 
@@ -54,4 +58,8 @@ Vitest covers auth races, adapters, SSE lifecycle and component behavior. Playwr
 
 ## Vercel
 
-Use project root `frontend`, build `npm run build`, output `dist`, install `npm ci`. `vercel.json` rewrites deep links to the SPA. Configure `VITE_API_BASE_URL` per production/preview environment before building. Backend CORS must list each allowed frontend origin. Deploy the compatible backend before enabling these frontend routes; Vercel Git integration runs independently of the Render workflow.
+Use project root `frontend`, build `npm run build`, output `dist`, install `npm ci`. `vercel.json` rewrites deep links to the SPA and proxies `/api/:path*` to `https://uitmerch-backend.onrender.com/api/:path*`.
+
+The API client uses `VITE_API_BASE_URL` under `npm run dev`. Built production clients use same-origin `/api/...` requests and ignore this variable for API routing. Frontend Vite modes and backend Spring profiles are independent.
+
+A preview deployment using the current rewrite calls production. Run integration checks against the local Docker backend via Vite. Production CORS must list exact HTTPS frontend origins. Deploy the compatible backend before enabling dependent frontend routes. Docker uses AI/storage substitutes; real upload and AI checks need the relevant external credentials.

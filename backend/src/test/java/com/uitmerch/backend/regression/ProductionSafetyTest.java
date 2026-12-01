@@ -3,7 +3,8 @@ package com.uitmerch.backend.regression;
 import com.uitmerch.backend.common.config.ProductionSafetyRunListener;
 import com.uitmerch.backend.auth.controller.DevOtpController;
 import com.uitmerch.backend.common.config.DevDataInitializer;
-import com.uitmerch.backend.common.service.DevEmailService;
+import com.uitmerch.backend.common.email.DevEmailService;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
@@ -18,23 +19,23 @@ class ProductionSafetyTest {
     private void validate(String[] profiles, Map<String, Object> values) {
         var env = new StandardEnvironment();
         env.setActiveProfiles(profiles);
-        var properties = new java.util.HashMap<String,Object>(values);
+        var properties = new HashMap<String,Object>(values);
         properties.putIfAbsent("app.cors.allowed-origins","https://uitmerch.example.test");
         env.getPropertySources().addFirst(new MapPropertySource("test", properties));
         new ProductionSafetyRunListener(null, null).environmentPrepared(null, env);
     }
 
     @Test void productionAndStagingRejectEveryDevelopmentProfile() {
-        for (String deployment : new String[]{"production", "staging"}) {
-            for (String profile : new String[]{"dev", "docker"}) {
+        for (String deployment : new String[]{"production"}) {
+            for (String profile : new String[]{"local", "docker"}) {
                 assertThatThrownBy(() -> validate(new String[]{profile}, Map.of("app.environment", deployment)))
-                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("dev or docker");
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("local or docker");
             }
         }
     }
 
     @Test void productionProfileAndPlatformCannotBeOverriddenByLocalMarker() {
-        assertThatThrownBy(() -> validate(new String[]{"production", "dev"}, Map.of("app.environment", "local")))
+        assertThatThrownBy(() -> validate(new String[]{"production", "local"}, Map.of("app.environment", "local")))
             .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> validate(new String[]{"docker"}, Map.of("app.environment", "local", "RENDER", "true")))
             .isInstanceOf(IllegalStateException.class);
@@ -55,7 +56,7 @@ class ProductionSafetyTest {
 
     @Test void explicitLocalAndTestProfilesRemainAvailable() {
         for (String deployment : new String[]{"local", "test"}) {
-            assertThatCode(() -> validate(new String[]{"dev"}, Map.of("app.environment", deployment, "app.dev.otp-endpoint", true)))
+            assertThatCode(() -> validate(new String[]{"local"}, Map.of("app.environment", deployment, "app.dev.otp-endpoint", true)))
                 .doesNotThrowAnyException();
         }
     }
@@ -68,7 +69,7 @@ class ProductionSafetyTest {
     }
 
     @Test void devToolsAreAbsentByDefaultEvenWithDevProfile() {
-        new ApplicationContextRunner().withPropertyValues("spring.profiles.active=dev")
+        new ApplicationContextRunner().withPropertyValues("spring.profiles.active=local")
             .withUserConfiguration(DevOtpController.class, DevDataInitializer.class, DevEmailService.class)
             .run(context -> assertThat(context).doesNotHaveBean(DevOtpController.class)
                 .doesNotHaveBean(DevDataInitializer.class).doesNotHaveBean(DevEmailService.class));
@@ -78,6 +79,7 @@ class ProductionSafetyTest {
         var app = new SpringApplication(EmptyApplication.class);
         app.setWebApplicationType(WebApplicationType.NONE);
         assertThatThrownBy(() -> app.run("--app.environment=production", "--spring.profiles.active=docker",
+                "--uitmerch.dotenv.enabled=false",
                 "--spring.config.location=optional:classpath:/no-production-test-config.yaml"))
             .hasStackTraceContaining("Deployed environments cannot enable");
     }

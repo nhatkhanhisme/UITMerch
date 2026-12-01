@@ -1,5 +1,5 @@
 package com.uitmerch.backend.order.security;
-import com.uitmerch.backend.common.model.OrderStatus;
+import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.order.service.OrderService;
 import lombok.RequiredArgsConstructor;
@@ -7,8 +7,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.scheduling.annotation.Scheduled;
 import java.time.Instant;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 @Component @RequiredArgsConstructor @Slf4j
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.checkout.expiry-enabled",havingValue="true",matchIfMissing=true)
+@ConditionalOnProperty(name="app.checkout.expiry-enabled",havingValue="true",matchIfMissing=true)
 public class PendingOrderExpiryWorker {
     private final OrderRepository orders;
     private final OrderService service;

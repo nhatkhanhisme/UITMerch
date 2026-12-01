@@ -1,7 +1,8 @@
 package com.uitmerch.backend.notification.service;
 
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
-import com.uitmerch.backend.common.model.NotificationType;
+import com.uitmerch.backend.common.enums.NotificationType;
+import com.uitmerch.backend.notification.announcement.AnnouncementEvent;
 import com.uitmerch.backend.notification.dto.NotificationResponse;
 import com.uitmerch.backend.notification.entity.Notification;
 import com.uitmerch.backend.notification.repository.NotificationRepository;
@@ -21,7 +22,7 @@ public class NotificationService {
     private final SseEmitterManager sseEmitterManager;
 
     @Transactional
-    public boolean pushAnnouncement(UUID userId, com.uitmerch.backend.notification.announcement.AnnouncementEvent event) {
+    public boolean pushAnnouncement(UUID userId, AnnouncementEvent event) {
         if (notificationRepository.existsByUserIdAndDeliveryEventId(userId, event.getId())) return false;
         Notification saved = notificationRepository.saveAndFlush(Notification.builder().userId(userId)
             .title(event.getTitle()).message(event.getMessage()).type(event.getKind())

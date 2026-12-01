@@ -1,15 +1,12 @@
 package com.uitmerch.backend.cart.entity;
 
-import com.uitmerch.backend.common.model.CartStatus;
+import com.uitmerch.backend.common.entity.AuditableEntity;
+import com.uitmerch.backend.common.enums.CartStatus;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -19,13 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Cart {
-
-    @Id
-    @GeneratedValue
-    @UuidGenerator
-    @Column(updatable = false, nullable = false)
-    private UUID id;
+public class Cart extends AuditableEntity {
 
     @Column(name = "user_id", nullable = false)
     private UUID userId;
@@ -35,12 +26,4 @@ public class Cart {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private CartStatus status = CartStatus.ACTIVE;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 }

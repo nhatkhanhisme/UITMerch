@@ -4,12 +4,12 @@ import com.uitmerch.backend.auth.dto.LoginRequest;
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.auth.service.AuthService;
-import com.uitmerch.backend.common.model.UserRole;
+import com.uitmerch.backend.common.enums.UserRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -25,11 +25,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
     "app.jwt.secret=uitmerch-disposable-observability-test-secret-2026",
+    "spring.main.lazy-initialization=false",
     "app.delivery.enabled=false", "app.campaigns.enabled=false"
 })
-@ActiveProfiles("docker")
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
-@AutoConfigureObservability
+@AutoConfigureMetrics
 @EnabledIfEnvironmentVariable(named = "UITMERCH_TEST_DATABASE_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:.*")
 class ApiObservabilitySecurityTest {
     @DynamicPropertySource
@@ -47,8 +48,7 @@ class ApiObservabilitySecurityTest {
         User user = users.save(User.builder().email(UUID.randomUUID() + "@uit.edu.vn")
             .passwordHash(passwords.encode("Password1")).fullName("Metrics Test")
             .role(role).isVerified(true).build());
-        LoginRequest login = new LoginRequest(); login.setEmail(user.getEmail()); login.setPassword("Password1");
-        return "Bearer " + auth.login(login).getToken();
+        return "Bearer " + auth.login(new LoginRequest(user.getEmail(), "Password1")).token();
     }
 
     @Test
@@ -58,8 +58,11 @@ class ApiObservabilitySecurityTest {
         mvc.perform(get("/actuator/metrics").header("Authorization", token(UserRole.ORGANIZER))).andExpect(status().isForbidden());
         String admin = token(UserRole.ADMIN);
         mvc.perform(get("/")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/categories")).andExpect(status().isOk());
         mvc.perform(get("/actuator/metrics").header("Authorization", admin))
             .andExpect(status().isOk()).andExpect(jsonPath("$.names", hasItem("hikaricp.connections.active")))
+            .andExpect(jsonPath("$.names", hasItem("cache.gets")))
+            .andExpect(jsonPath("$.names", hasItem("cache.evictions")))
             .andExpect(jsonPath("$.names", hasItem("http.server.requests")));
     }
 
