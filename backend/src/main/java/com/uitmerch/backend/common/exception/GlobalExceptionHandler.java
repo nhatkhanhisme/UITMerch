@@ -2,6 +2,7 @@ package com.uitmerch.backend.common.exception;
 
 import com.uitmerch.backend.common.dto.BaseResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -59,6 +60,21 @@ public class GlobalExceptionHandler {
             response.header("Retry-After", Long.toString(rateLimit.getRetryAfterSeconds()));
         }
         return response.body(BaseResponse.error(ex.getMessage()));
+    }
+
+    /**
+     * A concurrent writer won: the row this request loaded was changed (its {@code @Version} moved) before the
+     * request could save. Not a server fault and not retryable as-is: the client must reload and decide again.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<BaseResponse<Void>> handleOptimisticLock(
+        OptimisticLockingFailureException ex,
+        WebRequest request
+    ) {
+        log.warn("Optimistic lock conflict: {}", ex.getMessage());
+        return ResponseEntity
+            .status(HttpStatus.CONFLICT)
+            .body(BaseResponse.error("The record was changed by someone else. Please reload and try again."));
     }
 
     @ExceptionHandler(NoHandlerFoundException.class)
