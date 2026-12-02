@@ -6,6 +6,7 @@ import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.following.repository.FollowRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
+import com.uitmerch.backend.organization.dto.OrganizationManageResponse;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
 import com.uitmerch.backend.organization.dto.UpdateOrganizationRequest;
 import com.uitmerch.backend.organization.entity.OrganizationStatusHistory;
@@ -34,7 +35,7 @@ public class OrganizationService {
     private final OrganizationStatusHistoryRepository statusHistory;
 
     @Transactional
-    public OrganizationResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
+    public OrganizationManageResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
         Organization org = Organization.builder()
             .ownerId(ownerId)
             .name(request.name())
@@ -43,19 +44,19 @@ public class OrganizationService {
 
         Organization saved = organizationRepository.save(org);
         statusHistory.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.API));
-        return OrganizationResponse.from(saved, 0L);
+        return OrganizationManageResponse.from(saved, 0L, 0L);
     }
 
     @Transactional(readOnly = true)
-    public Page<OrganizationResponse> getOwnOrganizations(UUID ownerId, Pageable pageable) {
+    public Page<OrganizationManageResponse> getOwnOrganizations(UUID ownerId, Pageable pageable) {
         Page<Organization> page = organizationRepository.findByOwnerId(ownerId, pageable);
         Map<UUID, Long> counts = batchCountPublishedMerch(page.getContent().stream().map(Organization::getId).toList());
         Map<UUID, Long> followers = batchCountFollowers(page.getContent().stream().map(Organization::getId).toList());
-        return page.map(org -> withFollowers(OrganizationResponse.from(org, counts.getOrDefault(org.getId(), 0L)), followers));
+        return page.map(org -> OrganizationManageResponse.from(org, counts.getOrDefault(org.getId(), 0L), followers.getOrDefault(org.getId(), 0L)));
     }
 
     @Transactional
-    public OrganizationResponse updateOrganization(UUID ownerId, UUID orgId, UpdateOrganizationRequest request) {
+    public OrganizationManageResponse updateOrganization(UUID ownerId, UUID orgId, UpdateOrganizationRequest request) {
         Organization org = organizationRepository.findByIdAndOwnerId(orgId, ownerId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
 
@@ -73,7 +74,8 @@ public class OrganizationService {
         }
 
         Organization saved = organizationRepository.save(org);
-        return withFollowers(OrganizationResponse.from(saved, countPublishedMerch(saved.getId())), batchCountFollowers(List.of(saved.getId())));
+        return OrganizationManageResponse.from(saved, countPublishedMerch(saved.getId()),
+            batchCountFollowers(List.of(saved.getId())).getOrDefault(saved.getId(), 0L));
     }
 
     @Transactional(readOnly = true)

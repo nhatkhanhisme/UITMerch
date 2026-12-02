@@ -5,7 +5,7 @@ import com.uitmerch.backend.common.constant.AppConstants;
 import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
-import com.uitmerch.backend.organization.dto.OrganizationResponse;
+import com.uitmerch.backend.organization.dto.OrganizationManageResponse;
 import com.uitmerch.backend.organization.dto.UpdateOrganizationRequest;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,10 +47,10 @@ public class OrganizationController {
             @ApiResponse(responseCode = "403", description = "Forbidden — ORGANIZER role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<BaseResponse<OrganizationResponse>> createOrganization(
+    public ResponseEntity<BaseResponse<OrganizationManageResponse>> createOrganization(
             @Valid @RequestBody CreateOrganizationRequest request,
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
-        OrganizationResponse response = organizationService.createOrganization(
+        OrganizationManageResponse response = organizationService.createOrganization(
                 UUID.fromString(userId), request);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -67,10 +67,10 @@ public class OrganizationController {
             @ApiResponse(responseCode = "403", description = "Forbidden — ORGANIZER role required"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<BaseResponse<List<OrganizationResponse>>> getOwnOrganizations(
+    public ResponseEntity<BaseResponse<List<OrganizationManageResponse>>> getOwnOrganizations(
             @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
-        Page<OrganizationResponse> page = organizationService.getOwnOrganizations(UUID.fromString(userId), pageable);
+        Page<OrganizationManageResponse> page = organizationService.getOwnOrganizations(UUID.fromString(userId), pageable);
         return ResponseEntity.ok(BaseResponse.success("Organizations retrieved.",
                 page.getContent(), PaginationMeta.from(page)));
     }
@@ -86,11 +86,11 @@ public class OrganizationController {
             @ApiResponse(responseCode = "404", description = "Organization not found for this user"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<BaseResponse<OrganizationResponse>> updateOrganization(
+    public ResponseEntity<BaseResponse<OrganizationManageResponse>> updateOrganization(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateOrganizationRequest request,
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
-        OrganizationResponse response = organizationService.updateOrganization(
+        OrganizationManageResponse response = organizationService.updateOrganization(
                 UUID.fromString(userId), id, request);
         return ResponseEntity
                 .ok(BaseResponse.success("Organization updated.", response));
