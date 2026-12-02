@@ -14,5 +14,7 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
 
     Optional<Organization> findByIdAndOwnerId(UUID id, UUID ownerId);
 
+    Optional<Organization> findByIdAndStatus(UUID id, OrganizationStatus status);
+
     Page<Organization> findByStatus(OrganizationStatus status, Pageable pageable);
 }

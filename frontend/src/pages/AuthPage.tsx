@@ -16,6 +16,7 @@ import {
 } from "../api/auth";
 import { useAuthStore } from "../stores/authStore";
 import type { UserRole } from "../types/auth";
+import { passwordPolicyError } from "../lib/passwordPolicy";
 
 const accountTypes = [
   {
@@ -128,6 +129,13 @@ export function AuthPage() {
 
       if (formState.password !== formState.confirmPassword) {
         setErrorMessage("Mật khẩu xác nhận không khớp.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const passwordError = passwordPolicyError(formState.password);
+      if (passwordError) {
+        setErrorMessage(passwordError);
         setIsSubmitting(false);
         return;
       }
@@ -493,8 +501,9 @@ export function AuthPage() {
                       setForgotError("Vui lòng nhập đủ 6 chữ số OTP.");
                       return;
                     }
-                    if (!resetNewPassword || resetNewPassword.length < 6) {
-                      setForgotError("Mật khẩu mới phải có ít nhất 6 ký tự.");
+                    const resetPasswordError = passwordPolicyError(resetNewPassword);
+                    if (resetPasswordError) {
+                      setForgotError(resetPasswordError);
                       return;
                     }
                     if (resetNewPassword !== resetConfirmPassword) {

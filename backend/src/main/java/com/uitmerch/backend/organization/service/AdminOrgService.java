@@ -10,6 +10,7 @@ import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,8 @@ public class AdminOrgService {
         return page.map(org -> OrganizationResponse.from(org, counts.getOrDefault(org.getId(), 0L)));
     }
 
+    // The cache manager is transaction-aware: the eviction runs after commit and is skipped on rollback.
+    @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public OrganizationResponse updateOrganizationStatus(UUID orgId, OrganizationStatus newStatus) {
         Organization org = organizationRepository.findById(orgId)

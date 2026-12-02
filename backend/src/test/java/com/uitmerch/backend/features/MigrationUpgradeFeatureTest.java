@@ -31,8 +31,12 @@ class MigrationUpgradeFeatureTest {
                 configuration.getPluginRegister().getExact(PostgreSQLConfigurationExtension.class)
                     .setTransactionalLock(false);
                 Flyway current=configuration.load();
-                assertThat(current.migrate().migrationsExecuted).isEqualTo(16); current.validate();
-                assertThat(current.info().current().getVersion().getVersion()).isEqualTo("50");
+                // Derived from the classpath so every new migration does not break this upgrade test.
+                int pending=current.info().pending().length;
+                String latest=current.info().all()[current.info().all().length-1].getVersion().getVersion();
+                assertThat(pending).isPositive();
+                assertThat(current.migrate().migrationsExecuted).isEqualTo(pending); current.validate();
+                assertThat(current.info().current().getVersion().getVersion()).isEqualTo(latest);
                 try(Connection db=DriverManager.getConnection(upgrade,"postgres","uitmerch_test_only");Statement sql=db.createStatement()) {
                     try(ResultSet rs=sql.executeQuery("SELECT SUM(stock) FROM merch_items")){rs.next();assertThat(rs.getLong(1)).isEqualTo(stock);}
                     try(ResultSet rs=sql.executeQuery("SELECT COUNT(*) FROM merch_items WHERE status='PUBLISHED' AND NOT publication_announced")){rs.next();assertThat(rs.getLong(1)).isZero();}
