@@ -8,8 +8,11 @@ import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
 import com.uitmerch.backend.organization.dto.UpdateOrganizationRequest;
+import com.uitmerch.backend.organization.entity.OrganizationStatusHistory;
+import com.uitmerch.backend.organization.entity.StatusChangeSource;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
+import com.uitmerch.backend.organization.repository.OrganizationStatusHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,6 +31,7 @@ public class OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final MerchItemRepository merchItemRepository;
     private final FollowRepository followRepository;
+    private final OrganizationStatusHistoryRepository statusHistory;
 
     @Transactional
     public OrganizationResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
@@ -37,7 +41,9 @@ public class OrganizationService {
             .description(request.description())
             .build();
 
-        return OrganizationResponse.from(organizationRepository.save(org), 0L);
+        Organization saved = organizationRepository.save(org);
+        statusHistory.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.API));
+        return OrganizationResponse.from(saved, 0L);
     }
 
     @Transactional(readOnly = true)

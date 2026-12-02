@@ -132,9 +132,9 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
     }
     @Test void inactiveOrganizationsAndDisabledOrganizersCannotAcceptStockReservations() {
         var customer=user(UserRole.CUSTOMER);var org=organization();var product=product(org,10);
-        org.setStatus(OrganizationStatus.INACTIVE);organizations.saveAndFlush(org);
+        withStatus(org,OrganizationStatus.INACTIVE);
         assertThatThrownBy(()->orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID()))).isInstanceOf(ValidationException.class);
-        org.setStatus(OrganizationStatus.ACTIVE);organizations.saveAndFlush(org);
+        withStatus(org,OrganizationStatus.ACTIVE);
         var owner=users.findById(org.getOwnerId()).orElseThrow();owner.setActive(false);users.saveAndFlush(owner);
         assertThatThrownBy(()->orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID()))).isInstanceOf(ValidationException.class);
         assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(10);

@@ -1,5 +1,6 @@
 package com.uitmerch.backend.organization.controller;
 
+import com.uitmerch.backend.common.constant.AppConstants;
 import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
@@ -62,9 +63,10 @@ public class AdminOrgController {
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
     public ResponseEntity<BaseResponse<OrganizationResponse>> updateOrganizationStatus(
+            @RequestAttribute(AppConstants.RequestAttr.USER_ID) String actorId,
             @PathVariable UUID id,
             @Valid @RequestBody UpdateOrganizationStatusRequest request) {
-        OrganizationResponse response = adminOrgService.updateOrganizationStatus(id, request.status());
+        OrganizationResponse response = adminOrgService.updateOrganizationStatus(UUID.fromString(actorId), id, request.status());
         return ResponseEntity.ok(BaseResponse.success("Organization status updated.", response));
     }
 }

@@ -7,7 +7,9 @@ import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
 import com.uitmerch.backend.organization.entity.Organization;
+import com.uitmerch.backend.organization.entity.StatusChangeSource;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
+import com.uitmerch.backend.organization.repository.OrganizationStatusHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -16,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +31,7 @@ public class AdminOrgService {
 
     private final OrganizationRepository organizationRepository;
     private final MerchItemRepository merchItemRepository;
+    private final OrganizationStatusHistoryRepository statusHistory;
 
     public Page<OrganizationResponse> listOrganizations(String statusFilter, Pageable pageable) {
         Page<Organization> page;
@@ -49,7 +53,7 @@ public class AdminOrgService {
     // The cache manager is transaction-aware: the eviction runs after commit and is skipped on rollback.
     @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
-    public OrganizationResponse updateOrganizationStatus(UUID orgId, OrganizationStatus newStatus) {
+    public OrganizationResponse updateOrganizationStatus(UUID actorId, UUID orgId, OrganizationStatus newStatus) {
         // The lifecycle values below only become writable with the state machine (P1b); until then they stay unused.
         if (newStatus == OrganizationStatus.REJECTED || newStatus == OrganizationStatus.SUSPENDED
                 || newStatus == OrganizationStatus.ARCHIVED) {
@@ -57,7 +61,9 @@ public class AdminOrgService {
         }
         Organization org = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
-        org.setStatus(newStatus);
+        // The row and its history entry commit (or roll back) together.
+        org.changeStatus(newStatus, null, Instant.now(), actorId, StatusChangeSource.LEGACY_API)
+            .ifPresent(statusHistory::save);
         Organization saved = organizationRepository.save(org);
 
         // When an org loses ACTIVE status, its published merch must be taken off sale

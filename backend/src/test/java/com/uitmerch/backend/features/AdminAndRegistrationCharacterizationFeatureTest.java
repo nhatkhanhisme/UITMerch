@@ -58,8 +58,7 @@ class AdminAndRegistrationCharacterizationFeatureTest extends BackendFeatureTest
 
     @Test void settingPendingToPendingStillArchivesPublishedMerchToday() throws Exception {
         Organization org = organization();
-        org.setStatus(OrganizationStatus.PENDING);
-        organizations.save(org);
+        withStatus(org, OrganizationStatus.PENDING);
         var item = product(org, 5);
         setOrgStatus(admin(), org, "PENDING"); // P1b: PENDING -> PENDING becomes a 409
         assertThat(merch.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(MerchItemStatus.ARCHIVED);

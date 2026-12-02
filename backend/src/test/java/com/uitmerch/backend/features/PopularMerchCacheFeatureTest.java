@@ -45,7 +45,7 @@ class PopularMerchCacheFeatureTest extends BackendFeatureTest {
         warm();
 
         assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
-            adminOrganizations.updateOrganizationStatus(org.getId(), OrganizationStatus.INACTIVE);
+            adminOrganizations.updateOrganizationStatus(null, org.getId(), OrganizationStatus.INACTIVE);
             throw new IllegalStateException("force rollback");
         })).isInstanceOf(IllegalStateException.class);
 
