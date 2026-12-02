@@ -47,6 +47,15 @@ class AdminAndRegistrationCharacterizationFeatureTest extends BackendFeatureTest
         assertThat(merch.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(MerchItemStatus.ARCHIVED);
     }
 
+    @Test void lifecycleValuesAddedInP1aCannotBeWrittenYet() throws Exception {
+        Organization org = organization();
+        for (String value : new String[]{"REJECTED", "SUSPENDED", "ARCHIVED"})
+            mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", admin())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("status", value))))
+                .andExpect(status().isBadRequest());
+        assertThat(organizations.findById(org.getId()).orElseThrow().getStatus()).isEqualTo(OrganizationStatus.ACTIVE);
+    }
+
     @Test void settingPendingToPendingStillArchivesPublishedMerchToday() throws Exception {
         Organization org = organization();
         org.setStatus(OrganizationStatus.PENDING);

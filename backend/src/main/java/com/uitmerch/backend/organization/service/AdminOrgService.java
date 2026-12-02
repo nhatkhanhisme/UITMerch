@@ -50,6 +50,11 @@ public class AdminOrgService {
     @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public OrganizationResponse updateOrganizationStatus(UUID orgId, OrganizationStatus newStatus) {
+        // The lifecycle values below only become writable with the state machine (P1b); until then they stay unused.
+        if (newStatus == OrganizationStatus.REJECTED || newStatus == OrganizationStatus.SUSPENDED
+                || newStatus == OrganizationStatus.ARCHIVED) {
+            throw new ValidationException("Status " + newStatus + " is not available yet.");
+        }
         Organization org = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
         org.setStatus(newStatus);
