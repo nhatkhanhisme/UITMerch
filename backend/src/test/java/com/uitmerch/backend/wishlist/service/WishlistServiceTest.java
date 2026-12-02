@@ -77,7 +77,7 @@ class WishlistServiceTest {
 
         when(wishlistRepository.findByUserId(userId)).thenReturn(Optional.of(wishlist()));
         when(wishlistItemRepository.findByWishlistId(wishlistId)).thenReturn(List.of(item));
-        when(merchItemRepository.findAllById(List.of(merchId))).thenReturn(List.of(merch()));
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch()));
 
         var response = wishlistService.getWishlist(userId);
 
@@ -90,7 +90,7 @@ class WishlistServiceTest {
         when(wishlistRepository.findByUserId(userId)).thenReturn(Optional.empty());
         when(wishlistRepository.save(any())).thenReturn(wishlist());
         when(wishlistItemRepository.findByWishlistId(wishlistId)).thenReturn(Collections.emptyList());
-        when(merchItemRepository.findAllById(any())).thenReturn(Collections.emptyList());
+        when(merchItemRepository.findPublicByIds(any())).thenReturn(Collections.emptyList());
 
         var response = wishlistService.getWishlist(userId);
 
@@ -102,21 +102,20 @@ class WishlistServiceTest {
 
     @Test
     void addItem_success_savesItemAndReturnsWishlist() {
-        when(merchItemRepository.existsById(merchId)).thenReturn(true);
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch()));
         when(wishlistRepository.findByUserId(userId)).thenReturn(Optional.of(wishlist()));
         when(wishlistItemRepository.existsByWishlistIdAndMerchId(wishlistId, merchId)).thenReturn(false);
         when(wishlistItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(wishlistItemRepository.findByWishlistId(wishlistId)).thenReturn(Collections.emptyList());
-        when(merchItemRepository.findAllById(any())).thenReturn(Collections.emptyList());
 
-        wishlistService.addItem(userId, merchId);
+        wishlistService.addItem(userId, merchId); // the re-read of an empty wishlist asks for no merch at all
 
         verify(wishlistItemRepository).save(any());
     }
 
     @Test
     void addItem_merchNotFound_throwsResourceNotFound() {
-        when(merchItemRepository.existsById(merchId)).thenReturn(false);
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of());
 
         assertThatThrownBy(() -> wishlistService.addItem(userId, merchId))
             .isInstanceOf(ResourceNotFoundException.class);
@@ -125,7 +124,7 @@ class WishlistServiceTest {
 
     @Test
     void addItem_alreadyInWishlist_throwsConflict() {
-        when(merchItemRepository.existsById(merchId)).thenReturn(true);
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch()));
         when(wishlistRepository.findByUserId(userId)).thenReturn(Optional.of(wishlist()));
         when(wishlistItemRepository.existsByWishlistIdAndMerchId(wishlistId, merchId)).thenReturn(true);
 
