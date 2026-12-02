@@ -23,16 +23,16 @@ import type {
   OrganizationResponse,
   UserSummaryResponse,
 } from "../types/shared";
+import {
+  ORGANIZATION_STATUS_LABELS,
+  adminOrganizationActions,
+  organizationStatusLabel,
+} from "../lib/organizationStatus";
 
 const ROLE_LABELS: Record<string, string> = {
   CUSTOMER: "Khách hàng",
   ORGANIZER: "Ban tổ chức",
   ADMIN: "Quản trị viên",
-};
-const ORG_STATUS_LABELS: Record<string, string> = {
-  PENDING: "Chờ duyệt",
-  ACTIVE: "Hoạt động",
-  INACTIVE: "Tạm ngừng",
 };
 const ORDER_STATUS_LABELS: Record<string, string> = {
   PENDING: "Chờ xác nhận",
@@ -360,7 +360,7 @@ function OrgsTab() {
       </header>
       <AdminFilters
         label="Lọc trạng thái tổ chức"
-        values={{ "": "Tất cả", ...ORG_STATUS_LABELS }}
+        values={{ "": "Tất cả", ...ORGANIZATION_STATUS_LABELS }}
         active={status}
         change={(s) => {
           setStatus(s);
@@ -387,7 +387,7 @@ function OrgsTab() {
                     <span
                       className={`admin-badge ${org.status === "ACTIVE" ? "positive" : org.status === "PENDING" ? "warning" : "muted"}`}
                     >
-                      {ORG_STATUS_LABELS[org.status] ?? org.status}
+                      {organizationStatusLabel(org.status)}
                     </span>
                   </div>
                 </header>
@@ -397,36 +397,39 @@ function OrgsTab() {
                   {org.createdAt ? dateTime(org.createdAt) : ""}
                 </p>
                 <footer>
-                  {org.status !== "ACTIVE" && (
-                    <button
-                      className="feature-button"
-                      disabled={m.isPending}
-                      type="button"
-                      onClick={() => {
-                        m.reset();
-                        setAction({ org, status: "ACTIVE" });
-                      }}
-                    >
-                      {org.status === "PENDING"
-                        ? "Duyệt tổ chức"
-                        : "Khôi phục hoạt động"}
-                    </button>
-                  )}
-                  {org.status !== "INACTIVE" && (
-                    <button
-                      className="danger-action"
-                      disabled={m.isPending}
-                      type="button"
-                      onClick={() => {
-                        m.reset();
-                        setAction({ org, status: "INACTIVE" });
-                      }}
-                    >
-                      {org.status === "PENDING"
-                        ? "Từ chối đăng ký"
-                        : "Tạm ngừng hoạt động"}
-                    </button>
-                  )}
+                  {(() => {
+                    const actions = adminOrganizationActions(org.status);
+                    return (
+                      <>
+                        {(actions.includes("approve") || actions.includes("reactivate")) && (
+                          <button
+                            className="feature-button"
+                            disabled={m.isPending}
+                            type="button"
+                            onClick={() => {
+                              m.reset();
+                              setAction({ org, status: "ACTIVE" });
+                            }}
+                          >
+                            {actions.includes("approve") ? "Duyệt tổ chức" : "Khôi phục hoạt động"}
+                          </button>
+                        )}
+                        {(actions.includes("reject") || actions.includes("suspend")) && (
+                          <button
+                            className="danger-action"
+                            disabled={m.isPending}
+                            type="button"
+                            onClick={() => {
+                              m.reset();
+                              setAction({ org, status: "INACTIVE" });
+                            }}
+                          >
+                            {actions.includes("reject") ? "Từ chối đăng ký" : "Tạm ngừng hoạt động"}
+                          </button>
+                        )}
+                      </>
+                    );
+                  })()}
                 </footer>
               </article>
             ))}

@@ -108,6 +108,8 @@ export type OrganizationResponse = {
   logoUrl?: string;
   coverUrl?: string;
   status: string;
+  statusReason?: string | null;
+  statusChangedAt?: string | null;
   totalMerch?: number;
   followerCount?: number;
   createdAt?: string;
