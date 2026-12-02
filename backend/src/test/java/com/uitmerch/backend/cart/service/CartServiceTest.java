@@ -100,7 +100,7 @@ class CartServiceTest {
         Cart cart = activeCart();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.existsByCartIdAndMerchId(cartId, merchId)).thenReturn(false);
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(10)));
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch(10)));
         when(cartItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(cartItemRepository.findByCartId(cartId)).thenReturn(Collections.emptyList());
         when(merchItemRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -129,7 +129,7 @@ class CartServiceTest {
         Cart cart = activeCart();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.existsByCartIdAndMerchId(cartId, merchId)).thenReturn(false);
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(0)));
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch(0)));
 
         AddCartItemRequest req = new AddCartItemRequest(merchId, 1);
 
@@ -143,7 +143,7 @@ class CartServiceTest {
         Cart cart = activeCart();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.existsByCartIdAndMerchId(cartId, merchId)).thenReturn(false);
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.empty());
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of());
 
         AddCartItemRequest req = new AddCartItemRequest(merchId, 1);
 
@@ -157,7 +157,7 @@ class CartServiceTest {
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.empty());
         when(cartRepository.save(any())).thenReturn(newCart);
         when(cartItemRepository.existsByCartIdAndMerchId(cartId, merchId)).thenReturn(false);
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(5)));
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch(5)));
         when(cartItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(cartItemRepository.findByCartId(cartId)).thenReturn(Collections.emptyList());
         when(merchItemRepository.findAllById(any())).thenReturn(Collections.emptyList());
@@ -176,7 +176,7 @@ class CartServiceTest {
         CartItem item = CartItem.builder().cartId(cartId).merchId(merchId).quantity(1).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(10)));
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch(10)));
         when(cartItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(cartItemRepository.findByCartId(cartId)).thenReturn(List.of(item));
         when(merchItemRepository.findAllById(any())).thenReturn(List.of(merch(10)));
@@ -193,7 +193,7 @@ class CartServiceTest {
         CartItem item = CartItem.builder().cartId(cartId).merchId(merchId).quantity(1).build();
         when(cartRepository.findByUserIdAndStatus(userId, CartStatus.ACTIVE)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findById(itemId)).thenReturn(Optional.of(item));
-        when(merchItemRepository.findById(merchId)).thenReturn(Optional.of(merch(2)));
+        when(merchItemRepository.findPublicByIds(List.of(merchId))).thenReturn(List.of(merch(2)));
 
         UpdateCartItemRequest req = new UpdateCartItemRequest(5); // exceeds stock of 2
 
