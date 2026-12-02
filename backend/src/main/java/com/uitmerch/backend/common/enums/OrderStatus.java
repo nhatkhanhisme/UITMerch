@@ -10,5 +10,10 @@ public enum OrderStatus {
     CONFIRMED,  // organizer confirmed
     READY,      // pickup schedule created — customer can come collect
     COMPLETED,  // organizer checked in the order code
-    CANCELLED   // terminal — stock restored
+    CANCELLED;  // terminal — stock restored
+
+    /** True once an order can no longer change: nothing else may be waiting on it. */
+    public boolean isTerminal() {
+        return this == COMPLETED || this == CANCELLED;
+    }
 }

@@ -20,6 +20,7 @@ import {
   ProfileInfoRow,
   toOptionalValue,
 } from "./profileUtils";
+import { organizationStatusLabel } from "../lib/organizationStatus";
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 function CalendarIcon() {
@@ -350,7 +351,7 @@ export function OrganizerProfilePage() {
     ? organizerForm.coverUrl
     : (organizerProfile?.coverUrl ?? "");
 
-  const orgStatus = ({ ACTIVE: "Đang hoạt động", PENDING: "Chờ duyệt", INACTIVE: "Tạm ngừng" } as Record<string, string>)[organizerProfile?.status ?? ""] ?? "Chưa cập nhật";
+  const orgStatus = organizationStatusLabel(organizerProfile?.status);
   const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString("vi-VN") : "Chưa cập nhật";
   return (
     <main className="relative min-h-screen bg-canvas pb-16 pt-28 sm:pt-32 organizer-profile-page">

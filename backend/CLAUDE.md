@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V52) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
+Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V54) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
 
 ## Package root
 
@@ -124,6 +124,14 @@ Current limits: login 10/15 min · guest checkout 20/hr · register, resend-OTP 
 - Every email lookup, uniqueness check, OTP flow and rate-limit key goes through `common/util/EmailNormalizer` (trim + `toLowerCase(Locale.ROOT)`). `users.email` is stored lower-case and `uq_users_email_lower` (V51) is unique.
 - Passwords are validated by `@StrongPassword` (8–128 characters, upper + lower + digit) as bean validation, so a weak password is a field-level 400 before any account lookup. Do not re-add service-level password checks.
 
+### Organizations
+
+- Only an `ACTIVE` organization is visible to the public or can sell; every other `organization_status` (`PENDING`, `INACTIVE` (legacy), `REJECTED`, `SUSPENDED`, `ARCHIVED`) hides it. Code must compare against `ACTIVE`, never enumerate the hidden values. `OrganizationNotActiveInvariantFeatureTest` enforces this for every enum value.
+- `Organization.status`, `statusReason` and `statusChangedAt` change only through `Organization.changeStatus(...)`, which returns the `OrganizationStatusHistory` row to save in the SAME transaction (history is append-only). `REJECTED`/`SUSPENDED`/`ARCHIVED` are readable but not writable until the state machine arrives (the admin endpoint refuses them).
+- `Organization` has `@Version`: a lost-update race surfaces as HTTP 409 (`GlobalExceptionHandler`). Keep load-modify-save inside one transaction; fixtures must reload an entity before changing it again.
+- `OrganizationResponse` is the PUBLIC shape and must never carry `statusReason`; owners and admins get `OrganizationManageResponse`.
+- Cart and wishlist only accept/return merch that `MerchItemRepository.findPublicByIds` returns (PUBLISHED and organization ACTIVE). A cart line that stops being public stays stored with `available=false` and is left out of the total.
+
 ### Administrators
 
 - `AdminUserService` forbids self role change and self deactivation (403) and refuses to demote or deactivate the last active admin (409). Every admin-changing operation first locks all active admins in id order (`UserRepository#lockActiveAdmins`), then the target row.
@@ -140,7 +148,7 @@ Flyway runs on startup (production/docker profiles). Migration files: `src/main/
 
 Never edit existing migration files. Always add a new `VN+1__description.sql` for schema changes.
 
-Current highest: **V52** (`admin_audit_log`). V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
+Current highest: **V54** (`organization_status_history`; V53 adds the `REJECTED`/`SUSPENDED`/`ARCHIVED` organization statuses). V52 is `admin_audit_log`. V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
 
 | Migration | Contents |
 |---|---|

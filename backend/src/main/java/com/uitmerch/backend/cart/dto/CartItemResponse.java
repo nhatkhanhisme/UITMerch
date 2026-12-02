@@ -12,5 +12,7 @@ public record CartItemResponse(
     MerchResponse merch,
     int quantity,
     BigDecimal subtotal,
-    LocalDateTime createdAt
+    LocalDateTime createdAt,
+    /** False when the merch is no longer publicly on sale or the stock no longer covers the quantity. */
+    boolean available
 ) {}

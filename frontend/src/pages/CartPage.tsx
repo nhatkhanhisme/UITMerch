@@ -13,6 +13,12 @@ import { getCustomerProfile } from "../api/profile";
 import { useAuthStore } from "../stores/authStore";
 import { toast } from "../stores/toastStore";
 import type { CartResponse, OrderResponse } from "../types/shared";
+import {
+  CART_LINE_LABELS,
+  blockingCartLines,
+  cartLineState,
+  purchasableQuantity,
+} from "../lib/cartAvailability";
 
 const ShaderBackground = lazy(() =>
   import("../components/ui/ShaderBackground").then((m) => ({
@@ -125,6 +131,11 @@ export function CartPage() {
     };
   }, [user]);
 
+  const items = cart?.items ?? [];
+  // Always the server's total: it already leaves out lines that cannot be bought.
+  const totalAmount = cart?.totalAmount ?? 0;
+  const blockedLines = blockingCartLines(items);
+
   if (!user) {
     return <Navigate replace state={{ from: "/cart" }} to="/auth" />;
   }
@@ -150,14 +161,9 @@ export function CartPage() {
     setUpdatingItemId(itemId);
     try {
       await removeCartItem(itemId);
-      setCart((prev) =>
-        prev
-          ? {
-              ...prev,
-              items: prev.items.filter((i) => i.id !== itemId),
-            }
-          : prev,
-      );
+      // Re-read the cart: the server owns the total and the availability of every line.
+      const res = await getCart();
+      setCart(res.data);
       toast.info("Đã xoá vật phẩm khỏi giỏ.");
     } catch (err) {
       toast.error(getApiErrorMessage(err));
@@ -167,6 +173,7 @@ export function CartPage() {
   };
 
   const openAddressForm = async () => {
+    if (blockedLines.length > 0) return;
     if (!shippingName && !shippingPhone) {
       try {
         const res = await getCustomerProfile();
@@ -183,6 +190,10 @@ export function CartPage() {
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (blockedLines.length > 0) {
+      toast.error("Giỏ hàng còn sản phẩm không khả dụng. Hãy xoá hoặc giảm số lượng trước khi đặt hàng.");
+      return;
+    }
     if (!shippingName.trim() || !shippingPhone.trim()) {
       toast.error("Vui lòng điền đầy đủ Họ tên và Số điện thoại.");
       return;
@@ -207,8 +218,6 @@ export function CartPage() {
     }
   };
 
-  const items = cart?.items ?? [];
-  const totalAmount = cart?.totalAmount ?? 0;
 
   return (
     <main className="relative min-h-screen bg-transparent px-5 pb-16 pt-28 sm:px-8 lg:px-16">
@@ -247,27 +256,55 @@ export function CartPage() {
                 {items.map((item) => {
                   const isUpdating = updatingItemId === item.id;
                   const merch = item.merch;
+                  const lineState = cartLineState(item);
+                  const isBlocked = lineState !== "available";
                   const img =
                     merch.images?.[0] ||
                     "https://placehold.co/200x200/e9feff/1a3a4a?font=montserrat&text=MERCH";
 
                   return (
-                    <div className="flex gap-4 p-4 sm:p-5" key={item.id}>
-                      <Link to={`/merch/${merch.id}`}>
+                    <div
+                      className={`flex gap-4 p-4 sm:p-5 ${isBlocked ? "opacity-60" : ""}`}
+                      data-line-state={lineState}
+                      key={item.id}
+                    >
+                      {lineState === "unsold" ? (
                         <img
                           alt={merch.name}
-                          className="h-20 w-20 flex-none rounded-2xl object-cover mix-blend-multiply"
+                          className="h-20 w-20 flex-none rounded-2xl object-cover mix-blend-multiply grayscale"
                           src={img}
                         />
-                      </Link>
+                      ) : (
+                        <Link to={`/merch/${merch.id}`}>
+                          <img
+                            alt={merch.name}
+                            className={`h-20 w-20 flex-none rounded-2xl object-cover mix-blend-multiply ${isBlocked ? "grayscale" : ""}`}
+                            src={img}
+                          />
+                        </Link>
+                      )}
 
                       <div className="min-w-0 flex-1">
-                        <Link
-                          className="font-fredoka text-lg font-bold leading-tight text-black-blue hover:text-ink"
-                          to={`/merch/${merch.id}`}
-                        >
-                          {merch.name}
-                        </Link>
+                        {lineState === "unsold" ? (
+                          <span className="font-fredoka text-lg font-bold leading-tight text-black-blue">
+                            {merch.name}
+                          </span>
+                        ) : (
+                          <Link
+                            className="font-fredoka text-lg font-bold leading-tight text-black-blue hover:text-ink"
+                            to={`/merch/${merch.id}`}
+                          >
+                            {merch.name}
+                          </Link>
+                        )}
+                        {lineState !== "available" && (
+                          <span
+                            className="ml-2 inline-block rounded-full bg-peach/30 px-2.5 py-0.5 align-middle text-xs font-semibold text-black-blue"
+                            role="status"
+                          >
+                            {CART_LINE_LABELS[lineState]}
+                          </span>
+                        )}
                         <p className="mt-0.5 text-xs text-ink/55">
                           {formatPrice(merch.price)} / sản phẩm
                         </p>
@@ -277,7 +314,7 @@ export function CartPage() {
                             <button
                               aria-label="Giảm"
                               className="px-1 text-lg text-ink/55 hover:text-black-blue disabled:opacity-30"
-                              disabled={isUpdating || item.quantity <= 1}
+                              disabled={isUpdating || item.quantity <= 1 || lineState === "unsold"}
                               onClick={() =>
                                 handleQuantityChange(item.id, item.quantity - 1)
                               }
@@ -291,7 +328,7 @@ export function CartPage() {
                             <button
                               aria-label="Tăng"
                               className="px-1 text-lg text-black-blue hover:scale-110 disabled:opacity-30"
-                              disabled={isUpdating || item.quantity >= merch.stock}
+                              disabled={isUpdating || isBlocked || item.quantity >= merch.stock}
                               onClick={() =>
                                 handleQuantityChange(item.id, item.quantity + 1)
                               }
@@ -313,7 +350,7 @@ export function CartPage() {
                       </div>
 
                       <div className="flex flex-col items-end justify-between py-1">
-                        <p className="font-fredoka font-bold text-black-blue">
+                        <p className={`font-fredoka font-bold text-black-blue ${isBlocked ? "line-through" : ""}`}>
                           {formatPrice(item.subtotal)}
                         </p>
                         {isUpdating && (
@@ -337,7 +374,7 @@ export function CartPage() {
                 <div className="mt-4 space-y-2 border-b border-ink/10 pb-4 text-sm">
                   <div className="flex justify-between text-ink/65">
                     <span>Tổng sản phẩm</span>
-                    <span>{items.reduce((s, i) => s + i.quantity, 0)} sản phẩm</span>
+                    <span>{purchasableQuantity(items)} sản phẩm</span>
                   </div>
                   <div className="flex justify-between font-bold text-black-blue">
                     <span>Tổng tiền</span>
@@ -359,9 +396,15 @@ export function CartPage() {
                       />
                     </div>
 
+                    {blockedLines.length > 0 && (
+                      <p className="mt-4 rounded-xl bg-peach/25 px-3 py-2 text-xs leading-5 text-black-blue" role="alert">
+                        {blockedLines.length} sản phẩm trong giỏ không khả dụng. Hãy xoá chúng
+                        (hoặc giảm số lượng nếu chỉ thiếu hàng) rồi đặt hàng cho các sản phẩm còn lại.
+                      </p>
+                    )}
                     <button
                       className="mt-4 w-full rounded-full bg-black-blue py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50"
-                      disabled={isCheckingOut || items.length === 0}
+                      disabled={isCheckingOut || items.length === 0 || blockedLines.length > 0}
                       onClick={openAddressForm}
                       type="button"
                     >
