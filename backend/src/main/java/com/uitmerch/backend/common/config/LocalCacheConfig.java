@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Configuration;
  * running instance another instance can serve a stale entry for up to the TTL (a deactivated user, an old
  * {@code authVersion}). That is acceptable today (one Render instance, stop-then-start deploys). Revisit it before
  * upgrading to a zero-downtime plan or scaling out: shorten the TTL, or move the cache back to Redis with
- * invalidation shared across instances. See docs/refactor/organizer-flow.md, decision 12.
+ * invalidation shared across instances. See docs/postmortems/2026-12-03-redis.md.
  */
 @Configuration
 public class LocalCacheConfig {
