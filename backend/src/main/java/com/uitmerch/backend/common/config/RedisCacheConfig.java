@@ -1,6 +1,5 @@
 package com.uitmerch.backend.common.config;
 
-import com.uitmerch.backend.common.security.UserSecurityContext;
 import com.uitmerch.backend.merch.dto.CategoryResponse;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import java.time.Duration;
@@ -31,11 +30,11 @@ import tools.jackson.databind.type.TypeFactory;
  *
  * <h2>Why every cache has its own fixed value type</h2>
  * Values used to be written with Jackson <em>default typing</em> (a global {@code NON_FINAL} setting). That puts a
- * type id only on non-final classes, so Java records and other final classes ({@link UserSecurityContext},
- * {@link MerchResponse}, {@link CategoryResponse}) were stored WITHOUT one and could never be read back: every
- * cache hit threw. Here each cache is bound to the exact type it holds ({@link JacksonJsonRedisSerializer} with a
+ * type id only on non-final classes, so Java records and other final classes ({@link MerchResponse},
+ * {@link CategoryResponse}, and the former {@code UserSecurityContext}) were stored WITHOUT one and could never be
+ * read back: every cache hit threw. Here each cache is bound to the exact type it holds ({@link JacksonJsonRedisSerializer} with a
  * {@link JavaType}), so no type information is stored, none is trusted from Redis, and a value can only ever
- * deserialize into its own type. Adding a cache therefore means declaring its type below; a cache that is not
+ * deserialize into its own type. ({@code users-by-id} is not here: it is a local cache, see {@link LocalCacheConfig}.) Adding a cache therefore means declaring its type below; a cache that is not
  * declared is refused instead of silently falling back to a generic format.
  *
  * <h2>Why Jackson 3 ({@code JacksonJsonRedisSerializer})</h2>
@@ -54,7 +53,6 @@ public class RedisCacheConfig implements CachingConfigurer {
      */
     public static final String KEY_PREFIX = "uitmerch:v2:";
 
-    public static final String USERS_BY_ID = "users-by-id";
     public static final String CATEGORY_RESPONSES = "category-responses";
     public static final String POPULAR_MERCH = "popular-merch";
 
@@ -70,7 +68,6 @@ public class RedisCacheConfig implements CachingConfigurer {
                 .disableCachingNullValues();
 
         Map<String, RedisCacheConfiguration> perCache = Map.of(
-                USERS_BY_ID, typed(base, mapper, types.constructType(UserSecurityContext.class), Duration.ofSeconds(60)),
                 CATEGORY_RESPONSES, typed(base, mapper, types.constructCollectionType(List.class, CategoryResponse.class), Duration.ofSeconds(300)),
                 POPULAR_MERCH, typed(base, mapper, types.constructCollectionType(List.class, MerchResponse.class), Duration.ofSeconds(60))
         );

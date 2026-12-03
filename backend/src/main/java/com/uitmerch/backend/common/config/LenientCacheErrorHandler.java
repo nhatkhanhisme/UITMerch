@@ -13,7 +13,7 @@ import org.springframework.cache.interceptor.CacheErrorHandler;
  *       can replace it instead of failing again until its TTL.</li>
  *   <li><b>put</b> errors are logged and dropped.</li>
  *   <li><b>evict / clear</b> errors are logged at ERROR: the entry may stay stale until its TTL (for
- *       {@code users-by-id} that is up to 60 seconds after a role or activation change).</li>
+ *       {@code popular-merch} that is up to 60 seconds).</li>
  * </ul>
  */
 @Slf4j
