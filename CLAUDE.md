@@ -43,7 +43,7 @@ See `backend/CLAUDE.md` for the authoritative backend conventions.
 - **`local`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, mock AI/storage and log-only mail. Optional `.env.local`. Development OTP/seed require explicit opt-in.
 - **`docker`** — Self-contained PostgreSQL + Mailpit via Compose, mock AI/storage. No private dotenv file.
 - **`production`** — PostgreSQL + Supabase Storage + SMTP. Runtime secrets only; no dotenv.
-- Automated tests use isolated test resources. See [profile usage](docs/PROFILE_USAGE.md).
+- Automated tests use isolated test resources. Profiles, test commands and production requirements are summarized in the [backend Quick Start](backend/README.md#quick-start).
 
 ### Domain modules
 
