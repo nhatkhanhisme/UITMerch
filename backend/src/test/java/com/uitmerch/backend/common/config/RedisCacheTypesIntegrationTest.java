@@ -218,18 +218,54 @@ class RedisCacheTypesIntegrationTest {
         verify(categoryRepository, never()).findAllByOrderByDisplayOrderAsc();
     }
 
+    // ---- a hung Redis ----------------------------------------------------------------------------------------
+
+    @Autowired org.springframework.data.redis.connection.RedisConnectionFactory connectionFactory;
+
+    @Test void theRedisTimeoutsComeFromConfiguration() {
+        var lettuce = (org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory) connectionFactory;
+        assertThat(lettuce.getClientConfiguration().getCommandTimeout()).isEqualTo(java.time.Duration.ofMillis(500));
+        assertThat(lettuce.getClientConfiguration().getClientOptions().orElseThrow().getSocketOptions().getConnectTimeout())
+            .isEqualTo(java.time.Duration.ofSeconds(1));
+    }
+
+    @Test void aHungRedisDelaysAPublicReadByAboutASecondAndNeverFailsIt() {
+        Category category = Category.builder().slug("ao").name("Áo").description("d").displayOrder(1).build();
+        when(categoryRepository.findAllByOrderByDisplayOrderAsc()).thenReturn(List.of(category));
+        var docker = org.testcontainers.DockerClientFactory.lazyClient();
+        docker.pauseContainerCmd(REDIS.getContainerId()).exec();   // accepts connections, answers nothing
+        try {
+            long started = System.nanoTime();
+            List<CategoryResponse> result = categoryService.listAll();   // GET times out, the DB answers, PUT times out
+            long millis = (System.nanoTime() - started) / 1_000_000;
+            System.out.println("hung-redis public read took " + millis + " ms");
+
+            assertThat(result).extracting(CategoryResponse::slug).containsExactly("ao");   // data from the database
+            assertThat(millis).as("two 500 ms cache timeouts at most, not the 60 s default").isLessThan(2_500);
+        } finally {
+            docker.unpauseContainerCmd(REDIS.getContainerId()).exec();
+        }
+    }
+
     // ---- the error handler on its own ------------------------------------------------------------------------
 
-    @Test void theErrorHandlerNeverRethrowsAndEvictsAnUnreadableEntry() {
+    @Test void theErrorHandlerNeverRethrowsAndEvictsOnlyAnUndecodableEntry() {
         var handler = new LenientCacheErrorHandler();
         Cache cache = mock(Cache.class);
-        when(cache.getName()).thenReturn("users-by-id");
+        when(cache.getName()).thenReturn("category-responses");
 
-        handler.handleCacheGetError(new IllegalStateException("cannot deserialize"), cache, "k");
+        handler.handleCacheGetError(new org.springframework.data.redis.serializer.SerializationException("cannot deserialize"), cache, "k");
         verify(cache).evict("k");
 
+        // Redis slow or down: no second command that would wait for another timeout.
+        Cache untouched = mock(Cache.class);
+        when(untouched.getName()).thenReturn("category-responses");
+        handler.handleCacheGetError(new org.springframework.dao.QueryTimeoutException("timed out"), untouched, "k");
+        handler.handleCacheGetError(new org.springframework.data.redis.RedisConnectionFailureException("down"), untouched, "k");
+        verify(untouched, never()).evict("k");
+
         doThrow(new IllegalStateException("redis down")).when(cache).evict("k");
-        handler.handleCacheGetError(new IllegalStateException("redis down"), cache, "k");   // evict failing as well must not escape
+        handler.handleCacheGetError(new org.springframework.data.redis.serializer.SerializationException("bad"), cache, "k"); // a failing evict must not escape
         handler.handleCachePutError(new IllegalStateException("redis down"), cache, "k", "v");
         handler.handleCacheEvictError(new IllegalStateException("redis down"), cache, "k");
         handler.handleCacheClearError(new IllegalStateException("redis down"), cache);
