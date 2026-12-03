@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
+import io.jsonwebtoken.JwtException;
+import org.slf4j.MDC;
 
 
 /**
@@ -114,16 +116,52 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         } catch (Exception e) {
             SecurityContextHolder.clearContext();
-            log.debug("JWT authentication failed: {}", e.getClass().getSimpleName());
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-            response.getWriter().write("{\"success\":false,\"message\":\"Invalid or expired credentials\"}");
+            if (isTokenProblem(e)) {
+                // The caller's credentials are wrong: that is a 401 and nothing to alarm anyone about.
+                log.debug("JWT authentication failed: {}", e.getClass().getSimpleName());
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"success\":false,\"message\":\"Invalid or expired credentials\"}");
+            } else {
+                rejectBecauseOfInfrastructure(request, response, e);
+            }
             return;
         }
         
         filterChain.doFilter(request, response);
     }
     
+    /**
+     * True when the failure is about the TOKEN or the credentials it names (malformed, expired, bad signature,
+     * unknown user, revoked session). Anything else (database, cache, serialization, unexpected bug) is a fault
+     * on our side and must never be reported to the client as "your credentials are invalid": a client that gets
+     * a 401 reacts by refreshing its session and retrying, which turns an outage into a request storm.
+     */
+    static boolean isTokenProblem(Throwable e) {
+        return e instanceof JwtException
+            || e instanceof org.springframework.security.core.AuthenticationException   // includes BadCredentialsException
+            || e instanceof com.uitmerch.backend.common.exception.AuthenticationException
+            || e instanceof IllegalArgumentException;                                    // e.g. a user id claim that is not a UUID
+    }
+
+    private void rejectBecauseOfInfrastructure(HttpServletRequest request, HttpServletResponse response, Exception e) throws IOException {
+        // The trace-id interceptor runs after the security filters, so it does not exist yet: use the caller's
+        // (when well formed) or make one, and return it so the log line and the client's report can be matched.
+        String traceId = request.getHeader("X-Trace-Id");
+        if (traceId == null || !traceId.matches("[A-Za-z0-9._-]{1,64}")) traceId = UUID.randomUUID().toString();
+        MDC.put("traceId", traceId);
+        try {
+            log.error("Authentication could not be completed because a dependency failed; answering 503 [traceId={}]", traceId, e);
+        } finally {
+            MDC.remove("traceId");
+        }
+        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        response.setHeader("X-Trace-Id", traceId);
+        response.setHeader("Retry-After", "5");
+        response.setContentType("application/json");
+        response.getWriter().write("{\"success\":false,\"message\":\"Service temporarily unavailable. Please retry.\",\"traceId\":\"" + traceId + "\"}");
+    }
+
     /**
      * Extract JWT token from Authorization header.
      * Expected format: "Bearer <token>"
