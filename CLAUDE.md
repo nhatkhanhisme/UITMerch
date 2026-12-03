@@ -105,6 +105,7 @@ Everything that lives on GitHub is written in **English**. The working conversat
 
   Link related issues and pull requests with `#<number>`. Put the numbers from the test run in `## Testing` (what ran, how many tests, what was not run).
 - **Review comments, issues, release notes and CI/workflow messages:** English.
+- **Flyway migrations are exempt from translation.** Never edit a migration that has already been applied, not even to translate or fix a comment: Flyway validates each file's checksum at startup, so any change makes the application refuse to start. Existing Vietnamese comments in `backend/src/main/resources/db/migration/` stay as they are; write new migrations in English.
 
 ## Dev credentials (local only)
 
