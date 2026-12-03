@@ -27,6 +27,9 @@ export function useNotificationStream({
   const token = useAuthStore((s) => s.accessToken);
   const handlers = useRef({ onMessage, onOpen });
   handlers.current = { onMessage, onOpen };
+  // Consecutive 401s from the stream. It lives outside the effect because every refresh changes the token and
+  // restarts the effect: a counter inside it would never get past 1 and the stream would refresh forever.
+  const rejections = useRef(0);
   useEffect(() => {
     if (!enabled || !token) return;
     let active = true;
@@ -34,6 +37,7 @@ export function useNotificationStream({
     let retry: ReturnType<typeof setTimeout> | undefined;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
+    let stopped = false;
     const base = (
       import.meta.env.PROD ? "" : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "")
     ).replace(/\/$/, "");
@@ -69,12 +73,20 @@ export function useNotificationStream({
         });
         if (!active || connection.signal.aborted) return;
         if (response.status === 401) {
+          rejections.current += 1;
+          if (rejections.current > 1) {
+            // A freshly refreshed token was refused too: stop, signed out, instead of refreshing in a loop.
+            stopped = true;
+            useAuthStore.getState().clearSession();
+            return;
+          }
           await refreshSession();
           return;
         }
         if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("text/event-stream"))
           throw new Error("Notification stream unavailable");
         attempt = 0;
+        rejections.current = 0;
         handlers.current.onOpen?.();
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -109,7 +121,7 @@ export function useNotificationStream({
       finally {
         clearTimeout(expiry);
         connection.abort();
-        if (active)
+        if (active && !stopped)
           retry = setTimeout(connect, Math.min(2000 * 2 ** attempt++, 30000));
       }
     }
