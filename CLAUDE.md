@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**Đang refactor organizer flow — đọc `docs/refactor/STATUS.md` và `docs/refactor/organizer-flow.md` trước khi làm.**
+**Organizer-flow refactor in progress: read `docs/refactor/STATUS.md` and `docs/refactor/organizer-flow.md` before making changes.** (Both documents are currently written in Vietnamese.)
 
 ## Repository layout
 
