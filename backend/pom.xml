@@ -225,6 +225,12 @@
             <artifactId>spring-boot-starter-cache-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- A real Redis for the cache serialization tests (version managed by the Spring Boot BOM) -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
