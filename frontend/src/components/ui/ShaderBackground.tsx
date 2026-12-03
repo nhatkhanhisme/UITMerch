@@ -6,7 +6,7 @@ const GradientComponent = ShaderGradient as any;
 
 export function ShaderBackground() {
     return (
-        // Dùng Suspense với fallback là màu nền tĩnh mờ để tránh đơ lúc load
+        // Suspense with a muted static background colour as the fallback, so the page does not look frozen while the shader loads
         <Suspense fallback={<div className="fixed inset-0 bg-[#E9FEFF]" />}>
             <ShaderGradientCanvas
                 style={{
