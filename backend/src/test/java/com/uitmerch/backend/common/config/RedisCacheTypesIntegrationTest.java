@@ -69,7 +69,7 @@ class RedisCacheTypesIntegrationTest {
     /** Only what is needed: Redis, the production cache manager, and the services that own the caches. */
     @Configuration
     @ImportAutoConfiguration(DataRedisAutoConfiguration.class)
-    @Import({RedisCacheConfig.class, UserCacheService.class, CategoryService.class})
+    @Import({RedisCacheConfig.class, LocalCacheConfig.class, UserCacheService.class, CategoryService.class})
     static class Wiring {}
 
     @MockitoBean UserRepository users;
@@ -81,7 +81,7 @@ class RedisCacheTypesIntegrationTest {
     /** One Redis serves every test, so start each from empty caches (several tests share the keys "all" and "top10"). */
     @BeforeEach
     void emptyCaches() {
-        for (String name : List.of(RedisCacheConfig.USERS_BY_ID, RedisCacheConfig.CATEGORY_RESPONSES, RedisCacheConfig.POPULAR_MERCH))
+        for (String name : List.of(RedisCacheConfig.CATEGORY_RESPONSES, RedisCacheConfig.POPULAR_MERCH))
             caches.getCache(name).clear();
     }
 
@@ -117,31 +117,20 @@ class RedisCacheTypesIntegrationTest {
     @Test void aValueIsVisibleToTheVeryNextReadAfterPut() {
         // Regression guard for asynchronous cache writes: 300 put-then-get pairs must never miss.
         for (int i = 0; i < 300; i++) {
-            UUID id = UUID.randomUUID();
-            var context = new UserSecurityContext(id, "w" + i + "@uit.edu.vn", UserRole.CUSTOMER, true, true, i);
-            caches.getCache(RedisCacheConfig.USERS_BY_ID).put(id, context);
-            assertThat(caches.getCache(RedisCacheConfig.USERS_BY_ID).get(id)).as("read after put #%d", i).isNotNull();
+            String key = "k" + i + "-" + UUID.randomUUID();
+            caches.getCache(RedisCacheConfig.POPULAR_MERCH).put(key, List.of(merch()));
+            assertThat(caches.getCache(RedisCacheConfig.POPULAR_MERCH).get(key)).as("read after put #%d", i).isNotNull();
         }
     }
 
-    @Test void usersByIdReturnsAUserSecurityContext() {
-        UUID id = UUID.randomUUID();
-        var context = new UserSecurityContext(id, "a@uit.edu.vn", UserRole.ADMIN, true, true, 3L);
-        caches.getCache(RedisCacheConfig.USERS_BY_ID).put(id, context);
-        assertThat(read(RedisCacheConfig.USERS_BY_ID, id)).isInstanceOf(UserSecurityContext.class).isEqualTo(context);
-    }
-
-    @Test void theAuthenticationHotPathGetsAUserSecurityContextOnACacheHit() {
+    @Test void usersByIdIsNotInRedisAtAll() throws Exception {
         UUID id = UUID.randomUUID();
         when(users.findById(id)).thenReturn(Optional.of(userWithId(id)));
-
-        UserSecurityContext first = userCache.findById(id);   // miss: loaded from the database and stored
-        UserSecurityContext second = userCache.findById(id);  // hit: read back from Redis
-        UserSecurityContext third = userCache.findById(id);
-
-        assertThat(second).isEqualTo(first);
-        assertThat(third).isEqualTo(first);
-        verify(users, times(1)).findById(id);
+        userCache.findById(id);
+        userCache.findById(id);
+        verify(users, times(1)).findById(id); // served by the local cache on the second call
+        assertThat(redisCli("keys", "*users-by-id*")).as("authentication never touches Redis").isEmpty();
+        assertThat(caches.getCache("users-by-id")).as("not a Redis cache").isNull();
     }
 
     @Test void popularMerchKeepsEveryFieldIncludingScaleTimestampsAndNestedLists() {
@@ -179,13 +168,11 @@ class RedisCacheTypesIntegrationTest {
     // ---- key format, TTL and rejection of undeclared caches --------------------------------------------------
 
     @Test void keysCarryTheV2PrefixAndTheConfiguredTtl() throws Exception {
-        UUID id = UUID.randomUUID();
-        caches.getCache(RedisCacheConfig.USERS_BY_ID).put(id, new UserSecurityContext(id, "k@uit.edu.vn", UserRole.CUSTOMER, true, true, 0L));
+        caches.getCache(RedisCacheConfig.POPULAR_MERCH).put("top10", List.of(merch()));
         caches.getCache(RedisCacheConfig.CATEGORY_RESPONSES).put("all", List.of());
-        String key = "uitmerch:v2:users-by-id::" + id;
-        assertThat(redisCli("exists", key)).isEqualTo("1");
-        assertThat(redisCli("exists", "users-by-id::" + id)).as("no unprefixed key").isEqualTo("0");
-        assertThat(Long.parseLong(redisCli("ttl", key))).isBetween(1L, 60L);
+        assertThat(redisCli("exists", "uitmerch:v2:popular-merch::top10")).isEqualTo("1");
+        assertThat(redisCli("exists", "popular-merch::top10")).as("no unprefixed key").isEqualTo("0");
+        assertThat(Long.parseLong(redisCli("ttl", "uitmerch:v2:popular-merch::top10"))).isBetween(1L, 60L);
         assertThat(Long.parseLong(redisCli("ttl", "uitmerch:v2:category-responses::all"))).isBetween(1L, 300L);
     }
 
@@ -195,40 +182,40 @@ class RedisCacheTypesIntegrationTest {
 
     // ---- stale, corrupt and newer data never fail a request --------------------------------------------------
 
+    private static Category category() {
+        return Category.builder().slug("ao").name("Áo").description("d").displayOrder(1).build();
+    }
+
     @Test void entriesWrittenInTheOldFormatAreIgnored() throws Exception {
-        UUID id = UUID.randomUUID();
-        // What the previous (broken) configuration left behind: an unprefixed key holding a record without a type id.
-        redisCli("set", "users-by-id::" + id, "{\"id\":\"" + id + "\",\"email\":\"old@uit.edu.vn\",\"role\":\"ADMIN\",\"active\":true,\"verified\":true,\"authVersion\":9}");
-        when(users.findById(id)).thenReturn(Optional.of(userWithId(id)));
+        // What the previous configuration left behind: an unprefixed key (and untyped records inside a typed list).
+        redisCli("set", "category-responses::all", "[[\"java.util.ImmutableCollections$ListN\",[{\"id\":null,\"slug\":\"stale\"}]]]");
+        when(categoryRepository.findAllByOrderByDisplayOrderAsc()).thenReturn(List.of(category()));
 
-        UserSecurityContext loaded = userCache.findById(id);
-
-        assertThat(loaded.role()).as("served from the database, not the stale ADMIN entry").isEqualTo(UserRole.CUSTOMER);
-        verify(users, times(1)).findById(id);
+        assertThat(categoryService.listAll()).extracting(CategoryResponse::slug).containsExactly("ao");
+        verify(categoryRepository, times(1)).findAllByOrderByDisplayOrderAsc();
     }
 
     @Test void aCorruptEntryIsTreatedAsAMissAndReplaced() throws Exception {
-        UUID id = UUID.randomUUID();
-        redisCli("set", "uitmerch:v2:users-by-id::" + id, "this is not json");
-        when(users.findById(id)).thenReturn(Optional.of(userWithId(id)));
+        redisCli("set", "uitmerch:v2:category-responses::all", "this is not json");
+        when(categoryRepository.findAllByOrderByDisplayOrderAsc()).thenReturn(List.of(category()));
 
-        UserSecurityContext first = userCache.findById(id);   // read fails -> miss -> loaded and re-stored
-        UserSecurityContext second = userCache.findById(id);  // now a real hit
+        List<CategoryResponse> first = categoryService.listAll();   // read fails -> miss -> loaded and re-stored
+        List<CategoryResponse> second = categoryService.listAll();  // now a real hit
 
-        assertThat(first.id()).isEqualTo(id);
+        assertThat(first).extracting(CategoryResponse::slug).containsExactly("ao");
         assertThat(second).isEqualTo(first);
-        verify(users, times(1)).findById(id);
+        verify(categoryRepository, times(1)).findAllByOrderByDisplayOrderAsc();
     }
 
     @Test void anEntryWithFieldsAddedByANewerVersionStillReads() throws Exception {
         UUID id = UUID.randomUUID();
-        redisCli("set", "uitmerch:v2:users-by-id::" + id,
-            "{\"id\":\"" + id + "\",\"email\":\"n@uit.edu.vn\",\"role\":\"CUSTOMER\",\"active\":true,\"verified\":true,\"authVersion\":4,\"fieldFromTheFuture\":\"x\"}");
+        redisCli("set", "uitmerch:v2:category-responses::all",
+            "[{\"id\":\"" + id + "\",\"slug\":\"new\",\"name\":\"N\",\"description\":null,\"displayOrder\":3,\"fieldFromTheFuture\":\"x\"}]");
 
-        UserSecurityContext hit = userCache.findById(id);
+        List<CategoryResponse> hit = categoryService.listAll();
 
-        assertThat(hit.authVersion()).isEqualTo(4L);
-        verify(users, never()).findById(id);
+        assertThat(hit).extracting(CategoryResponse::slug).containsExactly("new");
+        verify(categoryRepository, never()).findAllByOrderByDisplayOrderAsc();
     }
 
     // ---- the error handler on its own ------------------------------------------------------------------------
