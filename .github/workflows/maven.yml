@@ -1,10 +1,11 @@
 name: CI / CD — Backend and Frontend
 
 on:
+  # Pushes to main deploy. Pull requests into main AND dev run the checks only.
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "dev"]
 
 permissions:
   contents: read
@@ -112,6 +113,8 @@ jobs:
     name: Deploy to Render
     runs-on: ubuntu-latest
     needs: [test, frontend_tests, security]
+    # Deploys only for a push to main. A pull_request event (into main or dev) can never satisfy this: its event
+    # name is "pull_request" and its ref is refs/pull/<n>/merge.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Trigger Render redeploy
