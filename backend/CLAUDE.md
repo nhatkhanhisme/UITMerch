@@ -173,12 +173,27 @@ Never persist images as Base64 or BLOB in the database. Maximum 10 images per me
 
 ## Caching
 
-`@EnableCaching` is on `BackendApplication`. Spring's default `ConcurrentMapCache` is used (no TTL — cache lives for the JVM lifetime unless explicitly evicted).
+`@EnableCaching` is on the cache configuration of the active profile. Caches: `users-by-id` (`UserSecurityContext`, 60 s, security hot path), `category-responses` (`List<CategoryResponse>`, 300 s) and `popular-merch` (`List<MerchResponse>`, 60 s).
 
-| Cache name | What | Eviction |
+| Profile | Manager | Notes |
 |---|---|---|
-| `categories` | `CategoryRepository.findAll()` result | `@CacheEvict` on all `CategoryRepository` write methods |
-| `popular-merch` | Top-10 popularity list | `@CacheEvict` on `MerchService.createMerch` and `updateMerch` |
+| `local`, tests | `CacheConfig`: Caffeine, 60 s, in-process | |
+| `docker`, `production` | `RedisCacheConfig`: Redis | see rules below |
+
+Rules for the Redis caches (`RedisCacheConfig`):
+- **Each cache has one fixed value type** (`JacksonJsonRedisSerializer` with a `JavaType`, Jackson 3). Do not re-enable Jackson default typing: it stores final classes and records without a type id, so they cannot be read back. A new cache must be declared in `RedisCacheConfig`; undeclared cache names are refused.
+- **Cache DTOs/records, never JPA entities**, and never put two different value types under one cache name.
+- Keys are prefixed `uitmerch:v2:`. If the stored format of any cache changes incompatibly, bump the prefix (`v3`) so old entries are never read.
+- Writes are immediate (`immediateWrites`); Spring Data Redis 4 defaults to asynchronous puts, which makes a read right after a put miss and hides write errors from the error handler.
+- `LenientCacheErrorHandler`: a cache that cannot be read or reached is a miss, never a failed request. Evict failures are logged at ERROR (the entry may stay stale until its TTL).
+- Everything runs behind `TransactionAwareCacheManagerProxy`: puts and evictions inside a transaction apply only after it commits.
+- `RedisCacheTypesIntegrationTest` runs these caches against a real Redis (Testcontainers, needs Docker). Extend it when you add a cache.
+
+| Cache | Eviction |
+|---|---|
+| `users-by-id` | `UserCacheService.evict` on role/activation/password changes |
+| `category-responses` | `@CacheEvict` on every `CategoryRepository` write method |
+| `popular-merch` | `@CacheEvict` on `MerchService.createMerch`/`updateMerch` and `AdminOrgService.updateOrganizationStatus` |
 
 `getPopularMerch` caps candidates at 500 most-recent published items to avoid a full-table scan on large catalogs.
 

@@ -166,6 +166,51 @@ describe("session refresh", () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect(protectedCall).toHaveBeenCalledTimes(2);
   });
+  it("signs out and stops when the retry with the fresh token is refused as well", async () => {
+    const refresh = vi.fn(async (c: InternalAxiosRequestConfig) => rotate(c));
+    refreshAdapter = refresh;
+    const protectedCall = vi.fn(async (c: InternalAxiosRequestConfig) => reject(c, 401));
+    apiClient.defaults.adapter = protectedCall;
+
+    await expect(apiClient.get("/private")).rejects.toBeInstanceOf(AxiosError);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(protectedCall).toHaveBeenCalledTimes(2);
+    expect(clear).toHaveBeenCalledOnce();
+    expect(session).toBeNull();
+
+    // Every later request goes out unauthenticated and nothing refreshes again: the loop is closed.
+    await expect(apiClient.get("/private/other")).rejects.toBeInstanceOf(AxiosError);
+    await expect(apiClient.get("/private/another")).rejects.toBeInstanceOf(AxiosError);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+  it("never starts a refresh for a 503 or any other server fault", async () => {
+    const refresh = vi.fn();
+    refreshAdapter = refresh;
+    for (const status of [500, 502, 503, 504]) {
+      apiClient.defaults.adapter = async (c) => reject(c, status);
+      await expect(apiClient.get("/private")).rejects.toBeInstanceOf(AxiosError);
+    }
+    expect(refresh).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+    expect(session?.accessToken).toBe("old-access");
+  });
+  it("keeps the session when the refresh endpoint itself answers 503", async () => {
+    refreshAdapter = async (c) => reject(c, 503);
+    apiClient.defaults.adapter = async (c) => reject(c, 401);
+    await expect(apiClient.get("/private")).rejects.toBeInstanceOf(AxiosError);
+    expect(clear).not.toHaveBeenCalled();
+    expect(session?.accessToken).toBe("old-access");
+  });
+  it("shares one refresh between many requests and still retries each at most once", async () => {
+    const refresh = vi.fn(async (c: InternalAxiosRequestConfig) => { await new Promise((r) => setTimeout(r, 5)); return rotate(c); });
+    refreshAdapter = refresh;
+    const calls = vi.fn(async (c: InternalAxiosRequestConfig) => reject(c, 401));
+    apiClient.defaults.adapter = calls;
+    const results = await Promise.allSettled([apiClient.get("/a"), apiClient.get("/b"), apiClient.get("/c")]);
+    expect(results.every((r) => r.status === "rejected")).toBe(true);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(calls).toHaveBeenCalledTimes(6);   // 3 originals + 3 single retries, never more
+  });
   it("does not overwrite a different account that signs in while refresh is pending", async () => {
     let release: () => void = () => {};
     const wait = new Promise<void>((r) => {

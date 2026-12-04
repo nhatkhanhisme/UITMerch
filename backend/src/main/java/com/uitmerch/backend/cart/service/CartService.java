@@ -220,7 +220,7 @@ public class CartService {
                     item.getId(),
                     item.getCartId(),
                     merch != null
-                        ? MerchResponse.from(merch, null, imageMap.getOrDefault(merch.getId(), List.of()))
+                        ? MerchResponse.from(merch, imageMap.getOrDefault(merch.getId(), List.of()))
                         : null,
                     item.getQuantity(),
                     subtotal,

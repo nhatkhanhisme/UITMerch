@@ -14,11 +14,12 @@ import com.uitmerch.backend.event.entity.Event;
 import com.uitmerch.backend.event.entity.EventMerch;
 import com.uitmerch.backend.event.repository.EventMerchRepository;
 import com.uitmerch.backend.event.repository.EventRepository;
+import com.uitmerch.backend.merch.dto.CategoryResponse;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.entity.Category;
 import com.uitmerch.backend.merch.entity.MerchImage;
 import com.uitmerch.backend.merch.entity.MerchItem;
-import com.uitmerch.backend.merch.repository.CategoryRepository;
+import com.uitmerch.backend.merch.service.CategoryService;
 import com.uitmerch.backend.merch.repository.MerchImageRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.entity.Organization;
@@ -44,7 +45,7 @@ public class EventService {
     private final EventMerchRepository eventMerchRepository;
     private final MerchItemRepository merchItemRepository;
     private final MerchImageRepository merchImageRepository;
-    private final CategoryRepository categoryRepository;
+    private final CategoryService categoryService;
     private final OrganizationService organizationService;
     private final PublicationService publicationService;
 
@@ -221,16 +222,16 @@ public class EventService {
 
         List<MerchItem> items = merchItemRepository.findAllById(merchIds);
 
-        // Use the cached findAll() instead of findAllById() to hit the 'categories' cache
+        // Categories come from the cached DTO list (CategoryService.listAll), not a query per request.
         Set<UUID> neededIds = items.stream()
             .map(MerchItem::getCategoryId)
             .filter(id -> id != null)
             .collect(Collectors.toSet());
 
-        Map<UUID, Category> categoryMap = categoryRepository.findAll()
+        Map<UUID, CategoryResponse> categoryMap = categoryService.listAll()
             .stream()
-            .filter(c -> neededIds.contains(c.getId()))
-            .collect(Collectors.toMap(Category::getId, c -> c));
+            .filter(c -> neededIds.contains(c.id()))
+            .collect(Collectors.toMap(CategoryResponse::id, c -> c));
 
         Map<UUID, List<String>> imageMap = merchImageRepository.findByMerchIdInOrderByPosition(merchIds)
             .stream()

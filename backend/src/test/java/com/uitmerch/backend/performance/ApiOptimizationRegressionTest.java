@@ -201,7 +201,7 @@ class ApiOptimizationRegressionTest {
     @Test
     void categoryCacheHitsAndEvictionHappensOnlyAfterCommit() {
         Category category = categories.save(Category.builder().slug("opt-" + UUID.randomUUID()).name("Before").displayOrder(999).build());
-        caches.getCache("categories").clear();
+        caches.getCache("category-responses").clear();
         categoryService.listAll();
         statistics().clear();
         assertThat(categoryService.listAll()).anySatisfy(value -> assertThat(value.id()).isEqualTo(category.getId()));
