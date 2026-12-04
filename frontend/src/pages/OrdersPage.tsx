@@ -223,7 +223,7 @@ export function OrdersPage() {
     try {
       const res = await cancelCustomerOrder(cancelTarget, req);
       // Filtered tab: remove immediately so the order leaves the non-CANCELLED view.
-      // "Tất cả" tab: update in-place to show the CANCELLED badge.
+      // The "Tất cả" (All) tab: update in-place to show the CANCELLED badge.
       setOrders((prev) =>
         activeStatus
           ? prev.filter((o) => o.id !== cancelTarget)

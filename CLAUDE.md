@@ -45,7 +45,7 @@ See `backend/CLAUDE.md` for the authoritative backend conventions.
 - **`local`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, mock AI/storage and log-only mail. Optional `.env.local`. Development OTP/seed require explicit opt-in.
 - **`docker`** — Self-contained PostgreSQL + Mailpit via Compose, mock AI/storage. No private dotenv file.
 - **`production`** — PostgreSQL + Supabase Storage + SMTP. Runtime secrets only; no dotenv.
-- Automated tests use isolated test resources. See [profile usage](docs/PROFILE_USAGE.md).
+- Automated tests use isolated test resources. Profiles, test commands and production requirements are summarized in the [backend Quick Start](backend/README.md#quick-start).
 
 ### Domain modules
 
@@ -90,6 +90,24 @@ Conventional commits: `feat` · `fix` · `refactor` · `docs` · `test` · `chor
 Format: `type(scope): short summary` — e.g. `feat(backend): add order cancellation endpoint`
 
 Schema changes require a new Flyway migration (`VN__description.sql`). Never edit existing migration files.
+
+### GitHub content: language and format
+
+Everything that lives on GitHub is written in **English**. The working conversation with the maintainer may stay in Vietnamese; only the text that is published to the repository changes language. This rule does not apply to text the application shows to end users (the UI stays Vietnamese).
+
+- **Commit messages:** Conventional Commits, English, imperative mood (`fix(cache): restore Redis caching with typed serializers`). Subject up to 72 characters; use the body to explain why.
+- **Pull request title:** Conventional Commits style, imperative, up to 72 characters, with a scope when one fits, for example `fix(cache): restore Redis caching with typed serializers`.
+- **Pull request description:** use these sections, in this order, and drop a section only when it does not apply (`Context / Root cause` is for fixes):
+  1. `## Summary`
+  2. `## Context / Root cause`
+  3. `## Changes`
+  4. `## Testing`
+  5. `## Deployment notes / Checklist`
+  6. `## Risks & rollback`
+
+  Link related issues and pull requests with `#<number>`. Put the numbers from the test run in `## Testing` (what ran, how many tests, what was not run).
+- **Review comments, issues, release notes and CI/workflow messages:** English.
+- **Flyway migrations are exempt from translation.** Never edit a migration that has already been applied, not even to translate or fix a comment: Flyway validates each file's checksum at startup, so any change makes the application refuse to start. Existing Vietnamese comments in `backend/src/main/resources/db/migration/` stay as they are; write new migrations in English.
 
 ## Dev credentials (local only)
 

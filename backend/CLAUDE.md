@@ -102,7 +102,7 @@ Swagger is disabled in production by default (`springdoc.swagger-ui.enabled: ${S
 - **`local`** — H2 in-memory, Flyway disabled, Hibernate `create-drop`, log-only mail and placeholder storage. Optional `.env.local`; OTP/seed explicitly opt-in.
 - **`docker`** — PostgreSQL + pgvector and Mailpit from Compose; mock AI/storage, no real credentials needed.
 - **`production`** — PostgreSQL + Supabase Storage + SMTP; runtime secrets only. No default profile or dotenv fallback.
-- Automated tests are separate; see [profile usage](../docs/PROFILE_USAGE.md).
+- Automated tests are separate; profiles, test commands and production requirements are summarized in the [Quick Start](README.md#quick-start).
 
 ## Security
 
