@@ -1,6 +1,10 @@
 package com.uitmerch.backend.features;
 
+import com.uitmerch.backend.auth.dto.LoginRequest;
+import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.common.exception.*;
+import com.uitmerch.backend.common.security.UserCacheService;
+import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.common.enums.*;
 import com.uitmerch.backend.common.dto.*;
 import com.uitmerch.backend.common.security.SecurityCredentials;
@@ -9,8 +13,16 @@ import com.uitmerch.backend.order.dto.*;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.order.service.OrderService;
 import com.uitmerch.backend.order.security.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.mockito.ArgumentCaptor;
@@ -31,6 +43,8 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
     @Autowired GuestTrackingService tracking;
     @Autowired GuestTrackingRepository trackingCredentials;
     @Autowired RateLimiterService rates;
+    @Autowired UserCacheService userCache;
+    @Autowired JdbcTemplate jdbc;
 
     private InstantOrderRequest instant(UUID merch,int quantity,UUID id) {
         return new InstantOrderRequest(id, merch, quantity, null);
@@ -130,13 +144,100 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
         mvc.perform(get("/api/v1/customer/notifications/stream").param("token",token(customer)))
             .andExpect(status().isUnauthorized());
     }
-    @Test void inactiveOrganizationsAndDisabledOrganizersCannotAcceptStockReservations() {
+    @Test void organizationsThatAreNotActiveCannotAcceptStockReservations() {
         var customer=user(UserRole.CUSTOMER);var org=organization();var product=product(org,10);
         withStatus(org,OrganizationStatus.INACTIVE);
         assertThatThrownBy(()->orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID()))).isInstanceOf(ValidationException.class);
-        withStatus(org,OrganizationStatus.ACTIVE);
-        var owner=users.findById(org.getOwnerId()).orElseThrow();owner.setActive(false);users.saveAndFlush(owner);
-        assertThatThrownBy(()->orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID()))).isInstanceOf(ValidationException.class);
         assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(10);
+    }
+
+    // ---- whether a shop can sell is decided by its organization, never by its owner's login account ----------
+    // V46 disables seed accounts that still carry the public seed password. The owner check that used to sit in
+    // CheckoutSecurityService.availableProducts turned that account lock into "the shop cannot sell".
+
+    private static final String SEED_PASSWORD = "UIT@2025";
+    private static final String SEED_HASH = "$2a$10$bJMeGHBL0q8J4kceezsn7uR48Kcm45xd2UpNwzJzJkJCh2e7hJPqe";
+    private static final String ORGANIZER_PROBE = "/api/v1/organizer/notifications/unread-count";
+
+    private void setOwnerAccount(Organization org, boolean active, boolean verified) {
+        User owner = users.findById(org.getOwnerId()).orElseThrow();
+        owner.setActive(active);
+        owner.setVerified(verified);
+        users.saveAndFlush(owner);
+    }
+    private void runMigration(String file) throws IOException {
+        jdbc.execute(new ClassPathResource("db/migration/" + file).getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @ParameterizedTest(name = "owner active={0}, verified={1}")
+    @CsvSource({"false,true", "false,false", "true,false", "true,true"})
+    void anActiveOrganizationAcceptsOrdersWhateverTheStateOfItsOwnersAccount(boolean ownerActive, boolean ownerVerified) {
+        var customer=user(UserRole.CUSTOMER);var org=organization();var product=product(org,10);
+        setOwnerAccount(org,ownerActive,ownerVerified);
+        orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID()));
+        assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(9);
+    }
+
+    @Test void aCartLineOfAnOrganizationWhoseOwnerAccountIsDisabledCanBeCheckedOut() throws Exception {
+        var customer=user(UserRole.CUSTOMER);var org=organization();var product=product(org,10);
+        String bearer="Bearer "+token(customer);
+        mvc.perform(post("/api/v1/customer/cart/items").header("Authorization",bearer).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(Map.of("merchId",product.getId(),"quantity",1)))).andExpect(status().isCreated());
+        setOwnerAccount(org,false,true);
+        mvc.perform(post("/api/v1/customer/cart/checkout").header("Authorization",bearer).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(Map.of("requestId",UUID.randomUUID())))).andExpect(status().isCreated());
+        assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(9);
+    }
+
+    @Test void aGuestCanOrderFromAnOrganizationWhoseOwnerAccountIsDisabled() {
+        String email=UUID.randomUUID()+"@uit.edu.vn";var verification=verification(email);
+        String grant=security.verify(email,UUID.fromString(verification[0]),verification[1]);
+        var org=organization();var product=product(org,10);
+        setOwnerAccount(org,false,true);
+        orders.createGuestOrder(guest(product.getId(),email,grant));
+        assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(9);
+    }
+
+    @ParameterizedTest
+    @EnumSource(OrganizationStatus.class)
+    void checkoutAcceptsExactlyWhatThePublicCatalogShows(OrganizationStatus status) {
+        var customer=user(UserRole.CUSTOMER);var org=organization();var product=product(org,10);
+        setOwnerAccount(org,false,true); // must not matter in either direction
+        withStatus(org,status);
+        boolean shownPublicly=!merch.findPublicByIds(List.of(product.getId())).isEmpty();
+        assertThat(shownPublicly).isEqualTo(status==OrganizationStatus.ACTIVE);
+        if (shownPublicly) {
+            orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID()));
+            assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(9);
+        } else {
+            assertThatThrownBy(()->orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID())))
+                .isInstanceOf(ValidationException.class);
+            assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(10);
+        }
+    }
+
+    @Test void aSeedAccountDisabledByV46CannotSignInWhileItsOrganizationSells() throws Exception {
+        User owner=users.save(User.builder().email(UUID.randomUUID()+"@uit.edu.vn").fullName("Seed Organizer")
+            .passwordHash(SEED_HASH).role(UserRole.ORGANIZER).isVerified(true).build());
+        var org=organizations.save(Organization.builder().ownerId(owner.getId()).name("Seed "+UUID.randomUUID())
+            .status(OrganizationStatus.ACTIVE).build());
+        var product=product(org,10);var customer=user(UserRole.CUSTOMER);
+        // Before V46 the public seed password signs in: the hash is the seed one, so the refusals below are not vacuous.
+        var session=auth.login(new LoginRequest(owner.getEmail(),SEED_PASSWORD));
+        mvc.perform(get(ORGANIZER_PROBE).header("Authorization","Bearer "+session.token())).andExpect(status().isOk());
+
+        runMigration("V46__disable_unchanged_seed_credentials.sql");
+        userCache.evict(owner.getId()); // V46 runs before the first request in production, so no cached copy exists there
+
+        assertThat(users.findById(owner.getId()).orElseThrow().isActive()).isFalse();
+        assertThatThrownBy(()->auth.login(new LoginRequest(owner.getEmail(),SEED_PASSWORD))).isInstanceOf(AuthenticationException.class);
+        assertThatThrownBy(()->auth.refreshToken(session.refreshToken())).isInstanceOf(AuthenticationException.class);
+        mvc.perform(get(ORGANIZER_PROBE).header("Authorization","Bearer "+session.token())).andExpect(status().isUnauthorized());
+
+        orders.createInstantOrder(customer.getId(),instant(product.getId(),1,UUID.randomUUID()));
+        assertThat(merch.findById(product.getId()).orElseThrow().getStock()).isEqualTo(9);
+        // Selling did not reopen the account.
+        assertThat(users.findById(owner.getId()).orElseThrow().isActive()).isFalse();
+        assertThatThrownBy(()->auth.login(new LoginRequest(owner.getEmail(),SEED_PASSWORD))).isInstanceOf(AuthenticationException.class);
     }
 }

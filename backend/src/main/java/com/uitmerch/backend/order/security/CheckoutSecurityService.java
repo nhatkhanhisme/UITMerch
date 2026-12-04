@@ -10,6 +10,7 @@ import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.order.dto.OrderResponse;
 import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.common.security.SecurityCredentials;
+import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ public class CheckoutSecurityService {
     private final CheckoutActorRepository actors;
     private final CheckoutAttemptRepository attempts;
     private final UserRepository users;
+    private final MerchItemRepository merchItems;
     private final BackgroundJobService jobs;
     private final PasswordEncoder passwords;
     private final ObjectMapper json;
@@ -81,10 +83,15 @@ public class CheckoutSecurityService {
         if (quantities.isEmpty() || quantities.size()>100 || quantities.values().stream().anyMatch(q->q==null || q<1 || q>maxQuantity))
             throw new ValidationException("Quantity per product must be between 1 and "+maxQuantity+".");
     }
+    /**
+     * Every product must be on public sale: PUBLISHED merch of an ACTIVE organization, the same definition the public
+     * catalog, the cart and the wishlist use ({@link MerchItemRepository#findPublicByIds}), so what is shown is what
+     * can be bought. Whether the owner's login account is active or verified plays no part: V46 disables seed accounts
+     * that still carry the public seed password, and that must not stop their organizations from selling.
+     */
     public void availableProducts(Set<UUID> products) {
-        String placeholders=String.join(",",Collections.nCopies(products.size(),"?"));
-        Long eligible=jdbc.queryForObject("SELECT COUNT(*) FROM merch_items m JOIN organizations o ON o.id=m.org_id JOIN users owner ON owner.id=o.owner_id WHERE m.id IN ("+placeholders+") AND m.status='PUBLISHED' AND o.status='ACTIVE' AND owner.is_active=TRUE AND owner.is_verified=TRUE",Long.class,products.toArray());
-        if(eligible==null || eligible!=products.size()) throw new ValidationException("Some products are no longer available for checkout.");
+        if (merchItems.findPublicByIds(List.copyOf(products)).size() != products.size())
+            throw new ValidationException("Some products are no longer available for checkout.");
     }
     public Started begin(UUID user, String rawEmail, String token, UUID requestId, String kind, Object payload) {
         if (requestId==null) throw new ValidationException("requestId is required for checkout retries.");
