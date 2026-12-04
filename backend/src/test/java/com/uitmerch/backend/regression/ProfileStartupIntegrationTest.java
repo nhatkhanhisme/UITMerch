@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -20,8 +21,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationListener;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -86,6 +89,9 @@ class ProfileStartupIntegrationTest {
         args.add("--spring.mail.password=fixture");
         var application = new SpringApplication(BackendApplication.class);
         application.setRegisterShutdownHook(false);
+        // Remember how much output existed when startup finished; warnings are only judged up to that point.
+        var startupEnd = new AtomicInteger(-1);
+        application.addListeners((ApplicationListener<ApplicationReadyEvent>) event -> startupEnd.set(output.getAll().length()));
         try (var context = application.run(args.toArray(String[]::new));
              var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             assertThat(context.getBean("mailTransport")).isInstanceOf(mock ? DevEmailService.class : JavaMailEmailService.class);
@@ -98,10 +104,14 @@ class ProfileStartupIntegrationTest {
         String logs = output.getAll().replaceAll("\\u001B\\[[;\\d]*m", "");
         assertThat(logs).as("startup and shutdown logs for profile '%s'", profile)
                 .doesNotContain("is not recording statistics", " ERROR ", "\"level\":\"ERROR\"", "Application run failed");
-        var warningLines = logs.lines().filter(line -> line.contains(" WARN ") || line.contains("\"level\":\"WARN\""))
+        assertThat(startupEnd.get()).as("ApplicationReadyEvent was published for profile '%s'", profile).isNotNegative();
+        // Only the startup phase must be free of unexpected warnings: output after ApplicationReadyEvent also holds
+        // shutdown noise and anything other threads write to the shared process output.
+        String startupLogs = output.getAll().substring(0, startupEnd.get()).replaceAll("\\u001B\\[[;\\d]*m", "");
+        var warningLines = startupLogs.lines().filter(line -> line.contains(" WARN ") || line.contains("\"level\":\"WARN\""))
                 .toList();
         if (mock) {
-            assertThat(warningLines).as("local startup warnings").isEmpty();
+            assertThat(warningLines).as("startup warnings for profile '%s'", profile).isEmpty();
         } else {
             // AI credentials are intentionally absent in this isolated fixture; keep the actionable warning.
             assertThat(warningLines).hasSize(1);
