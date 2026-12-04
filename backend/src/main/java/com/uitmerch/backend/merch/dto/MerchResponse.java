@@ -25,7 +25,12 @@ public record MerchResponse(
     LocalDateTime updatedAt
 ) {
     public static MerchResponse from(MerchItem item) {
-        return from(item, null, List.of());
+        return from(item, List.of());
+    }
+
+    /** Without category information (carts, wishlists and other places that never show it). */
+    public static MerchResponse from(MerchItem item, List<String> images) {
+        return from(item, (CategoryResponse) null, images);
     }
 
     public static MerchResponse from(MerchItem item, Category category) {
@@ -33,6 +38,10 @@ public record MerchResponse(
     }
 
     public static MerchResponse from(MerchItem item, Category category, List<String> images) {
+        return from(item, category != null ? CategoryResponse.from(category) : null, images);
+    }
+
+    public static MerchResponse from(MerchItem item, CategoryResponse category, List<String> images) {
         List<String> resolvedImages = images != null ? images : List.of();
         return new MerchResponse(
             item.getId(),
@@ -43,9 +52,9 @@ public record MerchResponse(
             item.getStock(),
             resolvedImages,
             item.getStatus(),
-            category != null ? category.getId() : item.getCategoryId(),
-            category != null ? category.getSlug() : null,
-            category != null ? category.getName() : null,
+            category != null ? category.id() : item.getCategoryId(),
+            category != null ? category.slug() : null,
+            category != null ? category.name() : null,
             item.getCreatedAt(),
             item.getUpdatedAt()
         );

@@ -5,6 +5,7 @@ import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.dto.CreateMerchRequest;
+import com.uitmerch.backend.merch.dto.CategoryResponse;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.merch.dto.UpdateMerchRequest;
 import com.uitmerch.backend.merch.entity.Category;
@@ -46,6 +47,7 @@ public class MerchService {
     private final MerchItemRepository merchItemRepository;
     private final MerchImageRepository merchImageRepository;
     private final CategoryRepository categoryRepository;
+    private final CategoryService categoryService;
     private final OrganizationService organizationService;
     private final OrderItemRepository orderItemRepository;
     private final MerchEmbeddingService merchEmbeddingService;
@@ -85,7 +87,7 @@ public class MerchService {
     @Transactional(readOnly = true)
     public Page<MerchResponse> getOwnMerch(UUID ownerId, UUID orgId, Pageable pageable) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
-        Map<UUID, Category> categoryMap = buildCategoryMap();
+        Map<UUID, CategoryResponse> categoryMap = buildCategoryMap();
         Page<MerchItem> page = merchItemRepository.findByOrgId(org.getId(), pageable);
         Map<UUID, List<String>> imageMap = buildImageMap(page.getContent());
         return page.map(item -> MerchResponse.from(item, categoryMap.get(item.getCategoryId()), imageMap.get(item.getId())));
@@ -169,7 +171,7 @@ public class MerchService {
 
     @Transactional(readOnly = true)
     public Page<MerchResponse> listPublished(String keyword, String categorySlug, Pageable pageable) {
-        Map<UUID, Category> categoryMap = buildCategoryMap();
+        Map<UUID, CategoryResponse> categoryMap = buildCategoryMap();
         Page<MerchItem> page;
 
         if (categorySlug != null && !categorySlug.isBlank()) {
@@ -219,7 +221,7 @@ public class MerchService {
             .sorted(Comparator.comparingDouble(item -> -popularityScore(item, allTimeOrders, recentOrders, now)))
             .limit(10)
             .toList();
-        Map<UUID, Category> categoryMap = buildCategoryMap();
+        Map<UUID, CategoryResponse> categoryMap = buildCategoryMap();
         Map<UUID, List<String>> imageMap = buildImageMap(top);
         return top.stream()
             .map(item -> MerchResponse.from(item, categoryMap.get(item.getCategoryId()), imageMap.get(item.getId())))
@@ -228,7 +230,7 @@ public class MerchService {
 
     @Transactional(readOnly = true)
     public Page<MerchResponse> listByOrganization(UUID orgId, Pageable pageable) {
-        Map<UUID, Category> categoryMap = buildCategoryMap();
+        Map<UUID, CategoryResponse> categoryMap = buildCategoryMap();
         Page<MerchItem> page = merchItemRepository.findByOrgIdAndStatus(orgId, MerchItemStatus.PUBLISHED, pageable);
         Map<UUID, List<String>> imageMap = buildImageMap(page.getContent());
         return page.map(item -> MerchResponse.from(item, categoryMap.get(item.getCategoryId()), imageMap.get(item.getId())));
@@ -244,7 +246,7 @@ public class MerchService {
         List<MerchItem> items = merchItemRepository.findPublicByIds(ids).stream()
             .filter(m -> m.getStatus() == MerchItemStatus.PUBLISHED)
             .toList();
-        Map<UUID, Category> categoryMap = buildCategoryMap();
+        Map<UUID, CategoryResponse> categoryMap = buildCategoryMap();
         Map<UUID, List<String>> imageMap = buildImageMap(items);
         Map<UUID, MerchResponse> responseMap = items.stream().collect(Collectors.toMap(
             MerchItem::getId,
@@ -295,9 +297,9 @@ public class MerchService {
             .orElseThrow(() -> new ResourceNotFoundException("Category", slug));
     }
 
-    private Map<UUID, Category> buildCategoryMap() {
-        return categoryRepository.findAll().stream()
-            .collect(Collectors.toMap(Category::getId, c -> c));
+    /** Categories by id, from the cached DTO list (never a cached JPA entity). */
+    private Map<UUID, CategoryResponse> buildCategoryMap() {
+        return CategoryService.byId(categoryService.listAll());
     }
 
     private static double popularityScore(MerchItem item, Map<UUID, Long> allTime, Map<UUID, Long> recent, LocalDateTime now) {

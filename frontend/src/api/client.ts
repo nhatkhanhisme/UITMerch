@@ -116,13 +116,22 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const config = error.config as RetryConfig | undefined;
-    if (
-      error.response?.status !== 401 ||
-      !config ||
-      config._authRetried ||
-      config.url?.startsWith("/api/v1/auth/")
-    )
+    // Only a 401 means "your credentials are not accepted". 503 and other server faults must never start a refresh:
+    // refreshing rotates the session in the database and cannot cure an outage.
+    if (error.response?.status !== 401 || !config || config.url?.startsWith("/api/v1/auth/"))
       throw error;
+    if (config._authRetried) {
+      // The retry carried a freshly issued token and was refused as well: this session is not usable. Stop here,
+      // signed out, instead of refreshing again for every request that follows.
+      const current = bridge?.read();
+      if (
+        current &&
+        config._sessionUserId === current.user.id &&
+        config.headers.get("Authorization") === `Bearer ${current.accessToken}`
+      )
+        bridge?.clear();
+      throw error;
+    }
     const current = bridge?.read();
     if (!current || config._sessionUserId !== current.user.id) throw error;
     config._authRetried = true;
