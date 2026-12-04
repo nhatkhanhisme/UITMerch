@@ -1,5 +1,6 @@
 package com.uitmerch.backend.user.controller;
 
+import com.uitmerch.backend.common.constant.AppConstants;
 import com.uitmerch.backend.common.dto.BaseResponse;
 import com.uitmerch.backend.common.dto.PaginationMeta;
 import com.uitmerch.backend.user.dto.UpdateUserRoleRequest;
@@ -63,9 +64,10 @@ public class AdminUserController {
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
     public ResponseEntity<BaseResponse<UserSummaryResponse>> updateUserRole(
+            @RequestAttribute(AppConstants.RequestAttr.USER_ID) String actorId,
             @PathVariable UUID id,
             @Valid @RequestBody UpdateUserRoleRequest request) {
-        UserSummaryResponse response = adminUserService.updateUserRole(id, request.role());
+        UserSummaryResponse response = adminUserService.updateUserRole(UUID.fromString(actorId), id, request.role());
         return ResponseEntity.ok(BaseResponse.success("User role updated.", response));
     }
 
@@ -79,9 +81,10 @@ public class AdminUserController {
             @ApiResponse(responseCode = "404", description = "User not found")
     })
     public ResponseEntity<BaseResponse<UserSummaryResponse>> setUserActive(
+            @RequestAttribute(AppConstants.RequestAttr.USER_ID) String actorId,
             @PathVariable UUID id,
             @RequestParam boolean active) {
-        UserSummaryResponse response = adminUserService.setUserActive(id, active);
+        UserSummaryResponse response = adminUserService.setUserActive(UUID.fromString(actorId), id, active);
         return ResponseEntity.ok(BaseResponse.success(
                 active ? "User activated." : "User deactivated.", response));
     }

@@ -10,7 +10,6 @@ import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.enums.CartStatus;
-import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.merch.dto.MerchResponse;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.order.security.CheckoutSecurityService;
@@ -27,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -71,11 +71,11 @@ public class CartService {
             );
         }
 
-        MerchItem merch = merchItemRepository.findById(request.merchId())
+        // Only publicly visible merch (PUBLISHED and its organization ACTIVE) can be put in a cart; anything else is "not found".
+        MerchItem merch = merchItemRepository.findPublicByIds(List.of(request.merchId())).stream().findFirst()
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", request.merchId().toString()));
 
-        if (request.quantity() < 1 || merch.getStatus() != MerchItemStatus.PUBLISHED
-            || merch.getStock() < request.quantity()) {
+        if (request.quantity() < 1 || merch.getStock() < request.quantity()) {
             throw new ValidationException("This item is out of stock or unavailable for the requested quantity.");
         }
 
@@ -104,10 +104,10 @@ public class CartService {
             throw new ResourceNotFoundException("Cart item", itemId.toString());
         }
 
-        MerchItem merch = merchItemRepository.findById(item.getMerchId())
+        MerchItem merch = merchItemRepository.findPublicByIds(List.of(item.getMerchId())).stream().findFirst()
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", item.getMerchId().toString()));
 
-        if (request.quantity() < 1 || merch.getStatus() != MerchItemStatus.PUBLISHED || merch.getStock() < request.quantity()) {
+        if (request.quantity() < 1 || merch.getStock() < request.quantity()) {
             throw new ValidationException(
                 "Insufficient stock for \"" + merch.getName() + "\". Available: " + merch.getStock()
             );
@@ -202,6 +202,9 @@ public class CartService {
         List<UUID> merchIds = cartItems.stream().map(CartItem::getMerchId).toList();
         Map<UUID, MerchItem> merchMap = merchItemRepository.findAllById(merchIds)
             .stream().collect(Collectors.toMap(MerchItem::getId, Function.identity()));
+        // What is still on public sale; a cart line can outlive that (unpublished merch, suspended organization).
+        Set<UUID> publicMerchIds = merchItemRepository.findPublicByIds(merchIds)
+            .stream().map(MerchItem::getId).collect(Collectors.toSet());
         Map<UUID, List<String>> imageMap = merchImageRepository
             .findByMerchIdInOrderByPosition(merchIds)
             .stream()
@@ -215,6 +218,7 @@ public class CartService {
                 MerchItem merch = merchMap.get(item.getMerchId());
                 BigDecimal unitPrice = (merch != null && merch.getPrice() != null) ? merch.getPrice() : BigDecimal.ZERO;
                 BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
+                boolean available = merch != null && publicMerchIds.contains(merch.getId()) && merch.getStock() >= item.getQuantity();
 
                 return new CartItemResponse(
                     item.getId(),
@@ -224,12 +228,15 @@ public class CartService {
                         : null,
                     item.getQuantity(),
                     subtotal,
-                    item.getCreatedAt()
+                    item.getCreatedAt(),
+                    available
                 );
             })
             .toList();
 
+        // Only lines that can actually be bought count towards the total.
         BigDecimal totalAmount = itemResponses.stream()
+            .filter(CartItemResponse::available)
             .map(CartItemResponse::subtotal)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 

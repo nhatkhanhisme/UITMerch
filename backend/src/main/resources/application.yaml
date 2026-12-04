@@ -18,6 +18,9 @@ app:
     shared: ${APP_RATE_LIMIT_SHARED:true}
   auth:
     cookie-secure: ${APP_AUTH_COOKIE_SECURE:true}
+  bootstrap:
+    # Promotes this verified account to ADMIN at startup, only while no active administrator exists. Remove after first use.
+    admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
   # JWT Configuration
   # NFR01: JWT access tokens utilized for session management
   jwt:
@@ -63,9 +66,11 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       # A hung Redis must cost a request milliseconds, not the 60 s Lettuce default. The caches degrade to a miss
-      # (LenientCacheErrorHandler), so these are the longest a cache lookup can delay a request.
+      # (LenientCacheErrorHandler). A command waits at most `timeout`; opening a connection at most `connect-timeout`.
       timeout: ${REDIS_TIMEOUT:500ms}
-      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1s}
+      # 2 s: production logs showed the first connection after a restart timing out at 1 s (cold network path to
+      # Redis). Requests still succeeded through the cache error handler, but the first lookup was wasted.
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:2s}
     web:
       pageable:
         max-page-size: 200

@@ -2,6 +2,7 @@ import axios from "axios";
 import { apiClient, authPost } from "./client";
 import { withRefreshLock } from "../lib/refreshLock";
 import type { AuthSession, UserRole } from "../types/auth";
+import { PASSWORD_POLICY_MESSAGE } from "../lib/passwordPolicy";
 
 export type ApiResponse<T> = {
   success: boolean;
@@ -125,6 +126,8 @@ const BACKEND_MESSAGE_MAP: Array<[string, string]> = [
   ["already in your cart", "Sản phẩm đã có trong giỏ hàng. Bạn có thể thay đổi số lượng ngay trong giỏ."],
   ["insufficient stock", "Số lượng tồn kho không đủ. Vui lòng chọn số lượng ít hơn."],
   ["out of stock", "Sản phẩm đã hết hàng."],
+  // Cart/wishlist/detail 404s for hidden merch: say what happened instead of the generic "not found".
+  ["merch item not found", "Sản phẩm không còn được bán."],
   ["not found", "Không tìm thấy thông tin yêu cầu. Vui lòng thử lại."],
   ["unauthorized", "Bạn cần đăng nhập để thực hiện thao tác này."],
   ["forbidden", "Bạn không có quyền thực hiện thao tác này."],
@@ -133,6 +136,9 @@ const BACKEND_MESSAGE_MAP: Array<[string, string]> = [
   ["otp expired", "Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới."],
   ["email already", "Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác."],
   ["not verified", "Email chưa được xác thực. Vui lòng kiểm tra hộp thư để lấy mã OTP."],
+  // These two must stay above the generic "password" entry, which would otherwise swallow them.
+  ["8-128 characters", PASSWORD_POLICY_MESSAGE],
+  ["validation failed", "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại các trường."],
   ["password", "Mật khẩu không đúng. Vui lòng kiểm tra lại."],
   ["network error", "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại."],
 ];
@@ -163,6 +169,12 @@ export function getApiErrorMessage(
   fallbackMessage = "Đã xảy ra lỗi. Vui lòng thử lại.",
 ) {
   if (axios.isAxiosError(error)) {
+    // A 400 "Validation failed" carries the real reason per field in `data` ({ field: message }): show the first one.
+    const fieldErrors: unknown = error.response?.data?.data;
+    if (error.response?.status === 400 && fieldErrors && typeof fieldErrors === "object" && !Array.isArray(fieldErrors)) {
+      const first = Object.values(fieldErrors).find((value): value is string => typeof value === "string" && value.trim().length > 0);
+      if (first) return translateBackendMessage(first.trim());
+    }
     const message = error.response?.data?.message;
     if (typeof message === "string" && message.trim().length > 0) {
       return translateBackendMessage(message.trim());

@@ -18,7 +18,13 @@ export type CustomerProfileUpdate = {
   avatarUrl?: string | null;
 };
 
-export type OrganizationStatus = "PENDING" | "ACTIVE" | "INACTIVE";
+export type OrganizationStatus =
+  | "PENDING"
+  | "ACTIVE"
+  | "INACTIVE" // legacy; retired by the backend in a later phase
+  | "REJECTED"
+  | "SUSPENDED"
+  | "ARCHIVED";
 
 export type OrganizerProfile = {
   id: string;
@@ -28,6 +34,9 @@ export type OrganizerProfile = {
   logoUrl?: string | null;
   coverUrl?: string | null;
   status: OrganizationStatus;
+  /** Why the organization is in this status; only returned to its owner and admins. */
+  statusReason?: string | null;
+  statusChangedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };

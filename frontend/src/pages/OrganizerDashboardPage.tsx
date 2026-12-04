@@ -48,6 +48,7 @@ import type {
   OrganizationResponse,
   PickupScheduleResponse,
 } from "../types/shared";
+import { organizationStatusLabel } from "../lib/organizationStatus";
 
 const currencyFormatter = new Intl.NumberFormat("vi-VN", {
   currency: "VND",
@@ -1715,7 +1716,7 @@ function ProfileTab({ org, onUpdated }: { org: OrganizationResponse; onUpdated: 
           <div>
             <p className="font-fredoka text-xl font-bold text-black-blue">{org.name}</p>
             <p className="text-xs text-ink/50">
-              {STATUS_LABELS[org.status] ?? org.status} · Tạo {formatDate(org.createdAt)}
+              {organizationStatusLabel(org.status)} · Tạo {formatDate(org.createdAt)}
             </p>
           </div>
         </div>
@@ -1884,7 +1885,7 @@ export function OrganizerDashboardPage() {
                       {orgs.map(org => (
                         <option key={org.id} value={org.id}>
                           {org.name}
-                          {org.status !== "ACTIVE" ? ` (${STATUS_LABELS[org.status] ?? org.status})` : ""}
+                          {org.status !== "ACTIVE" ? ` (${organizationStatusLabel(org.status)})` : ""}
                         </option>
                       ))}
                     </select>
@@ -1893,7 +1894,7 @@ export function OrganizerDashboardPage() {
                   )}
                   {selectedOrg && (
                     <span className="rounded-full bg-white/50 border border-white/60 px-2.5 py-0.5 text-xs font-semibold text-black-blue">
-                      {STATUS_LABELS[selectedOrg.status] ?? selectedOrg.status}
+                      {organizationStatusLabel(selectedOrg.status)}
                     </span>
                   )}
                 </div>

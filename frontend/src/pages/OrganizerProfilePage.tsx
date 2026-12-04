@@ -20,6 +20,7 @@ import {
   ProfileInfoRow,
   toOptionalValue,
 } from "./profileUtils";
+import { organizationStatusLabel } from "../lib/organizationStatus";
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 function CalendarIcon() {
@@ -350,7 +351,7 @@ export function OrganizerProfilePage() {
     ? organizerForm.coverUrl
     : (organizerProfile?.coverUrl ?? "");
 
-  const orgStatus = ({ ACTIVE: "Đang hoạt động", PENDING: "Chờ duyệt", INACTIVE: "Tạm ngừng" } as Record<string, string>)[organizerProfile?.status ?? ""] ?? "Chưa cập nhật";
+  const orgStatus = organizationStatusLabel(organizerProfile?.status);
   const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString("vi-VN") : "Chưa cập nhật";
   return (
     <main className="relative min-h-screen bg-canvas pb-16 pt-28 sm:pt-32 organizer-profile-page">
@@ -373,7 +374,9 @@ export function OrganizerProfilePage() {
                   <div className="min-w-0"><p className="order-eyebrow">Hồ sơ tổ chức</p><h1 className="mt-3 break-words text-2xl font-bold sm:text-3xl">{organizerProfile?.name ?? user.fullName}</h1></div>
                 </div>
                 <div className="mt-5 space-y-3 text-sm text-slate"><p className="flex items-center gap-2"><ShieldIcon />{orgStatus}</p><p className="flex items-center gap-2"><CalendarIcon />Tham gia từ {dateLabel(organizerProfile?.createdAt)}</p></div>
-                <nav className="profile-shortcuts" aria-label="Tiện ích tổ chức"><Link to={`/organizer?orgId=${organizerProfile?.id ?? ""}`}>Quản lý tổ chức</Link><Link to={`/organization/${organizerProfile?.id ?? ""}`}>Xem trang tổ chức</Link></nav>
+                <nav className="profile-shortcuts" aria-label="Tiện ích tổ chức"><Link to={`/organizer?orgId=${organizerProfile?.id ?? ""}`}>Quản lý tổ chức</Link>{organizerProfile?.status === "ACTIVE"
+                  ? <Link to={`/organization/${organizerProfile.id}`}>Xem trang tổ chức</Link>
+                  : <span className="text-sm text-slate" role="note">Trang công khai chưa mở · {orgStatus}</span>}</nav>
               </section>
               <section className="customer-profile-details">
                 <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="order-eyebrow">Thông tin tổ chức</p><h2 className="mt-2 text-2xl font-bold">{isEditing ? "Chỉnh sửa hồ sơ" : "Giới thiệu tổ chức"}</h2></div><Button disabled={isSaving || isUploadingMedia} variant="outline" type="button" onClick={handleLogout}>Đăng xuất</Button></div>

@@ -29,6 +29,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -55,6 +56,10 @@ import static org.mockito.Mockito.when;
 // RedisCacheConfig is @Profile("docker | production") and identical on both. "production" itself is refused by
 // ProductionSafetyRunListener when it sees the test signing key, so the test runs the "docker" profile.
 @ActiveProfiles("docker")
+// Close this context as soon as the class is done. Otherwise Spring's context cache keeps it (and its Lettuce
+// connection) alive after Testcontainers stops REDIS, and Lettuce logs "Cannot reconnect" WARNs for the rest of
+// the JVM, which other tests that capture the process output then pick up (ProfileStartupIntegrationTest).
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SuppressWarnings("unchecked")
 class RedisCacheTypesIntegrationTest {
     @Container static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
@@ -226,7 +231,7 @@ class RedisCacheTypesIntegrationTest {
         var lettuce = (org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory) connectionFactory;
         assertThat(lettuce.getClientConfiguration().getCommandTimeout()).isEqualTo(java.time.Duration.ofMillis(500));
         assertThat(lettuce.getClientConfiguration().getClientOptions().orElseThrow().getSocketOptions().getConnectTimeout())
-            .isEqualTo(java.time.Duration.ofSeconds(1));
+            .isEqualTo(java.time.Duration.ofSeconds(2));
     }
 
     @Test void aHungRedisDelaysAPublicReadByAboutASecondAndNeverFailsIt() {

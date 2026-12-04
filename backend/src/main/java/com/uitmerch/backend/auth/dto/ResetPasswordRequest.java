@@ -2,7 +2,7 @@ package com.uitmerch.backend.auth.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import com.uitmerch.backend.common.validation.StrongPassword;
 
 public record ResetPasswordRequest(
     @NotBlank(message = "Email is required")
@@ -13,6 +13,6 @@ public record ResetPasswordRequest(
     String otpCode,
 
     @NotBlank(message = "New password is required")
-    @Size(min = 8, max = 128, message = "Password must be at least 8 characters and include uppercase, lowercase, and a number")
+    @StrongPassword
     String newPassword
 ) {}

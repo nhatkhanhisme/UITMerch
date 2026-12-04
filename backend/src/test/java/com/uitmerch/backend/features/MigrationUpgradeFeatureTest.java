@@ -31,8 +31,12 @@ class MigrationUpgradeFeatureTest {
                 configuration.getPluginRegister().getExact(PostgreSQLConfigurationExtension.class)
                     .setTransactionalLock(false);
                 Flyway current=configuration.load();
-                assertThat(current.migrate().migrationsExecuted).isEqualTo(16); current.validate();
-                assertThat(current.info().current().getVersion().getVersion()).isEqualTo("50");
+                // Derived from the classpath so every new migration does not break this upgrade test.
+                int pending=current.info().pending().length;
+                String latest=current.info().all()[current.info().all().length-1].getVersion().getVersion();
+                assertThat(pending).isPositive();
+                assertThat(current.migrate().migrationsExecuted).isEqualTo(pending); current.validate();
+                assertThat(current.info().current().getVersion().getVersion()).isEqualTo(latest);
                 try(Connection db=DriverManager.getConnection(upgrade,"postgres","uitmerch_test_only");Statement sql=db.createStatement()) {
                     try(ResultSet rs=sql.executeQuery("SELECT SUM(stock) FROM merch_items")){rs.next();assertThat(rs.getLong(1)).isEqualTo(stock);}
                     try(ResultSet rs=sql.executeQuery("SELECT COUNT(*) FROM merch_items WHERE status='PUBLISHED' AND NOT publication_announced")){rs.next();assertThat(rs.getLong(1)).isZero();}
@@ -44,6 +48,10 @@ class MigrationUpgradeFeatureTest {
                     try(ResultSet rs=sql.executeQuery("SELECT COUNT(*) FROM pg_index WHERE NOT indisvalid")){rs.next();assertThat(rs.getLong(1)).isZero();}
                     try(ResultSet rs=sql.executeQuery("SELECT has_table_privilege('anon','orders','SELECT'), has_table_privilege('authenticated','users','SELECT')")){rs.next();assertThat(rs.getBoolean(1)).isFalse();assertThat(rs.getBoolean(2)).isFalse();}
                     try(ResultSet rs=sql.executeQuery("SELECT COUNT(*) FROM announcement_events")){rs.next();assertThat(rs.getLong(1)).isZero();}
+                    // V53/V54: lifecycle values, optimistic version, status columns and one baseline history row per organization.
+                    try(ResultSet rs=sql.executeQuery("SELECT string_agg(e::text, ',' ORDER BY e::text) FROM unnest(enum_range(NULL::organization_status)) e")){rs.next();assertThat(rs.getString(1)).isEqualTo("ACTIVE,ARCHIVED,INACTIVE,PENDING,REJECTED,SUSPENDED");}
+                    try(ResultSet rs=sql.executeQuery("SELECT COUNT(*) FROM organizations WHERE version <> 0 OR status_changed_at IS NULL OR status_reason IS NOT NULL")){rs.next();assertThat(rs.getLong(1)).isZero();}
+                    try(ResultSet rs=sql.executeQuery("SELECT (SELECT COUNT(*) FROM organizations), (SELECT COUNT(*) FROM organization_status_history WHERE reason='BASELINE' AND source='SYSTEM' AND from_status IS NULL AND actor_id IS NULL), (SELECT COUNT(*) FROM organizations o JOIN organization_status_history h ON h.org_id=o.id AND h.to_status=o.status AND h.created_at=o.status_changed_at)")){rs.next();assertThat(rs.getLong(1)).isPositive();assertThat(rs.getLong(2)).isEqualTo(rs.getLong(1));assertThat(rs.getLong(3)).isEqualTo(rs.getLong(1));}
                     try(ResultSet rs=sql.executeQuery("SELECT COUNT(*) FROM users WHERE password_hash = '$2a$10$bJMeGHBL0q8J4kceezsn7uR48Kcm45xd2UpNwzJzJkJCh2e7hJPqe' AND is_active")){rs.next();assertThat(rs.getLong(1)).isZero();}
                 }
             } finally {

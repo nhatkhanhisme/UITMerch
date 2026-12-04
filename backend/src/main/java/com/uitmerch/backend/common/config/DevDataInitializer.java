@@ -18,8 +18,11 @@ import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.order.entity.OrderItem;
 import com.uitmerch.backend.order.repository.OrderItemRepository;
 import com.uitmerch.backend.order.repository.OrderRepository;
+import com.uitmerch.backend.organization.entity.OrganizationStatusHistory;
+import com.uitmerch.backend.organization.entity.StatusChangeSource;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
+import com.uitmerch.backend.organization.repository.OrganizationStatusHistoryRepository;
 import com.uitmerch.backend.wishlist.entity.Wishlist;
 import com.uitmerch.backend.wishlist.entity.WishlistItem;
 import com.uitmerch.backend.wishlist.repository.WishlistItemRepository;
@@ -47,6 +50,7 @@ public class DevDataInitializer implements ApplicationRunner {
 
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
+    private final OrganizationStatusHistoryRepository organizationStatusHistoryRepository;
     private final MerchItemRepository merchItemRepository;
     private final EventRepository eventRepository;
     private final EventMerchRepository eventMerchRepository;
@@ -155,12 +159,14 @@ public class DevDataInitializer implements ApplicationRunner {
 
     private Organization saveOrg(UUID ownerId, String name, String description,
                                   OrganizationStatus status) {
-        return organizationRepository.save(Organization.builder()
+        Organization saved = organizationRepository.save(Organization.builder()
                 .ownerId(ownerId)
                 .name(name)
                 .description(description)
                 .status(status)
                 .build());
+        organizationStatusHistoryRepository.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.SYSTEM));
+        return saved;
     }
 
     private MerchItem saveMerch(UUID orgId, String name, String description,

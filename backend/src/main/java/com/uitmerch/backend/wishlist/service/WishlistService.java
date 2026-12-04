@@ -39,9 +39,10 @@ public class WishlistService {
         Wishlist wishlist = findOrCreate(userId);
         List<WishlistItem> items = wishlistItemRepository.findByWishlistId(wishlist.getId());
 
-        // Batch-fetch all referenced merch items and their images in two queries
+        // Batch-fetch all referenced merch items and their images in two queries. Only publicly visible merch is
+        // returned: a line whose merch was unpublished or whose organization left ACTIVE stays stored but is not shown.
         List<UUID> merchIds = items.stream().map(WishlistItem::getMerchId).toList();
-        Map<UUID, MerchItem> merchById = merchItemRepository.findAllById(merchIds)
+        Map<UUID, MerchItem> merchById = merchItemRepository.findPublicByIds(merchIds)
             .stream().collect(Collectors.toMap(MerchItem::getId, Function.identity()));
         Map<UUID, List<String>> imageMap = merchImageRepository
             .findByMerchIdInOrderByPosition(merchIds)
@@ -68,7 +69,8 @@ public class WishlistService {
 
     @Transactional
     public WishlistResponse addItem(UUID userId, UUID merchId) {
-        if (!merchItemRepository.existsById(merchId)) {
+        // Hidden merch (draft, archived, organization not ACTIVE) must be indistinguishable from a missing one.
+        if (merchItemRepository.findPublicByIds(List.of(merchId)).isEmpty()) {
             throw new ResourceNotFoundException("Merch item", merchId.toString());
         }
 

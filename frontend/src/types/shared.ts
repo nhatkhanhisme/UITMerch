@@ -108,6 +108,8 @@ export type OrganizationResponse = {
   logoUrl?: string;
   coverUrl?: string;
   status: string;
+  statusReason?: string | null;
+  statusChangedAt?: string | null;
   totalMerch?: number;
   followerCount?: number;
   createdAt?: string;
@@ -244,6 +246,8 @@ export type CartItemResponse = {
   quantity: number;
   subtotal: number;
   createdAt?: string;
+  /** False when the merch is no longer on public sale or the stock no longer covers the quantity. */
+  available?: boolean;
 };
 
 export type CartResponse = {
