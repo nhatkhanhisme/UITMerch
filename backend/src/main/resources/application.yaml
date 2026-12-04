@@ -65,6 +65,10 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      # A hung Redis must cost a request milliseconds, not the 60 s Lettuce default. The caches degrade to a miss
+      # (LenientCacheErrorHandler), so these are the longest a cache lookup can delay a request.
+      timeout: ${REDIS_TIMEOUT:500ms}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1s}
     web:
       pageable:
         max-page-size: 200

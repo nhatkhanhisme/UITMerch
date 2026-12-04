@@ -58,7 +58,6 @@ public class WishlistService {
                 item.getId(),
                 MerchResponse.from(
                     merchById.get(item.getMerchId()),
-                    null,
                     imageMap.getOrDefault(item.getMerchId(), List.of())
                 ),
                 item.getCreatedAt()

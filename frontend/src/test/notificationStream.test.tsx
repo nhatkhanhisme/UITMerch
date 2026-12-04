@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useNotificationStream, tokenExpiresAt } from "../hooks/useNotificationStream";
-const state = vi.hoisted(() => ({ token: "" }));
-vi.mock("../stores/authStore", () => ({ useAuthStore: Object.assign((select: (s: { accessToken: string }) => unknown) => select({ accessToken: state.token }), { getState: () => ({ accessToken: state.token }) }) }));
+const state = vi.hoisted(() => ({ token: "", clearSession: vi.fn() }));
+vi.mock("../stores/authStore", () => ({ useAuthStore: Object.assign((select: (s: { accessToken: string }) => unknown) => select({ accessToken: state.token }), { getState: () => ({ accessToken: state.token, clearSession: state.clearSession }) }) }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("../api/client", () => ({ refreshSession: refresh }));
 const encode = (exp: number) => `header.${btoa(JSON.stringify({ exp }))}.signature`;
@@ -18,6 +18,7 @@ beforeEach(() => {
   }));
   state.token = encode(Math.floor(Date.now() / 1000) + 3600);
   refresh.mockReset().mockResolvedValue({});
+  state.clearSession.mockReset();
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 it("parses expiry and treats malformed tokens as expired", () => {
@@ -60,4 +61,50 @@ it("reconnects after EOF and rejects oversized frames", async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(2000); }); expect(requests).toHaveLength(2);
   await act(async () => { requests[1].source.enqueue(new Uint8Array(262145)); });
   expect(requests[1].options.signal?.aborted).toBe(true); unmount();
+});
+
+const unauthorized = () => Promise.resolve({ ok: false, status: 401, body: null, headers: new Headers() });
+it("refreshes once after a 401, and stops signed out when the fresh token is refused too", async () => {
+  vi.stubGlobal("fetch", vi.fn(unauthorized));
+  const { rerender, unmount } = renderHook(() => useNotificationStream({ path: "/stream", enabled: true, onMessage: () => {} }));
+  await act(async () => {});
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(refresh).toHaveBeenCalledOnce();           // the first 401 is worth one refresh
+  expect(state.clearSession).not.toHaveBeenCalled();
+
+  state.token = encode(Math.floor(Date.now() / 1000) + 7200); rerender();   // the refresh rotated the token
+  await act(async () => {});
+  expect(fetch).toHaveBeenCalledTimes(2);           // reconnected with the new token, 401 again
+  expect(refresh).toHaveBeenCalledOnce();           // no second refresh
+  expect(state.clearSession).toHaveBeenCalledOnce();
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(120000); });
+  expect(fetch).toHaveBeenCalledTimes(2);           // and it does not retry on a timer either
+  expect(refresh).toHaveBeenCalledOnce();
+  unmount();
+});
+it("a successful connection resets the 401 allowance", async () => {
+  let first = true;
+  vi.stubGlobal("fetch", vi.fn((url: string, options: RequestInit) => {
+    if (first) { first = false; return unauthorized(); }
+    const body = new ReadableStream<Uint8Array>({ start() {} });
+    options.signal?.addEventListener("abort", () => {});
+    return Promise.resolve({ ok: true, status: 200, body, headers: new Headers({ "content-type": "text/event-stream" }) });
+  }));
+  const { rerender, unmount } = renderHook(() => useNotificationStream({ path: "/stream", enabled: true, onMessage: () => {} }));
+  await act(async () => {});
+  state.token = encode(Math.floor(Date.now() / 1000) + 7200); rerender();
+  await act(async () => {});
+  expect(state.clearSession).not.toHaveBeenCalled(); // 401 once, then connected: nobody is signed out
+  unmount();
+});
+it("an unavailable stream (503) retries with backoff and never refreshes", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: false, status: 503, body: null, headers: new Headers() })));
+  const { unmount } = renderHook(() => useNotificationStream({ path: "/stream", enabled: true, onMessage: () => {} }));
+  await act(async () => {});
+  await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+  expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(1);
+  expect(refresh).not.toHaveBeenCalled();
+  expect(state.clearSession).not.toHaveBeenCalled();
+  unmount();
 });
