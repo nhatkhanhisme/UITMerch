@@ -1,6 +1,24 @@
 # Trạng thái refactor organizer flow
 
-Cập nhật lần cuối: 2026-12-02. Kế hoạch đầy đủ: [`organizer-flow.md`](organizer-flow.md). Đọc cả hai file này trước khi làm việc trên refactor.
+Cập nhật lần cuối: 2026-12-04. Kế hoạch đầy đủ: [`organizer-flow.md`](organizer-flow.md). Đọc cả hai file này trước khi làm việc trên refactor.
+
+## Status as of 2026-12-04
+Written in English because it is repository content (see `CLAUDE.md`); the older sections below stay in Vietnamese.
+
+**Production**
+- The Redis cache hotfix (#71) is live on Render (deploy 2026-12-04T01:45Z) and Vercel. Public endpoints answer 200 and the cache is hit. Details: `docs/postmortems/2026-12-03-redis.md`.
+
+**Merged**
+- #71 into `main` (hotfix); #74 (CI checks on `dev`) and #70 (`.gitignore`) into `dev`.
+- #75 (merge of `main` into `dev`, merge commit), #69 (this file moved under `docs/refactor`) and #73 (English-only rule for GitHub content) into `dev`.
+
+**Still open**
+- #76: default `REDIS_CONNECT_TIMEOUT` raised to 2 s and the postmortem corrected with the confirmed production facts.
+- This documentation PR: the plan note from `af20e25` (`organizer-flow.md`, `users-by-id` stays in a local Caffeine cache) and this status update.
+- #67: release of P0 + P1a from `dev` to `main`. Do it after the PRs above are merged: update the branch, rerun CI, then follow the runbook in the PR description.
+- #63: the "Risks & rollback" section is being written by the maintainer.
+- Flaky test `ProfileStartupIntegrationTest` (HikariPool-N housekeeper; the application context may not close fully): to be investigated in a separate PR.
+- Closed without merging: #72, its content reached `dev` through #75.
 
 ## Release #67 (`dev` → `main`) = P0 + P1a (+ fix dependency #68)
 - Đi cùng nhau có chủ đích: P1a thuần additive (V53 chỉ `ADD VALUE` và chưa có code nào ghi giá trị mới; V54 chỉ thêm cột có default và bảng mới), nên rollback về `0273aeb` (đầu `main` trước release) vẫn chạy được trên schema mới.
