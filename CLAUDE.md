@@ -91,6 +91,8 @@ Format: `type(scope): short summary` — e.g. `feat(backend): add order cancella
 
 Schema changes require a new Flyway migration (`VN__description.sql`). Never edit existing migration files.
 
+**Never bypass git hooks.** Do not use `--no-verify`, `-n`, `core.hooksPath` (including `-c core.hooksPath=...`), `HUSKY=0`, or any other way to skip or disable a hook, on `git commit`, `git push`, `git merge`, `git rebase` or any other command. If a hook fails, fix the cause it reports, or stop and ask the maintainer. A failing hook is never a reason to skip it.
+
 ### GitHub content: language and format
 
 Everything that lives on GitHub is written in **English**. The working conversation with the maintainer may stay in Vietnamese; only the text that is published to the repository changes language. This rule does not apply to text the application shows to end users (the UI stays Vietnamese).
