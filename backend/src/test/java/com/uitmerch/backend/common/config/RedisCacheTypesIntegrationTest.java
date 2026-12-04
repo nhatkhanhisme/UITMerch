@@ -226,7 +226,7 @@ class RedisCacheTypesIntegrationTest {
         var lettuce = (org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory) connectionFactory;
         assertThat(lettuce.getClientConfiguration().getCommandTimeout()).isEqualTo(java.time.Duration.ofMillis(500));
         assertThat(lettuce.getClientConfiguration().getClientOptions().orElseThrow().getSocketOptions().getConnectTimeout())
-            .isEqualTo(java.time.Duration.ofSeconds(1));
+            .isEqualTo(java.time.Duration.ofSeconds(2));
     }
 
     @Test void aHungRedisDelaysAPublicReadByAboutASecondAndNeverFailsIt() {
