@@ -25,9 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named="UITMERCH_TEST_DATABASE_URL",matches="jdbc:postgresql:.*")
 class OrganizationManageResponseFeatureTest extends BackendFeatureTest {
     private Organization withReason(Organization org, OrganizationStatus status, String reason) {
-        Organization current = organizations.findById(org.getId()).orElseThrow();
-        current.changeStatus(status, reason, Instant.now(), null, StatusChangeSource.SYSTEM);
-        return organizations.saveAndFlush(current);
+        return withStatus(org, status, reason);
     }
 
     @Test void publicRoutesNeverCarryTheStatusReasonOrItsTimestamp() throws Exception {
@@ -67,9 +65,9 @@ class OrganizationManageResponseFeatureTest extends BackendFeatureTest {
 
     @Test void adminsSeeTheReasonInTheListAndAfterAStatusChange() throws Exception {
         Organization org = organization();
-        withReason(org, OrganizationStatus.INACTIVE, "Seen by admins");
+        withReason(org, OrganizationStatus.SUSPENDED, "Seen by admins");
         String admin = "Bearer " + token(user(UserRole.ADMIN));
-        mvc.perform(get("/api/v1/admin/organizations").param("status", "INACTIVE").param("size", "100").header("Authorization", admin))
+        mvc.perform(get("/api/v1/admin/organizations").param("status", "SUSPENDED").param("size", "100").header("Authorization", admin))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[?(@.id=='" + org.getId() + "')].statusReason", hasItem("Seen by admins")));
         mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", admin)

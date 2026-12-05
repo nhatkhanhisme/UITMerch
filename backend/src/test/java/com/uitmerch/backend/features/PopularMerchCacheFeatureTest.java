@@ -52,4 +52,14 @@ class PopularMerchCacheFeatureTest extends BackendFeatureTest {
         assertThat(caches.getCache("popular-merch").get("top10")).isNotNull();
         assertThat(organizations.findById(org.getId()).orElseThrow().getStatus()).isEqualTo(OrganizationStatus.ACTIVE);
     }
+
+    @Test void deletingMerchEvictsThePopularCache() throws Exception {
+        var org = organization();
+        var item = product(org, 5);
+        warm();
+
+        merchandise.deleteMerch(org.getOwnerId(), org.getId(), item.getId());
+
+        assertThat(caches.getCache("popular-merch").get("top10")).isNull();
+    }
 }

@@ -30,7 +30,7 @@ class AdminAndRegistrationCharacterizationFeatureTest extends BackendFeatureTest
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value(value));
     }
 
-    @Test void adminOrganizationStatusRequiresAdminAndLeavingActiveArchivesPublishedMerch() throws Exception {
+    @Test void adminOrganizationStatusRequiresAdminAndLeavingActiveNoLongerTouchesMerch() throws Exception {
         Organization org = organization();
         var item = product(org, 5);
         String body = json.writeValueAsString(Map.of("status", "INACTIVE"));
@@ -40,28 +40,23 @@ class AdminAndRegistrationCharacterizationFeatureTest extends BackendFeatureTest
         mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status")
             .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
 
-        setOrgStatus(admin(), org, "INACTIVE");
-        assertThat(merch.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(MerchItemStatus.ARCHIVED);
-        // Reactivating does not bring archived merch back (P1b removes the cascade; this documents the old behavior).
+        // The deprecated adapter maps ACTIVE -> INACTIVE to SUSPENDED; the cascade that archived merch is gone (P1b).
+        mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", admin())
+            .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+        assertThat(merch.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(MerchItemStatus.PUBLISHED);
         setOrgStatus(admin(), org, "ACTIVE");
-        assertThat(merch.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(MerchItemStatus.ARCHIVED);
+        assertThat(merch.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(MerchItemStatus.PUBLISHED);
     }
 
-    @Test void lifecycleValuesAddedInP1aCannotBeWrittenYet() throws Exception {
-        Organization org = organization();
-        for (String value : new String[]{"REJECTED", "SUSPENDED", "ARCHIVED"})
-            mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", admin())
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("status", value))))
-                .andExpect(status().isBadRequest());
-        assertThat(organizations.findById(org.getId()).orElseThrow().getStatus()).isEqualTo(OrganizationStatus.ACTIVE);
-    }
-
-    @Test void settingPendingToPendingStillArchivesPublishedMerchToday() throws Exception {
+    @Test void settingTheSameOrAnUnsupportedStatusThroughTheAdapterIsA409() throws Exception {
         Organization org = organization();
         withStatus(org, OrganizationStatus.PENDING);
-        var item = product(org, 5);
-        setOrgStatus(admin(), org, "PENDING"); // P1b: PENDING -> PENDING becomes a 409
-        assertThat(merch.findById(item.getId()).orElseThrow().getStatus()).isEqualTo(MerchItemStatus.ARCHIVED);
+        for (String value : new String[]{"PENDING", "REJECTED", "SUSPENDED", "ARCHIVED"})
+            mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", admin())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("status", value))))
+                .andExpect(status().isConflict());
+        assertThat(organizations.findById(org.getId()).orElseThrow().getStatus()).isEqualTo(OrganizationStatus.PENDING);
     }
 
     @Test void changingRoleTakesEffectImmediatelyAndBumpsAuthVersion() throws Exception {

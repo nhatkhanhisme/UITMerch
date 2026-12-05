@@ -52,12 +52,14 @@ class OrganizationStatusHistoryFeatureTest extends BackendFeatureTest {
         Organization org = organization();
 
         patchStatus(auth, org, "INACTIVE");
-        patchStatus(auth, org, "INACTIVE"); // no change, no row
+        mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", auth)
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("status", "INACTIVE"))))
+            .andExpect(status().isConflict()); // a refused change leaves no row
         patchStatus(auth, org, "ACTIVE");
 
         var rows = history.findByOrgIdOrderByCreatedAtAsc(org.getId());
         assertThat(rows).extracting(r -> r.getFromStatus() + "->" + r.getToStatus())
-            .containsExactly("ACTIVE->INACTIVE", "INACTIVE->ACTIVE");
+            .containsExactly("ACTIVE->SUSPENDED", "SUSPENDED->ACTIVE");
         assertThat(rows).allSatisfy(r -> {
             assertThat(r.getSource()).isEqualTo(StatusChangeSource.LEGACY_API);
             assertThat(r.getActorId()).isEqualTo(admin.getId());
@@ -75,18 +77,6 @@ class OrganizationStatusHistoryFeatureTest extends BackendFeatureTest {
         })).isInstanceOf(IllegalStateException.class);
         assertThat(organizations.findById(org.getId()).orElseThrow().getStatus()).isEqualTo(OrganizationStatus.ACTIVE);
         assertThat(history.findByOrgIdOrderByCreatedAtAsc(org.getId())).isEmpty();
-    }
-
-    @Test void changeStatusIsANoOpWhenTheStatusIsTheSameAndClearsTheReasonWhenActive() {
-        Organization org = organization();
-        Instant before = org.getStatusChangedAt();
-        assertThat(org.changeStatus(OrganizationStatus.ACTIVE, "ignored", Instant.now(), null, StatusChangeSource.SYSTEM)).isEmpty();
-        assertThat(org.getStatusChangedAt()).isEqualTo(before);
-        var suspended = org.changeStatus(OrganizationStatus.INACTIVE, "because", Instant.now(), null, StatusChangeSource.SYSTEM);
-        assertThat(suspended).isPresent();
-        assertThat(org.getStatusReason()).isEqualTo("because");
-        org.changeStatus(OrganizationStatus.ACTIVE, "because", Instant.now(), null, StatusChangeSource.SYSTEM);
-        assertThat(org.getStatusReason()).isNull();
     }
 
     @Test void twoWritersOfTheSameOrganizationCannotSilentlyOverwriteEachOther() {

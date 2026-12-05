@@ -68,12 +68,6 @@ public interface MerchItemRepository extends JpaRepository<MerchItem, UUID> {
     @Query("UPDATE MerchItem m SET m.stock = m.stock - :qty WHERE m.id = :id AND :qty > 0 AND m.stock >= :qty AND m.status = :#{T(com.uitmerch.backend.common.enums.MerchItemStatus).PUBLISHED} AND EXISTS (SELECT o.id FROM Organization o WHERE o.id = m.orgId AND o.status = :#{T(com.uitmerch.backend.common.enums.OrganizationStatus).ACTIVE})")
     int deductStock(@Param("id") UUID id, @Param("qty") int qty);
 
-    /**
-     * Archives all PUBLISHED merch for an org when the org is suspended/deactivated.
-     */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE MerchItem m SET m.status = :#{T(com.uitmerch.backend.common.enums.MerchItemStatus).ARCHIVED} WHERE m.orgId = :orgId AND m.status = :#{T(com.uitmerch.backend.common.enums.MerchItemStatus).PUBLISHED}")
-    int archivePublishedByOrgId(@Param("orgId") UUID orgId);
 
     /**
      * Restores stock after an order is cancelled.
