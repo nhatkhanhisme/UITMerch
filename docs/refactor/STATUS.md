@@ -24,8 +24,9 @@ Written in English because it is repository content (see `CLAUDE.md`); the older
 Updated 2026-12-05. Written in English (repository content). A new session can resume from this section.
 
 **Entry check**
+- CONFIRMED by the maintainer (2026-12-05): P1a live on production since 2026-12-04T04:19Z, Flyway V51 to V54 success, no ERROR logs since; the P1a FE is READY on Vercel production (commit 427cf32). The only entry item left is running the pre-check SQL right before the P1b release.
 - #67 (P0 + P1a) merged into `main` on 2026-12-04; hotfix #79 is in `main` and `dev` (#80).
-- Needs production data, to be run by the maintainer (read-only SQL in `docs/refactor/p1b/precheck.sql`, written during this work): `count(REJECTED|SUSPENDED|ARCHIVED) = 0`, number of `INACTIVE` organizations with/without orders or merch, P1a FE live.
+- Needs production data, to be run by the maintainer (read-only SQL in `backend/src/main/resources/db/runbooks/`: `p1b-precheck-summary.sql` returns one row, `p1b-precheck.sql` has the detail): `count(REJECTED|SUSPENDED|ARCHIVED) = 0`, number of `INACTIVE` organizations with/without orders or merch, P1a FE live.
 - Worktree cleanup: `UITMerch-hotfix` removed (branch fully contained in `origin/dev`). `UITMerch-ops-hardening` KEPT: branch `security/operations-hardening` is pushed but has 3 commits not merged (PR #63 is open).
 
 **Plan for this branch (one commit per module, tests first)**
@@ -50,7 +51,7 @@ state machine in the domain; admin action endpoints + `status-history`; deprecat
 - Owner edits stay allowed for every status except ARCHIVED (INACTIVE included, until V55 runs).
 
 **Open questions / for the maintainer**
-- Run `p1b-precheck.sql` on production (entry condition: no REJECTED/SUSPENDED/ARCHIVED rows; P1a FE live).
+- Run `p1b-precheck-summary.sql` on production right before the release (`must_be_zero` must be 0).
 - Admin FE still calls the deprecated PATCH; it works, but a UI for reject/suspend reasons and `status-history` is not part of this PR.
 - `UITMerch-ops-hardening` worktree kept: PR #63 is still open.
 

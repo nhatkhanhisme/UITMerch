@@ -66,6 +66,20 @@ class InactiveOrganizationMigrationFeatureTest {
                     assertThat(one(sql, "SELECT count(*) FROM organizations WHERE status IN ('REJECTED','SUSPENDED','ARCHIVED')")).isZero();
                 }
 
+                try (Connection db = DriverManager.getConnection(url, "postgres", PASSWORD); Statement sql = db.createStatement()) {
+                    // The one-row summary the maintainer runs in the Supabase editor, on the pre-V55 data.
+                    try (ResultSet rs = sql.executeQuery(script("db/runbooks/p1b-precheck-summary.sql"))) {
+                        assertThat(rs.next()).isTrue();
+                        assertThat(rs.getLong("latest_flyway_version")).isEqualTo(54);
+                        assertThat(rs.getLong("must_be_zero")).isZero();
+                        assertThat(rs.getLong("v55_to_suspended")).isEqualTo(2);
+                        assertThat(rs.getLong("v55_to_rejected")).isEqualTo(1);
+                        assertThat(rs.getLong("inactive_with_open_orders")).isZero();
+                        assertThat(rs.getString("status_overview")).contains("\"INACTIVE\": 3");
+                        assertThat(rs.next()).isFalse();
+                    }
+                }
+
                 var configuration = Flyway.configure().dataSource(url, "postgres", PASSWORD);
                 configuration.getPluginRegister().getExact(PostgreSQLConfigurationExtension.class).setTransactionalLock(false);
                 var current = configuration.load();
@@ -87,6 +101,9 @@ class InactiveOrganizationMigrationFeatureTest {
                     assertThat(one(sql, "SELECT count(*) FROM organization_status_history WHERE org_id IN ('" + withOrders + "','" + withMerch + "','" + withNothing
                         + "') AND source = 'MIGRATION' AND from_status = 'INACTIVE' AND actor_id IS NULL AND created_at = (SELECT status_changed_at FROM organizations o WHERE o.id = org_id)")).isEqualTo(3);
                     assertThat(one(sql, "SELECT count(*) FROM organization_status_history WHERE org_id = '" + activeOne + "' AND source = 'MIGRATION'")).isZero();
+                    // The post-deploy comparison from the runbook: one MIGRATION row per migrated organization.
+                    assertThat(one(sql, "SELECT count(*) FROM (SELECT org_id FROM organization_status_history WHERE source = 'MIGRATION' AND from_status = 'INACTIVE' GROUP BY org_id HAVING count(*) > 1) d")).isZero();
+                    assertThat(text(sql, "SELECT string_agg(to_status || '=' || n, ',' ORDER BY to_status) FROM (SELECT to_status::text AS to_status, count(*) AS n FROM organization_status_history WHERE source = 'MIGRATION' AND from_status = 'INACTIVE' GROUP BY to_status) t")).isEqualTo("REJECTED=1,SUSPENDED=2");
                     // Every organization still has exactly one latest history row that agrees with its status.
                     assertThat(one(sql, "SELECT count(*) FROM organizations o WHERE o.status <> (SELECT h.to_status FROM organization_status_history h WHERE h.org_id = o.id ORDER BY h.created_at DESC, h.id LIMIT 1)")).isZero();
 

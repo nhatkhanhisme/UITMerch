@@ -5,18 +5,23 @@ Release = merge of the P1b PR into `dev`, then `dev` into `main` (deploy on push
 SQL files live in `backend/src/main/resources/db/runbooks/` (they are not Flyway migrations).
 
 ## 1. Before the deploy
-1. Run `p1b-precheck.sql` on production (read only). Required: section 2 returns `must_be_zero = 0`; `latest_flyway_version >= 54`. Write down section 3 (how many `INACTIVE` organizations become `SUSPENDED` vs `REJECTED`) and section 4 (status overview).
+1. Run `p1b-precheck-summary.sql` on production (one read-only SELECT, one row; the Supabase SQL editor shows only the last statement). Required: `latest_flyway_version >= 54` and `must_be_zero = 0`. Write down `v55_to_suspended`, `v55_to_rejected` and `status_overview`. For the per-organization list run `p1b-precheck.sql` (sections 2 to 5).
 2. Look at 5a (INACTIVE organizations with open orders: they become `SUSPENDED` and keep handling them) and 5b (ACTIVE organizations whose owner is deactivated: they stay ACTIVE on purpose, V46 is not an admin action).
-3. Take a database dump (`pg_dump -Fc`), keep it outside the repository (never commit `*.dump`).
+3. Take the database dump with the local script of release #67 (`scripts/local/`, outside git), expecting Flyway 54 and writing `backend/uitmerch-before-release-p1b.dump` (ignored by git, never commit `*.dump`):
+   `PGHOST=<session-pooler-host> PGUSER=postgres.<project-ref> ./scripts/local/release-67-precheck-and-dump.sh 54 backend/uitmerch-before-release-p1b.dump`
+   The script refuses to run if Flyway is not at 54 or the file already exists, and verifies the dump.
 4. Confirm the P1a frontend is live (organization status labels).
 
 ## 2. Deploy
-Merge to `main`; wait for CI and the deploy job. Flyway runs V55 on startup. The startup log contains `V55: N INACTIVE organizations -> SUSPENDED, M -> REJECTED`; the two numbers must equal section 3 of the pre-check.
+Merge to `main`; wait for CI and the deploy job. Flyway runs V55 on startup. Production logs Flyway only from WARN, so the `RAISE NOTICE` line of V55 is not visible on Render: use the read-only query in the checklist below.
 
 ## 3. After the deploy (checklist)
 - [ ] `SELECT count(*) FROM organizations WHERE status = 'INACTIVE';` is `0`. If not, re-run the `UPDATE` of V55 (the migration file is idempotent; run its `DO` block as a script).
-- [ ] `SELECT status, count(*) FROM organizations GROUP BY 1;` matches the pre-check numbers (INACTIVE rows moved, nothing else changed).
-- [ ] `SELECT count(*) FROM organization_status_history WHERE source = 'MIGRATION' AND from_status = 'INACTIVE';` equals the number of migrated organizations.
+- [ ] Migrated counts equal the pre-check (`v55_to_suspended`, `v55_to_rejected`):
+  `SELECT to_status, count(*) FROM organization_status_history WHERE source = 'MIGRATION' AND from_status = 'INACTIVE' GROUP BY to_status;`
+- [ ] Every organization has exactly one MIGRATION row (must return 0 rows):
+  `SELECT org_id FROM organization_status_history WHERE source = 'MIGRATION' AND from_status = 'INACTIVE' GROUP BY org_id HAVING count(*) > 1;`
+- [ ] `SELECT status, count(*) FROM organizations GROUP BY 1;` matches the pre-check `status_overview` (INACTIVE rows moved, nothing else changed).
 - [ ] `GET /api/v1/public/organizations` no longer lists suspended or rejected organizations; an ACTIVE one still appears. `GET /api/v1/public/merch/popular` is 200.
 - [ ] As admin: approve a PENDING test organization, suspend it with a reason, reactivate it, then open `/status-history`: 3 rows, newest first.
 - [ ] As admin: `POST .../suspend` without a body returns 400; `POST .../approve` on an ACTIVE organization returns 409.
