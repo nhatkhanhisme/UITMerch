@@ -20,6 +20,27 @@ Written in English because it is repository content (see `CLAUDE.md`); the older
 - Flaky test `ProfileStartupIntegrationTest` (HikariPool-N housekeeper; the application context may not close fully): to be investigated in a separate PR.
 - Closed without merging: #72, its content reached `dev` through #75.
 
+## P1b in progress (branch `feature/organization-p1b-state-machine`, from `dev` 5dd7c28)
+Updated 2026-12-05. Written in English (repository content). A new session can resume from this section.
+
+**Entry check**
+- #67 (P0 + P1a) merged into `main` on 2026-12-04; hotfix #79 is in `main` and `dev` (#80).
+- Needs production data, to be run by the maintainer (read-only SQL in `docs/refactor/p1b/precheck.sql`, written during this work): `count(REJECTED|SUSPENDED|ARCHIVED) = 0`, number of `INACTIVE` organizations with/without orders or merch, P1a FE live.
+- Worktree cleanup: `UITMerch-hotfix` removed (branch fully contained in `origin/dev`). `UITMerch-ops-hardening` KEPT: branch `security/operations-hardening` is pushed but has 3 commits not merged (PR #63 is open).
+
+**Plan for this branch (one commit per module, tests first)**
+1. Domain state machine on `OrganizationStatus` / `Organization` (409 on a wrong transition, `INACTIVE` is legacy and frozen).
+2. Admin action endpoints (`approve|reject|suspend|reactivate|archive`), `status-history`, ARCHIVED guard, `popular-merch` evict.
+3. Deprecated `PATCH /status` becomes an adapter; the cascade that archived merch is removed.
+4. `POST /organizations/{id}/resubmit`; ARCHIVED blocks owner edits.
+5. Banning an owner suspends their ACTIVE organizations (same transaction, history, audit).
+6. V55 (idempotent) + tested on a production-like fixture; rollback script.
+7. Runbook + CLAUDE.md numbers.
+
+**Done:** nothing merged yet; see the commit log of the branch.
+**Decisions taken by the agent:** (kept below as they happen)
+**Open questions:** none yet.
+
 ## Release #67 (`dev` → `main`) = P0 + P1a (+ fix dependency #68)
 - Đi cùng nhau có chủ đích: P1a thuần additive (V53 chỉ `ADD VALUE` và chưa có code nào ghi giá trị mới; V54 chỉ thêm cột có default và bảng mới), nên rollback về `0273aeb` (đầu `main` trước release) vẫn chạy được trên schema mới.
 - Chờ: PR #68 (`fix/frontend-deps-security`) vá `cross-spawn` và `react-router` để job "Dependency and secret scans" của #67 qua. Sau khi #68 merge vào `dev`, cập nhật branch #67 để CI chạy lại.
