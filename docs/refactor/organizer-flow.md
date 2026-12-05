@@ -103,6 +103,18 @@ Nguyên tắc: "chưa ghi" chỉ áp cho giá trị enum mới; bảng history �
 - **Rollback**: (a) lỗi code → redeploy P1a; (b) hoàn dữ liệu → script runbook dựa trên history (chỉ đảo org còn đúng trạng thái migrate và không có history sau đó), hoặc restore snapshot nếu đã có thao tác admin mới. KHÔNG rollback xuống image trước P1a. Soạn và thử script đảo trên bản sao TRƯỚC khi deploy.
 
 **P2 – `organization_members` + `OrgAccess` + slug/tên chuẩn hóa + quota** (#5) — migration V56–V59
+> **P2 decisions confirmed by the maintainer on 2026-12-05 (they supersede the text below where they differ; written in English because they are new repository text).**
+> 1. P2 ships before any invitation exists (P5): production has OWNER rows only until then.
+> 2. Duplicate names: keep the older organization, rename the newer by hand. `approve`/`reactivate` that hit the unique name index answer 409. The production pre-check found no conflict (`name_conflicts_live = 0`).
+> 3. "CLB Đồ Họa", "clb do hoa" and "CLB  Đồ  Họa" are the same name (diacritics, case, whitespace ignored; `đ` = `d`).
+> 4. Slug is stored only; it is not used in public URLs yet.
+> 5. Quota: 5 organizations in `PENDING|ACTIVE|SUSPENDED` per owner, 1 `PENDING` per user, 5 creations per day per user; users already above are grandfathered. It applies to `resubmit` as well.
+> 6. Order notifications go to members with `ORDER_MANAGE`; the cancel email goes to the OWNER only.
+> 7. An order or pickup schedule of another organization answers 404 (today 400 in `createPickupSchedule`).
+> 8. The ban rule (P1b) keeps using `owner_id` in P2; it moves to "OWNER membership" in P5 together with transfer-ownership. In P2 a test keeps the invariant `organizations.owner_id` = the OWNER member of that organization.
+> 9. An ADMIN who is not a member gets 404 on organizer endpoints; admins use `/admin` endpoints only.
+>
+> Out of date after P1b and hotfix #79: the `CheckoutSecurityService:86` item (the owner check no longer exists; selling depends on `organizations.status` only). The split into PRs A, B1, B2, B3, C, D is in `STATUS.md` ("P2 preparation").
 - Cổng chính ở service: `OrgAccess.require(userId, orgId, permission)` trả `Organization`; không phải member → 404 ("Organization not found for this account."), member thiếu quyền → `ForbiddenException` 403 (không dùng `@PreAuthorize` vì sẽ biến 404 thành 403 và principal chỉ là email). `transfer-ownership` + quản lý member → P5. `owner_id` còn được đọc để ra quyết định ở 5 chỗ phải chuyển sang membership: `CheckoutSecurityService:86` (SQL join `users owner` → `EXISTS` OWNER member active+verified), `OrderService:763/771/786` (`notifyOrganizer`) và `:866` (email hủy đơn); `OrganizationResponse.ownerId` giữ nguyên (nghĩa created_by).
 - **V56**: native enum `organization_member_role ('OWNER','MANAGER')` + bảng `organization_members(id uuid PK DEFAULT gen_random_uuid(), org_id FK organizations, user_id FK users ON DELETE RESTRICT, role, created_at timestamptz DEFAULT now(), UNIQUE(org_id,user_id))`, index `(user_id)`; backfill OWNER từ `owner_id`. Entity dùng UUID thô.
 - **Java**: `OrganizationMemberRole` (OWNER, MANAGER) có `permissions()` trong code; `OrganizationPermission`: `CATALOG_WRITE`, `ORDER_MANAGE`, `ORG_SETTINGS`, `MEMBER_MANAGE`. OWNER = tất cả; MANAGER = `CATALOG_WRITE` + `ORDER_MANAGE`. Đọc catalog (merch/event/campaign list, analytics) = chỉ cần là member; order, pickup, order history = `ORDER_MANAGE`; tạo/sửa/xóa merch, event, campaign = `CATALOG_WRITE`; sửa org, upload logo/cover, resubmit = `ORG_SETTINGS` (upload `merch`/`events` = `CATALOG_WRITE`); `MEMBER_MANAGE` dành cho P5.
