@@ -77,7 +77,17 @@ public class Organization extends AuditableEntity {
         return new OrganizationStatusHistory(getId(), from, to, this.statusReason, source, actorId, now);
     }
 
+    /** Approve and reactivate both end in ACTIVE but start from different statuses, so the start is checked too. */
+    private void requireStatus(OrganizationStatus expected, String action) {
+        if (status != expected) {
+            throw new ConflictException(status == OrganizationStatus.INACTIVE
+                ? "Organization has a legacy status and cannot be changed."
+                : "Cannot " + action + " an organization that is " + status + ".");
+        }
+    }
+
     public OrganizationStatusHistory approve(UUID actorId, StatusChangeSource source, Instant now) {
+        requireStatus(OrganizationStatus.PENDING, "approve");
         return changeStatus(OrganizationStatus.ACTIVE, null, now, actorId, source);
     }
 
@@ -90,6 +100,7 @@ public class Organization extends AuditableEntity {
     }
 
     public OrganizationStatusHistory reactivate(UUID actorId, StatusChangeSource source, Instant now) {
+        requireStatus(OrganizationStatus.SUSPENDED, "reactivate");
         return changeStatus(OrganizationStatus.ACTIVE, null, now, actorId, source);
     }
 

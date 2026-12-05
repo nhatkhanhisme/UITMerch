@@ -5,7 +5,11 @@ import com.uitmerch.backend.organization.entity.Organization;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.UUID;
 
 public interface OrganizationRepository extends JpaRepository<Organization, UUID> {
@@ -17,4 +21,16 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     Optional<Organization> findByIdAndStatus(UUID id, OrganizationStatus status);
 
     Page<Organization> findByStatus(OrganizationStatus status, Pageable pageable);
+
+    /** Locks the row for the duration of a status change so two admins cannot both win the same transition. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Organization o WHERE o.id = :id")
+    Optional<Organization> findLockedById(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Organization o WHERE o.id = :id AND o.ownerId = :ownerId")
+    Optional<Organization> findLockedByIdAndOwnerId(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
+
+    @Query("SELECT o.id FROM Organization o WHERE o.ownerId = :ownerId AND o.status = :status ORDER BY o.id")
+    java.util.List<UUID> findIdsByOwnerIdAndStatus(@Param("ownerId") UUID ownerId, @Param("status") OrganizationStatus status);
 }

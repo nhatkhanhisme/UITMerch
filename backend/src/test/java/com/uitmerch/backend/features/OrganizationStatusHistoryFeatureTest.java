@@ -52,12 +52,14 @@ class OrganizationStatusHistoryFeatureTest extends BackendFeatureTest {
         Organization org = organization();
 
         patchStatus(auth, org, "INACTIVE");
-        patchStatus(auth, org, "INACTIVE"); // no change, no row
+        mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", auth)
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("status", "INACTIVE"))))
+            .andExpect(status().isConflict()); // a refused change leaves no row
         patchStatus(auth, org, "ACTIVE");
 
         var rows = history.findByOrgIdOrderByCreatedAtAsc(org.getId());
         assertThat(rows).extracting(r -> r.getFromStatus() + "->" + r.getToStatus())
-            .containsExactly("ACTIVE->INACTIVE", "INACTIVE->ACTIVE");
+            .containsExactly("ACTIVE->SUSPENDED", "SUSPENDED->ACTIVE");
         assertThat(rows).allSatisfy(r -> {
             assertThat(r.getSource()).isEqualTo(StatusChangeSource.LEGACY_API);
             assertThat(r.getActorId()).isEqualTo(admin.getId());

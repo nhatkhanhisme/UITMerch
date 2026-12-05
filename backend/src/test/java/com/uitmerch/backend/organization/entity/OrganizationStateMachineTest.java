@@ -81,6 +81,11 @@ class OrganizationStateMachineTest {
         });
     }
 
+    @Test void approveAndReactivateEachStartFromOneStatusOnly() {
+        assertThatThrownBy(() -> in(SUSPENDED).approve(null, StatusChangeSource.API, Instant.now())).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> in(PENDING).reactivate(null, StatusChangeSource.API, Instant.now())).isInstanceOf(ConflictException.class);
+    }
+
     @Test void legacyInactiveIsFrozenWithAMessageThatSaysSo() {
         assertThatThrownBy(() -> in(INACTIVE).approve(null, StatusChangeSource.API, Instant.now()))
             .isInstanceOf(ConflictException.class).hasMessageContaining("legacy");

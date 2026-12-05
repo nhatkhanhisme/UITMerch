@@ -30,6 +30,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 
     Page<Order> findByOrgId(UUID orgId, Pageable pageable);
 
+    /** True when the organization still has an order in one of {@code statuses} (used to block archiving). */
+    boolean existsByOrgIdAndStatusIn(UUID orgId, java.util.Collection<OrderStatus> statuses);
+
     Page<Order> findByOrgIdAndStatus(UUID orgId, OrderStatus status, Pageable pageable);
 
     Page<Order> findByStatus(OrderStatus status, Pageable pageable);
