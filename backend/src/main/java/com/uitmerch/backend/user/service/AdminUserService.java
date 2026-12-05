@@ -10,6 +10,7 @@ import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.common.security.UserCacheService;
+import com.uitmerch.backend.organization.service.AdminOrgService;
 import com.uitmerch.backend.user.dto.UserSummaryResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ public class AdminUserService {
     private final UserRepository userRepository;
     private final UserCacheService userCacheService;
     private final AdminAuditService audit;
+    private final AdminOrgService adminOrgService;
 
     public Page<UserSummaryResponse> listUsers(String roleFilter, Pageable pageable) {
         if (roleFilter != null) {
@@ -78,6 +80,12 @@ public class AdminUserService {
             user.setAuthVersion(user.getAuthVersion() + 1);
             audit.record(actorId, active ? AdminAuditAction.USER_ACTIVATED : AdminAuditAction.USER_DEACTIVATED, "USER", userId,
                     Map.of("active", user.isActive()), Map.of("active", active));
+            // A banned owner's shops must not keep selling: suspend them now, in this transaction (reversible by an admin).
+            if (!active) {
+                String who = user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail();
+                int suspended = adminOrgService.suspendOrganizationsOfDeactivatedOwner(actorId, userId, who);
+                if (suspended > 0) log.info("Suspended {} organizations of deactivated owner {}", suspended, userId);
+            }
         }
         user.setActive(active);
         log.info("User {} {} by admin {}", userId, active ? "activated" : "deactivated", actorId);

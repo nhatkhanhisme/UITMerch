@@ -1,6 +1,8 @@
 package com.uitmerch.backend.organization.service;
 
+import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
+import org.springframework.cache.annotation.CacheEvict;
 import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.following.repository.FollowRepository;
@@ -20,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,10 +58,25 @@ public class OrganizationService {
         return page.map(org -> OrganizationManageResponse.from(org, counts.getOrDefault(org.getId(), 0L), followers.getOrDefault(org.getId(), 0L)));
     }
 
+    /** A rejected organization goes back to the review queue. Only its owner can do it. */
+    @CacheEvict(value = "popular-merch", allEntries = true)
+    @Transactional
+    public OrganizationManageResponse resubmit(UUID ownerId, UUID orgId) {
+        Organization org = organizationRepository.findLockedByIdAndOwnerId(orgId, ownerId)
+            .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
+        statusHistory.save(org.resubmit(ownerId, StatusChangeSource.API, Instant.now()));
+        Organization saved = organizationRepository.save(org);
+        return OrganizationManageResponse.from(saved, countPublishedMerch(saved.getId()),
+            batchCountFollowers(List.of(saved.getId())).getOrDefault(saved.getId(), 0L));
+    }
+
     @Transactional
     public OrganizationManageResponse updateOrganization(UUID ownerId, UUID orgId, UpdateOrganizationRequest request) {
         Organization org = organizationRepository.findByIdAndOwnerId(orgId, ownerId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
+        if (org.getStatus() == OrganizationStatus.ARCHIVED) {
+            throw new ConflictException("An archived organization cannot be edited.");
+        }
 
         if (request.name() != null && !request.name().isBlank()) {
             org.setName(request.name());

@@ -155,6 +155,7 @@ public class MerchService {
         return MerchResponse.from(saved, category, images);
     }
 
+    @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public void deleteMerch(UUID ownerId, UUID orgId, UUID merchId) {
         Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);

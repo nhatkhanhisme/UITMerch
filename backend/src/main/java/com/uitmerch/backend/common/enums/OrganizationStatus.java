@@ -3,7 +3,14 @@ package com.uitmerch.backend.common.enums;
 /**
  * Organization lifecycle. Only ACTIVE organizations are visible to the public and may sell; every other value
  * hides the organization, so code that compares against ACTIVE needs no change when values are added.
- * The transition rules arrive with the state machine (P1b).
+ *
+ * <pre>
+ * PENDING   -> ACTIVE | REJECTED
+ * REJECTED  -> PENDING (owner resubmits) | ARCHIVED
+ * ACTIVE    -> SUSPENDED
+ * SUSPENDED -> ACTIVE | ARCHIVED
+ * ARCHIVED, INACTIVE -> nothing
+ * </pre>
  */
 public enum OrganizationStatus {
     PENDING,      // Submitted, awaiting admin review
@@ -13,5 +20,16 @@ public enum OrganizationStatus {
     INACTIVE,
     REJECTED,     // Application declined; the owner may fix it and resubmit
     SUSPENDED,    // Taken off sale by an admin; orders in flight are still handled
-    ARCHIVED      // Terminal
+    ARCHIVED;     // Terminal
+
+    /** Whether the state machine allows moving from this status to {@code to}. */
+    public boolean canMoveTo(OrganizationStatus to) {
+        return switch (this) {
+            case PENDING -> to == ACTIVE || to == REJECTED;
+            case REJECTED -> to == PENDING || to == ARCHIVED;
+            case ACTIVE -> to == SUSPENDED;
+            case SUSPENDED -> to == ACTIVE || to == ARCHIVED;
+            case ARCHIVED, INACTIVE -> false;
+        };
+    }
 }

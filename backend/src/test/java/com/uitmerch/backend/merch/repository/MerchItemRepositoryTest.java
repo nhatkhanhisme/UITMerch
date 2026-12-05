@@ -143,20 +143,4 @@ class MerchItemRepositoryTest {
 
         assertThat(merchItemRepository.findById(item.getId()).get().getStock()).isEqualTo(7);
     }
-
-    // ── archivePublishedByOrgId ──────────────────────────────────────────
-
-    @Test
-    void archivePublishedByOrgId_archivesOnlyPublishedItems() {
-        MerchItem published = savedMerch(1, MerchItemStatus.PUBLISHED);
-        MerchItem draft     = savedMerch(1, MerchItemStatus.DRAFT);
-        MerchItem archived  = savedMerch(1, MerchItemStatus.ARCHIVED);
-
-        int count = merchItemRepository.archivePublishedByOrgId(orgId);
-
-        assertThat(count).isEqualTo(1);
-        assertThat(merchItemRepository.findById(published.getId()).get().getStatus()).isEqualTo(MerchItemStatus.ARCHIVED);
-        assertThat(merchItemRepository.findById(draft.getId()).get().getStatus()).isEqualTo(MerchItemStatus.DRAFT);
-        assertThat(merchItemRepository.findById(archived.getId()).get().getStatus()).isEqualTo(MerchItemStatus.ARCHIVED);
-    }
 }
