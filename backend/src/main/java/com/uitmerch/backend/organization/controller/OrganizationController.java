@@ -95,4 +95,22 @@ public class OrganizationController {
         return ResponseEntity
                 .ok(BaseResponse.success("Organization updated.", response));
     }
+
+    @PostMapping("/{id}/resubmit")
+    @PreAuthorize("hasRole('ORGANIZER')")
+    @Operation(summary = "Resubmit a rejected organization", description = "REJECTED to PENDING, after the owner has fixed what the reviewer asked for.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Organization resubmitted"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid JWT"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — ORGANIZER role required"),
+            @ApiResponse(responseCode = "404", description = "Organization not found for this user"),
+            @ApiResponse(responseCode = "409", description = "The organization is not rejected"),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error")
+    })
+    public ResponseEntity<BaseResponse<OrganizationManageResponse>> resubmit(
+            @PathVariable UUID id,
+            @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
+        return ResponseEntity.ok(BaseResponse.success("Organization resubmitted.",
+                organizationService.resubmit(UUID.fromString(userId), id)));
+    }
 }
