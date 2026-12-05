@@ -62,8 +62,7 @@ public class AdminOrgService {
         Organization org = organizationRepository.findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
         // The row and its history entry commit (or roll back) together.
-        org.changeStatus(newStatus, null, Instant.now(), actorId, StatusChangeSource.LEGACY_API)
-            .ifPresent(statusHistory::save);
+        statusHistory.save(org.changeStatus(newStatus, null, Instant.now(), actorId, StatusChangeSource.LEGACY_API));
         Organization saved = organizationRepository.save(org);
 
         // When an org loses ACTIVE status, its published merch must be taken off sale

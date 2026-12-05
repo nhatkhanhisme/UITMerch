@@ -65,12 +65,13 @@ abstract class BackendFeatureTest {
         return organizations.save(Organization.builder().ownerId(owner.getId()).name("Feature " + UUID.randomUUID())
             .status(OrganizationStatus.ACTIVE).build());
     }
-    /** Moves an organization to {@code status} directly (no history row), the way fixtures need. */
-    Organization withStatus(Organization org, OrganizationStatus status) {
-        // Reload first: the caller's copy is detached and its @Version goes stale after every save.
-        Organization current = organizations.findById(org.getId()).orElseThrow();
-        current.changeStatus(status, null, java.time.Instant.now(), null, com.uitmerch.backend.organization.entity.StatusChangeSource.SYSTEM);
-        return organizations.saveAndFlush(current);
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    /** Moves an organization to {@code status} directly: no state machine, no history row, the way fixtures need. */
+    Organization withStatus(Organization org, OrganizationStatus status) { return withStatus(org, status, null); }
+    Organization withStatus(Organization org, OrganizationStatus status, String reason) {
+        jdbc.update("UPDATE organizations SET status = ?::organization_status, status_reason = ?, status_changed_at = now(), version = version + 1 WHERE id = ?",
+            status.name(), reason, org.getId());
+        return organizations.findById(org.getId()).orElseThrow();
     }
     MerchItem product(Organization org, int stock) {
         return merch.save(MerchItem.builder().orgId(org.getId()).name("Product " + UUID.randomUUID())

@@ -2,13 +2,13 @@ package com.uitmerch.backend.organization.entity;
 
 import com.uitmerch.backend.common.entity.AuditableEntity;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.common.exception.ConflictException;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 @Entity
@@ -59,16 +59,45 @@ public class Organization extends AuditableEntity {
     private Instant statusChangedAt = Instant.now();
 
     /**
-     * Moves the organization to {@code to}. Returns the history row to persist in the SAME transaction, or empty
-     * when the status does not change (nothing is touched then). The transition rules are added in P1b.
+     * Moves the organization to {@code to} and returns the history row to persist in the SAME transaction.
+     * A pair the state machine does not allow (including "to the status it already has") is a 409 and touches
+     * nothing. The reason is kept only for statuses that need an explanation (not ACTIVE, not PENDING).
      */
-    public Optional<OrganizationStatusHistory> changeStatus(OrganizationStatus to, String reason, Instant now,
-                                                            UUID actorId, StatusChangeSource source) {
-        if (to == status) return Optional.empty();
+    public OrganizationStatusHistory changeStatus(OrganizationStatus to, String reason, Instant now,
+                                                  UUID actorId, StatusChangeSource source) {
+        if (!status.canMoveTo(to)) {
+            throw new ConflictException(status == OrganizationStatus.INACTIVE
+                ? "Organization has a legacy status and cannot be changed."
+                : "Cannot move an organization from " + status + " to " + to + ".");
+        }
         OrganizationStatus from = status;
         this.status = to;
-        this.statusReason = to == OrganizationStatus.ACTIVE ? null : reason;
+        this.statusReason = to == OrganizationStatus.ACTIVE || to == OrganizationStatus.PENDING ? null : reason;
         this.statusChangedAt = now;
-        return Optional.of(new OrganizationStatusHistory(getId(), from, to, this.statusReason, source, actorId, now));
+        return new OrganizationStatusHistory(getId(), from, to, this.statusReason, source, actorId, now);
+    }
+
+    public OrganizationStatusHistory approve(UUID actorId, StatusChangeSource source, Instant now) {
+        return changeStatus(OrganizationStatus.ACTIVE, null, now, actorId, source);
+    }
+
+    public OrganizationStatusHistory reject(String reason, UUID actorId, StatusChangeSource source, Instant now) {
+        return changeStatus(OrganizationStatus.REJECTED, reason, now, actorId, source);
+    }
+
+    public OrganizationStatusHistory suspend(String reason, UUID actorId, StatusChangeSource source, Instant now) {
+        return changeStatus(OrganizationStatus.SUSPENDED, reason, now, actorId, source);
+    }
+
+    public OrganizationStatusHistory reactivate(UUID actorId, StatusChangeSource source, Instant now) {
+        return changeStatus(OrganizationStatus.ACTIVE, null, now, actorId, source);
+    }
+
+    public OrganizationStatusHistory resubmit(UUID actorId, StatusChangeSource source, Instant now) {
+        return changeStatus(OrganizationStatus.PENDING, null, now, actorId, source);
+    }
+
+    public OrganizationStatusHistory archive(String reason, UUID actorId, StatusChangeSource source, Instant now) {
+        return changeStatus(OrganizationStatus.ARCHIVED, reason, now, actorId, source);
     }
 }

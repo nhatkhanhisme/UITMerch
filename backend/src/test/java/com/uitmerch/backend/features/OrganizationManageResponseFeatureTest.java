@@ -25,9 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named="UITMERCH_TEST_DATABASE_URL",matches="jdbc:postgresql:.*")
 class OrganizationManageResponseFeatureTest extends BackendFeatureTest {
     private Organization withReason(Organization org, OrganizationStatus status, String reason) {
-        Organization current = organizations.findById(org.getId()).orElseThrow();
-        current.changeStatus(status, reason, Instant.now(), null, StatusChangeSource.SYSTEM);
-        return organizations.saveAndFlush(current);
+        return withStatus(org, status, reason);
     }
 
     @Test void publicRoutesNeverCarryTheStatusReasonOrItsTimestamp() throws Exception {

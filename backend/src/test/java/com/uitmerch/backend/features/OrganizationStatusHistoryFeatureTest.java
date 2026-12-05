@@ -77,18 +77,6 @@ class OrganizationStatusHistoryFeatureTest extends BackendFeatureTest {
         assertThat(history.findByOrgIdOrderByCreatedAtAsc(org.getId())).isEmpty();
     }
 
-    @Test void changeStatusIsANoOpWhenTheStatusIsTheSameAndClearsTheReasonWhenActive() {
-        Organization org = organization();
-        Instant before = org.getStatusChangedAt();
-        assertThat(org.changeStatus(OrganizationStatus.ACTIVE, "ignored", Instant.now(), null, StatusChangeSource.SYSTEM)).isEmpty();
-        assertThat(org.getStatusChangedAt()).isEqualTo(before);
-        var suspended = org.changeStatus(OrganizationStatus.INACTIVE, "because", Instant.now(), null, StatusChangeSource.SYSTEM);
-        assertThat(suspended).isPresent();
-        assertThat(org.getStatusReason()).isEqualTo("because");
-        org.changeStatus(OrganizationStatus.ACTIVE, "because", Instant.now(), null, StatusChangeSource.SYSTEM);
-        assertThat(org.getStatusReason()).isNull();
-    }
-
     @Test void twoWritersOfTheSameOrganizationCannotSilentlyOverwriteEachOther() {
         Organization org = organization();
         Organization firstCopy = organizations.findById(org.getId()).orElseThrow();
