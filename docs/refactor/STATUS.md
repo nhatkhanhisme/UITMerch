@@ -116,7 +116,7 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 **Rule for PR C:** its runbook must require running `p2-precheck-summary.sql` again right before the release (`name_conflicts_live` must be 0).
 
 ### 5. Progress
-- PR A (`feature/organization-p2a-members`): in progress. Next PRs (B1 and later) start only after the maintainer confirms A is on production.
+- PR A (`feature/organization-p2a-members`): code done and tested; PR open into `dev`, runbook `p2a-runbook.md`. Next PRs (B1 and later) start only after the maintainer confirms A is on production.
 
 ## Release #67 (`dev` → `main`) = P0 + P1a (+ fix dependency #68)
 - Đi cùng nhau có chủ đích: P1a thuần additive (V53 chỉ `ADD VALUE` và chưa có code nào ghi giá trị mới; V54 chỉ thêm cột có default và bảng mới), nên rollback về `0273aeb` (đầu `main` trước release) vẫn chạy được trên schema mới.
