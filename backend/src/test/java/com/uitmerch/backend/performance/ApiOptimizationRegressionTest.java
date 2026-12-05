@@ -91,6 +91,7 @@ class ApiOptimizationRegressionTest {
         User customer = user(UserRole.CUSTOMER), owner = user(UserRole.ORGANIZER);
         UUID orgId = UUID.randomUUID(), scheduleId = UUID.randomUUID(), merchId = UUID.randomUUID();
         jdbc.update("INSERT INTO organizations(id,owner_id,name,status) VALUES (?,?,'Optimization','ACTIVE')", orgId, owner.getId());
+        jdbc.update("INSERT INTO organization_members(org_id,user_id,role) VALUES (?,?,'OWNER')", orgId, owner.getId());
         jdbc.update("INSERT INTO pickup_schedules(id,org_id,pickup_date,pickup_time_slot,location) VALUES (?,?,CURRENT_DATE,'09:00-10:00','UIT')", scheduleId, orgId);
         jdbc.update("INSERT INTO merch_items(id,org_id,name,price,stock,status) VALUES (?,?,'Current product name',77000,1000,'PUBLISHED')", merchId, orgId);
         jdbc.update("INSERT INTO orders(id,user_id,org_id,pickup_schedule_id,total_amount,status) SELECT gen_random_uuid(),?,?,?,12000,'READY' FROM generate_series(1,?)", customer.getId(), orgId, scheduleId, count);

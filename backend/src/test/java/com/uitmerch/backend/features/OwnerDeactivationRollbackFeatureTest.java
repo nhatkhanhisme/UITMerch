@@ -29,7 +29,7 @@ class OwnerDeactivationRollbackFeatureTest extends BackendFeatureTest {
         // The user-level audit entry succeeds (the mock ignores it); only the organization entry fails.
         String auth = "Bearer " + token(user(UserRole.ADMIN));
         var owner = user(UserRole.ORGANIZER);
-        Organization org = organizations.save(Organization.builder().ownerId(owner.getId()).name("Rollback " + java.util.UUID.randomUUID()).status(OrganizationStatus.ACTIVE).build());
+        Organization org = ownedOrganization(Organization.builder().ownerId(owner.getId()).name("Rollback " + java.util.UUID.randomUUID()).status(OrganizationStatus.ACTIVE).build());
 
         mvc.perform(patch("/api/v1/admin/users/" + owner.getId() + "/active").param("active", "false").header("Authorization", auth))
             .andExpect(status().is(500));

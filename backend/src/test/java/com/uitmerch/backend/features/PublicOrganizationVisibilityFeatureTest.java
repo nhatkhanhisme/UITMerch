@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PublicOrganizationVisibilityFeatureTest extends BackendFeatureTest {
     private Organization organization(OrganizationStatus status) {
         var owner = user(UserRole.ORGANIZER);
-        return organizations.save(Organization.builder().ownerId(owner.getId()).name("Visibility " + java.util.UUID.randomUUID())
+        return ownedOrganization(Organization.builder().ownerId(owner.getId()).name("Visibility " + java.util.UUID.randomUUID())
             .status(status).build());
     }
 
