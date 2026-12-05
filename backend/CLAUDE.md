@@ -131,6 +131,7 @@ Current limits: login 10/15 min · guest checkout 20/hr · register, resend-OTP 
 - `Organization` has `@Version`: a lost-update race surfaces as HTTP 409 (`GlobalExceptionHandler`). Keep load-modify-save inside one transaction; fixtures must reload an entity before changing it again.
 - `OrganizationResponse` is the PUBLIC shape and must never carry `statusReason`; owners and admins get `OrganizationManageResponse`.
 - Cart and wishlist only accept/return merch that `MerchItemRepository.findPublicByIds` returns (PUBLISHED and organization ACTIVE). A cart line that stops being public stays stored with `available=false` and is left out of the total.
+- Whether a shop can sell is decided by `organizations.status` alone, never by the owner's login account. `CheckoutSecurityService.availableProducts` uses `MerchItemRepository.findPublicByIds`, the same definition as the public catalog and the cart, so what is shown is what can be bought. V46 disables seed accounts that still carry the public seed password (`UIT@2025`); those accounts must stay unable to sign in while their organizations keep selling (`CheckoutSecurityFeatureTest` covers both). Do not add `users.is_active`/`is_verified` conditions to checkout; to stop a banned organizer's shop from selling, suspend the organization (planned for P1b, see `docs/refactor/organizer-flow.md`).
 
 ### Administrators
 
