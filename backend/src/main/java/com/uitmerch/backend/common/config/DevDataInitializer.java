@@ -18,9 +18,12 @@ import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.order.entity.OrderItem;
 import com.uitmerch.backend.order.repository.OrderItemRepository;
 import com.uitmerch.backend.order.repository.OrderRepository;
+import com.uitmerch.backend.organization.entity.OrganizationMember;
+import com.uitmerch.backend.organization.entity.OrganizationMemberRole;
 import com.uitmerch.backend.organization.entity.OrganizationStatusHistory;
 import com.uitmerch.backend.organization.entity.StatusChangeSource;
 import com.uitmerch.backend.organization.entity.Organization;
+import com.uitmerch.backend.organization.repository.OrganizationMemberRepository;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import com.uitmerch.backend.organization.repository.OrganizationStatusHistoryRepository;
 import com.uitmerch.backend.wishlist.entity.Wishlist;
@@ -51,6 +54,7 @@ public class DevDataInitializer implements ApplicationRunner {
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
     private final OrganizationStatusHistoryRepository organizationStatusHistoryRepository;
+    private final OrganizationMemberRepository organizationMemberRepository;
     private final MerchItemRepository merchItemRepository;
     private final EventRepository eventRepository;
     private final EventMerchRepository eventMerchRepository;
@@ -166,6 +170,7 @@ public class DevDataInitializer implements ApplicationRunner {
                 .status(status)
                 .build());
         organizationStatusHistoryRepository.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.SYSTEM));
+        organizationMemberRepository.save(new OrganizationMember(saved.getId(), ownerId, OrganizationMemberRole.OWNER));
         return saved;
     }
 

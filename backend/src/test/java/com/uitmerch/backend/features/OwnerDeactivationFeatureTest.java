@@ -25,7 +25,7 @@ class OwnerDeactivationFeatureTest extends BackendFeatureTest {
     @Autowired CacheManager caches;
 
     private Organization ownedBy(com.uitmerch.backend.auth.entity.User owner, OrganizationStatus status) {
-        var org = organizations.save(Organization.builder().ownerId(owner.getId()).name("Owned " + java.util.UUID.randomUUID()).status(OrganizationStatus.ACTIVE).build());
+        var org = ownedOrganization(Organization.builder().ownerId(owner.getId()).name("Owned " + java.util.UUID.randomUUID()).status(OrganizationStatus.ACTIVE).build());
         return status == OrganizationStatus.ACTIVE ? org : withStatus(org, status, status == OrganizationStatus.PENDING ? null : "r");
     }
 

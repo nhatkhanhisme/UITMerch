@@ -60,10 +60,18 @@ abstract class BackendFeatureTest {
         return users.save(User.builder().email(UUID.randomUUID() + "@uit.edu.vn").fullName("Feature User")
             .passwordHash(passwords.encode("Password1")).role(role).isVerified(true).build());
     }
+    @Autowired com.uitmerch.backend.organization.repository.OrganizationMemberRepository organizationMembers;
     Organization organization() {
         User owner = user(UserRole.ORGANIZER);
-        return organizations.save(Organization.builder().ownerId(owner.getId()).name("Feature " + UUID.randomUUID())
+        return ownedOrganization(Organization.builder().ownerId(owner.getId()).name("Feature " + UUID.randomUUID())
             .status(OrganizationStatus.ACTIVE).build());
+    }
+    /** Saves an organization the way the service does: together with its OWNER member (owner_id = the OWNER). */
+    Organization ownedOrganization(Organization org) {
+        Organization saved = organizations.save(org);
+        organizationMembers.save(new com.uitmerch.backend.organization.entity.OrganizationMember(saved.getId(), saved.getOwnerId(),
+            com.uitmerch.backend.organization.entity.OrganizationMemberRole.OWNER));
+        return saved;
     }
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     /** Moves an organization to {@code status} directly: no state machine, no history row, the way fixtures need. */
