@@ -65,9 +65,9 @@ class OrganizationManageResponseFeatureTest extends BackendFeatureTest {
 
     @Test void adminsSeeTheReasonInTheListAndAfterAStatusChange() throws Exception {
         Organization org = organization();
-        withReason(org, OrganizationStatus.INACTIVE, "Seen by admins");
+        withReason(org, OrganizationStatus.SUSPENDED, "Seen by admins");
         String admin = "Bearer " + token(user(UserRole.ADMIN));
-        mvc.perform(get("/api/v1/admin/organizations").param("status", "INACTIVE").param("size", "100").header("Authorization", admin))
+        mvc.perform(get("/api/v1/admin/organizations").param("status", "SUSPENDED").param("size", "100").header("Authorization", admin))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data[?(@.id=='" + org.getId() + "')].statusReason", hasItem("Seen by admins")));
         mvc.perform(patch("/api/v1/admin/organizations/" + org.getId() + "/status").header("Authorization", admin)

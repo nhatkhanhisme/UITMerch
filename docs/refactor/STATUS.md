@@ -37,9 +37,22 @@ Updated 2026-12-05. Written in English (repository content). A new session can r
 6. V55 (idempotent) + tested on a production-like fixture; rollback script.
 7. Runbook + CLAUDE.md numbers.
 
-**Done:** nothing merged yet; see the commit log of the branch.
-**Decisions taken by the agent:** (kept below as they happen)
-**Open questions:** none yet.
+**Done (branch commits, all green: backend 343 tests on PostgreSQL, frontend build + 110 tests):**
+state machine in the domain; admin action endpoints + `status-history`; deprecated PATCH adapter; cascade archive removed; resubmit + ARCHIVED blocks owner edits; banning an owner suspends their ACTIVE organizations; `deleteMerch` evicts `popular-merch`; V55 + pre-check and rollback SQL (`backend/src/main/resources/db/runbooks/`); runbook `docs/refactor/p1b-runbook.md`.
+
+**Decisions taken by the agent**
+- Any PATCH pair outside the four old ones (including targets `REJECTED`/`SUSPENDED`/`ARCHIVED`/`PENDING`) is a 409 (the P1a 400 for new values ended with P1a).
+- `approve` only from PENDING and `reactivate` only from SUSPENDED (both end in ACTIVE; the table alone would let each start from the other's status).
+- Reasons on reject/suspend/archive are trimmed; Vietnamese default reasons for the adapter and for the owner-ban suspension (names the owner's full name, falling back to email).
+- Owner-ban history row: source `SYSTEM`, actor = the admin who deactivated.
+- Test fixtures set organization status by SQL (`BackendFeatureTest.withStatus`) because they need states the machine forbids.
+- ARCHIVED guard failures are 409 (business rule), not 400.
+- Owner edits stay allowed for every status except ARCHIVED (INACTIVE included, until V55 runs).
+
+**Open questions / for the maintainer**
+- Run `p1b-precheck.sql` on production (entry condition: no REJECTED/SUSPENDED/ARCHIVED rows; P1a FE live).
+- Admin FE still calls the deprecated PATCH; it works, but a UI for reject/suspend reasons and `status-history` is not part of this PR.
+- `UITMerch-ops-hardening` worktree kept: PR #63 is still open.
 
 ## Release #67 (`dev` → `main`) = P0 + P1a (+ fix dependency #68)
 - Đi cùng nhau có chủ đích: P1a thuần additive (V53 chỉ `ADD VALUE` và chưa có code nào ghi giá trị mới; V54 chỉ thêm cột có default và bảng mới), nên rollback về `0273aeb` (đầu `main` trước release) vẫn chạy được trên schema mới.
@@ -63,4 +76,4 @@ Updated 2026-12-05. Written in English (repository content). A new session can r
 |---|---|
 | P0 hardening | Đã merge vào `dev`; nằm trong release #67 |
 | P1a schema trạng thái org | Đã merge vào `dev` (#66); nằm trong release #67 |
-| P1b state machine | Chưa bắt đầu: cần P0 + P1a chạy ổn trên production và FE P1a đã live |
+| P1b state machine | PR open into `dev` (branch `feature/organization-p1b-state-machine`); do not merge until the entry check above is confirmed |
