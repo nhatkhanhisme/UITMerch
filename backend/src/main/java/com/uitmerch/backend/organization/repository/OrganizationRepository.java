@@ -38,4 +38,8 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     @Query("SELECT new com.uitmerch.backend.organization.access.OrgMembership(o, m.role) FROM Organization o "
          + "JOIN OrganizationMember m ON m.orgId = o.id WHERE o.id = :orgId AND m.userId = :userId")
     Optional<com.uitmerch.backend.organization.access.OrgMembership> findMembership(@Param("userId") UUID userId, @Param("orgId") UUID orgId);
+
+    /** Every organization {@code userId} belongs to, in any role. */
+    @Query("SELECT o FROM Organization o JOIN OrganizationMember m ON m.orgId = o.id WHERE m.userId = :userId")
+    Page<Organization> findByMember(@Param("userId") UUID userId, Pageable pageable);
 }

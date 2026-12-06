@@ -60,13 +60,19 @@ public class OrganizationService {
         return OrganizationManageResponse.from(saved, 0L, 0L);
     }
 
+    /** The organizations the user belongs to (any role), each with the user's role. */
     @Transactional(readOnly = true)
-    public Page<OrganizationManageResponse> getOwnOrganizations(UUID ownerId, Pageable pageable) {
-        Page<Organization> page = organizationRepository.findByOwnerId(ownerId, pageable);
-        Map<UUID, Long> counts = batchCountPublishedMerch(page.getContent().stream().map(Organization::getId).toList());
-        Map<UUID, Long> followers = batchCountFollowers(page.getContent().stream().map(Organization::getId).toList());
-        return page.map(org -> OrganizationManageResponse.from(org, counts.getOrDefault(org.getId(), 0L), followers.getOrDefault(org.getId(), 0L)));
+    public Page<OrganizationManageResponse> getOwnOrganizations(UUID userId, Pageable pageable) {
+        Page<Organization> page = organizationRepository.findByMember(userId, pageable);
+        List<UUID> ids = page.getContent().stream().map(Organization::getId).toList();
+        Map<UUID, Long> counts = batchCountPublishedMerch(ids);
+        Map<UUID, Long> followers = batchCountFollowers(ids);
+        Map<UUID, OrganizationMemberRole> roles = members.findByUserId(userId).stream()
+            .collect(Collectors.toMap(OrganizationMember::getOrgId, OrganizationMember::getRole));
+        return page.map(org -> OrganizationManageResponse.from(org, counts.getOrDefault(org.getId(), 0L),
+            followers.getOrDefault(org.getId(), 0L), roles.get(org.getId())));
     }
+
 
     /** A rejected organization goes back to the review queue. Only its owner can do it. */
     @CacheEvict(value = "popular-merch", allEntries = true)

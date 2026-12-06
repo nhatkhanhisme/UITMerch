@@ -2,6 +2,7 @@ package com.uitmerch.backend.organization.dto;
 
 import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.organization.entity.Organization;
+import com.uitmerch.backend.organization.entity.OrganizationMemberRole;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -23,14 +24,20 @@ public record OrganizationManageResponse(
     long totalMerch,
     long followerCount,
     LocalDateTime createdAt,
-    LocalDateTime updatedAt
+    LocalDateTime updatedAt,
+    /** The caller's role in this organization; {@code null} where the caller is not a member (admin views). */
+    OrganizationMemberRole myRole
 ) {
     public static OrganizationManageResponse from(Organization org, long totalMerch, long followerCount) {
+        return from(org, totalMerch, followerCount, null);
+    }
+
+    public static OrganizationManageResponse from(Organization org, long totalMerch, long followerCount, OrganizationMemberRole myRole) {
         return new OrganizationManageResponse(
             org.getId(), org.getOwnerId(), org.getName(), org.getDescription(),
             org.getLogoUrl(), org.getCoverUrl(), org.getStatus(),
             org.getStatusReason(), org.getStatusChangedAt(),
-            totalMerch, followerCount, org.getCreatedAt(), org.getUpdatedAt()
+            totalMerch, followerCount, org.getCreatedAt(), org.getUpdatedAt(), myRole
         );
     }
 }
