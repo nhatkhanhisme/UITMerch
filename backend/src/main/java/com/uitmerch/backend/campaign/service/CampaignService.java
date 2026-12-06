@@ -19,7 +19,8 @@ import com.uitmerch.backend.order.dto.OrderResponse;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.order.service.OrderService;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
-import com.uitmerch.backend.organization.service.OrganizationService;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
@@ -38,7 +39,7 @@ public class CampaignService {
     private final CampaignVariantRepository variants;
     private final CampaignReservationRepository reservations;
     private final MerchItemRepository merchandise;
-    private final OrganizationService organizations;
+    private final OrgAccess access;
     private final OrganizationRepository orgRepository;
     private final UserRepository users;
     private final OrderService orders;
@@ -47,7 +48,7 @@ public class CampaignService {
 
     @Transactional
     public CampaignResponse create(UUID owner,UUID org,CampaignRequests.Create request) {
-        if(organizations.getOwnOrganizationEntity(owner,org).getStatus()!=OrganizationStatus.ACTIVE)
+        if(access.require(owner,org,OrganizationPermission.CATALOG_WRITE).getStatus()!=OrganizationStatus.ACTIVE)
             throw new ValidationException("Organization must be active.");
         if(request.title()==null || request.title().isBlank() || request.title().length()>255
                 || request.minimumQuantity()<1 || request.minimumQuantity()>100000 || request.deadline()==null
@@ -116,11 +117,11 @@ public class CampaignService {
     public Page<CampaignResponse> publicList(Pageable page) { return summaries(campaigns.findPublic(page)); }
     @Transactional(readOnly=true)
     public Page<CampaignResponse> organizationList(UUID owner,UUID org,Pageable page) {
-        organizations.getOwnOrganizationEntity(owner,org); return summaries(campaigns.findByOrgId(org,page));
+        access.requireMember(owner,org); return summaries(campaigns.findByOrgId(org,page));
     }
     @Transactional
     public CampaignResponse cancel(UUID owner,UUID org,UUID id) {
-        organizations.getOwnOrganizationEntity(owner,org);
+        access.require(owner,org,OrganizationPermission.CATALOG_WRITE);
         Campaign c=lock(id); if(!org.equals(c.getOrgId())) throw missing(id);
         return close(c,owner,true);
     }

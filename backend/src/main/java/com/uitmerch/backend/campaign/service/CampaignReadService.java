@@ -12,7 +12,8 @@ import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.order.repository.OrderRepository;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
-import com.uitmerch.backend.organization.service.OrganizationService;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -34,7 +35,7 @@ public class CampaignReadService {
     private final MerchItemRepository merchandise;
     private final OrderRepository orders;
     private final OrganizationRepository orgRepository;
-    private final OrganizationService organizations;
+    private final OrgAccess access;
     private final NamedParameterJdbcTemplate jdbc;
 
     public record PurchaseContext(UUID campaignId, boolean reservationRequired) {}
@@ -56,14 +57,14 @@ public class CampaignReadService {
     }
 
     public OrderContext organizationOrder(UUID ownerId, UUID orgId, UUID orderId) {
-        organizations.getOwnOrganizationEntity(ownerId, orgId);
+        access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
         orders.findById(orderId).filter(o -> orgId.equals(o.getOrgId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Order", orderId.toString()));
         return context(orderId);
     }
 
     public CampaignResponse organizationDetail(UUID ownerId, UUID orgId, UUID campaignId) {
-        organizations.getOwnOrganizationEntity(ownerId, orgId);
+        access.requireMember(ownerId, orgId);
         var c = campaigns.findById(campaignId).filter(row -> orgId.equals(row.getOrgId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Campaign", campaignId.toString()));
         var specs = variants.findByCampaignIdOrderById(campaignId);

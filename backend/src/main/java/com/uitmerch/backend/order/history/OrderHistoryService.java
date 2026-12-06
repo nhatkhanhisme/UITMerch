@@ -4,7 +4,8 @@ import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.order.repository.OrderRepository;
-import com.uitmerch.backend.organization.service.OrganizationService;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import com.uitmerch.backend.pickup.repository.PickupTokenRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
@@ -19,7 +20,7 @@ public class OrderHistoryService {
     private final OrderHistoryRepository history;
     private final PickupTokenRepository tokens;
     private final OrderRepository orders;
-    private final OrganizationService organizations;
+    private final OrgAccess access;
 
     @Transactional
     public void record(Order order, UUID actor, OrderStatus previous, String source) {
@@ -46,7 +47,7 @@ public class OrderHistoryService {
 
     @Transactional(readOnly = true)
     public Page<OrderHistory> forOrganization(UUID ownerId, UUID orgId, UUID orderId, Pageable page) {
-        organizations.getOwnOrganizationEntity(ownerId, orgId);
+        access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
         orders.findById(orderId).filter(o -> orgId.equals(o.getOrgId())).orElseThrow(() -> missing(orderId));
         return history.findByOrderIdOrderByCreatedAtAscIdAsc(orderId, page);
     }

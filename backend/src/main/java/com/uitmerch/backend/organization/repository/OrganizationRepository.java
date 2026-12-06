@@ -33,4 +33,9 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
 
     @Query("SELECT o.id FROM Organization o WHERE o.ownerId = :ownerId AND o.status = :status ORDER BY o.id")
     java.util.List<UUID> findIdsByOwnerIdAndStatus(@Param("ownerId") UUID ownerId, @Param("status") OrganizationStatus status);
+
+    /** One query for the access gate: the organization and the role {@code userId} has in it, if any. */
+    @Query("SELECT new com.uitmerch.backend.organization.access.OrgMembership(o, m.role) FROM Organization o "
+         + "JOIN OrganizationMember m ON m.orgId = o.id WHERE o.id = :orgId AND m.userId = :userId")
+    Optional<com.uitmerch.backend.organization.access.OrgMembership> findMembership(@Param("userId") UUID userId, @Param("orgId") UUID orgId);
 }
