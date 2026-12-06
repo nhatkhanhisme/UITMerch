@@ -131,7 +131,7 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - #87 to #90 reached `main` through release PR #91 (merge commit `7bdb3a0`); Render live at 2026-12-06T07:54Z, CI green on the first run.
 - Post-deploy: no ERROR in the logs, no 4xx/5xx request after the deploy, public API answers 200. Pre-check before the release: `p2a-postcheck.sql` clean (38 organizations, 38 OWNER rows). The organizer smoke test is done by the maintainer.
 - Rollback target: `a12a4e2` (P2 PR A). Runbook: `p2b-runbook.md`. No migration.
-- Next: PR C (names and slug, V57 to V59), branch `feature/organization-p2c-names-slug`; D (quota) after C.
+- PR C (names and slug, V57 to V59) is in review on branch `feature/organization-p2c-names-slug`, runbook `p2c-runbook.md` (the pre-check `p2-precheck-summary.sql` must be re-run right before its release; `name_conflicts_live` must be 0). D (quota) after C.
 
 ## Backlog for P5 (members)
 - Partial unique index: exactly one OWNER per organization, `CREATE UNIQUE INDEX ... ON organization_members (org_id) WHERE role = 'OWNER'` (the plan already lists it in V70). V56 only has `UNIQUE (org_id, user_id)`, so until then the database does not forbid a second OWNER row; the invariant is held by the code and checked by `OrganizationMembershipFeatureTest` and `p2a-postcheck.sql`. Before creating the index, check that no organization has more than one OWNER (`organizations_without_one_owner` in `p2a-postcheck.sql` counts both cases).
