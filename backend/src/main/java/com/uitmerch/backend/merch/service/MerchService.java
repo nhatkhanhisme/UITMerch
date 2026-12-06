@@ -19,7 +19,8 @@ import com.uitmerch.backend.following.service.PublicationService;
 import com.uitmerch.backend.order.repository.OrderItemRepository;
 import com.uitmerch.backend.restock.service.RestockService;
 import com.uitmerch.backend.organization.entity.Organization;
-import com.uitmerch.backend.organization.service.OrganizationService;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -48,7 +49,7 @@ public class MerchService {
     private final MerchImageRepository merchImageRepository;
     private final CategoryRepository categoryRepository;
     private final CategoryService categoryService;
-    private final OrganizationService organizationService;
+    private final OrgAccess access;
     private final OrderItemRepository orderItemRepository;
     private final MerchEmbeddingService merchEmbeddingService;
     private final RestockService restockService;
@@ -61,7 +62,7 @@ public class MerchService {
     @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public MerchResponse createMerch(UUID ownerId, UUID orgId, CreateMerchRequest request) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
         if (org.getStatus() != OrganizationStatus.ACTIVE) {
             throw new ValidationException("Your organization must be ACTIVE to create merch. Current status: " + org.getStatus());
         }
@@ -86,7 +87,7 @@ public class MerchService {
 
     @Transactional(readOnly = true)
     public Page<MerchResponse> getOwnMerch(UUID ownerId, UUID orgId, Pageable pageable) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.requireMember(ownerId, orgId);
         Map<UUID, CategoryResponse> categoryMap = buildCategoryMap();
         Page<MerchItem> page = merchItemRepository.findByOrgId(org.getId(), pageable);
         Map<UUID, List<String>> imageMap = buildImageMap(page.getContent());
@@ -95,7 +96,7 @@ public class MerchService {
 
     @Transactional(readOnly = true)
     public MerchResponse getOwnMerchItem(UUID ownerId, UUID orgId, UUID merchId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.requireMember(ownerId, orgId);
         MerchItem item = findOwnItemOrThrow(org.getId(), merchId);
         Category category = item.getCategoryId() != null ? categoryRepository.findById(item.getCategoryId()).orElse(null) : null;
         List<String> images = loadImages(item.getId());
@@ -105,7 +106,7 @@ public class MerchService {
     @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public MerchResponse updateMerch(UUID ownerId, UUID orgId, UUID merchId, UpdateMerchRequest request) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
         MerchItem item = merchItemRepository.findLockedById(merchId)
             .filter(m -> m.getOrgId().equals(org.getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));
@@ -158,7 +159,7 @@ public class MerchService {
     @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public void deleteMerch(UUID ownerId, UUID orgId, UUID merchId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
         MerchItem item = merchItemRepository.findLockedById(merchId)
             .filter(m -> m.getOrgId().equals(org.getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));

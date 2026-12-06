@@ -13,7 +13,8 @@ import com.uitmerch.backend.order.entity.Order;
 import com.uitmerch.backend.order.history.OrderHistoryService;
 import com.uitmerch.backend.order.repository.*;
 import com.uitmerch.backend.order.service.OrderService;
-import com.uitmerch.backend.organization.service.OrganizationService;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +28,7 @@ public class PickupService {
     private final GuestPickupReceiptRepository receipts;
     private final OrderRepository orders;
     private final OrderService orderService;
-    private final OrganizationService organizations;
+    private final OrgAccess access;
     private final PickupScheduleRepository schedules;
     private final OrderHistoryService history;
     private final BackgroundJobService jobs;
@@ -92,7 +93,7 @@ public class PickupService {
 
     @Transactional(readOnly = true)
     public OrderResponse verify(UUID ownerId, UUID orgId, String credential, UUID scheduleId) {
-        organizations.getOwnOrganizationEntity(ownerId, orgId);
+        access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
         var token = tokens.findByTokenHash(PickupCredentials.hash(credential)).orElseThrow(PickupCredentials::invalid);
         var order = orders.findById(token.getOrderId()).orElseThrow(PickupCredentials::invalid);
         validate(order, token, orgId, scheduleId, credential);
@@ -101,7 +102,7 @@ public class PickupService {
 
     @Transactional
     public OrderResponse checkIn(UUID ownerId, UUID orgId, String credential, UUID scheduleId) {
-        organizations.getOwnOrganizationEntity(ownerId, orgId);
+        access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
         var orderId = tokens.findOrderIdByTokenHash(PickupCredentials.hash(credential))
                 .orElseThrow(PickupCredentials::invalid);
         // Scalar lookup avoids caching a token that could be replaced while waiting for

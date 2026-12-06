@@ -51,4 +51,22 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
         mvc.perform(multipart("/api/v1/uploads/avatar").file(new MockMultipartFile("file","../../image.html","image/png",source.toByteArray()))
             .header("Authorization","Bearer "+access)).andExpect(status().isOk());
     }
+    @Test void uploadsFollowMembershipAndPermission() throws Exception {
+        reset(storage);var org=organization();
+        var manager=user(UserRole.ORGANIZER);
+        organizationMembers.save(new com.uitmerch.backend.organization.entity.OrganizationMember(org.getId(),manager.getId(),com.uitmerch.backend.organization.entity.OrganizationMemberRole.MANAGER));
+        var file=new MockMultipartFile("file","photo.png","image/png",png());
+        when(storage.uploadFile(any(),eq("org-assets"),anyString())).thenReturn(new FileUploadResponse(null,"https://storage.example.test/image.png",null,null));
+        String auth="Bearer "+token(manager);String base="/api/v1/uploads/organizations/"+org.getId()+"/";
+        // a manager may upload catalog images but not the profile images (ORG_SETTINGS)
+        for(String kind:new String[]{"merch","events"})mvc.perform(multipart(base+kind).file(file).header("Authorization",auth)).andExpect(status().isOk());
+        for(String kind:new String[]{"logo","cover"})mvc.perform(multipart(base+kind).file(file).header("Authorization",auth)).andExpect(status().isForbidden());
+        verify(storage,times(2)).uploadFile(any(),eq("org-assets"),anyString());
+        // the owner may upload every kind; a stranger gets 404 for every kind and storage is never touched
+        String owner="Bearer "+token(users.findById(org.getOwnerId()).orElseThrow());
+        for(String kind:new String[]{"logo","cover","merch","events"})mvc.perform(multipart(base+kind).file(file).header("Authorization",owner)).andExpect(status().isOk());
+        reset(storage);
+        for(String kind:new String[]{"logo","merch"})mvc.perform(multipart(base+kind).file(file).header("Authorization","Bearer "+token(user(UserRole.ORGANIZER)))).andExpect(status().isNotFound());
+        verifyNoInteractions(storage);
+    }
 }
