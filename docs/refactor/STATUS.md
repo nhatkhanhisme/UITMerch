@@ -122,10 +122,16 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - #84 reached `main` through release PR #85 (merge commit `a12a4e2`); Render live at 2026-12-06T05:55Z.
 - Post-deploy checks by the maintainer: Flyway 56; `organizations_without_one_owner = 0`; `owner_member_differs_from_owner_id = 0`; `members_not_owner = 0`; `members_total = organizations_total = 38`.
 - Rollback target: `a647219` (the P1b release). Runbook: `p2a-runbook.md`.
-- B1 (#88) is merged into `dev` but NOT released. **Release plan (2026-12-06): B1, B2 and B3 go to production together in one release** (no migration). Rollback target for that release: `a12a4e2` (the P2 PR A release, live now). B2 (merch, event) and B3 (order, `ImageUploadController`, `/mine`, `OrganizationService.update/resubmit`, 404 unification, notifications) are separate PRs into `dev`; the combined runbook is `p2b-runbook.md` (in the B3 PR, with the list of the places that still use `owner_id`). C (V57 to V59) and D follow after that release.
+- B1 to B3 were released together (#91, see "P2 B1 to B3: LIVE"; no migration). Rollback target for that release: `a12a4e2` (the P2 PR A release, live now). B2 (merch, event) and B3 (order, `ImageUploadController`, `/mine`, `OrganizationService.update/resubmit`, 404 unification, notifications) are separate PRs into `dev`; the combined runbook is `p2b-runbook.md` (in the B3 PR, with the list of the places that still use `owner_id`). C (V57 to V59) and D follow after that release.
 
 ## Backlog (CI)
 - The first CI run on `main` after #85 failed with "Maven dependency resolution failed" (temporary network error) and passed on re-run. The dependency and secret scan job should retry the Maven resolve once or twice before failing, because a transient error blocks the deploy.
+
+## P2 B1 to B3: LIVE on production (2026-12-06)
+- #87 to #90 reached `main` through release PR #91 (merge commit `7bdb3a0`); Render live at 2026-12-06T07:54Z, CI green on the first run.
+- Post-deploy: no ERROR in the logs, no 4xx/5xx request after the deploy, public API answers 200. Pre-check before the release: `p2a-postcheck.sql` clean (38 organizations, 38 OWNER rows). The organizer smoke test is done by the maintainer.
+- Rollback target: `a12a4e2` (P2 PR A). Runbook: `p2b-runbook.md`. No migration.
+- PR C (names and slug, V57 to V59) is in review on branch `feature/organization-p2c-names-slug`, runbook `p2c-runbook.md` (the pre-check `p2-precheck-summary.sql` must be re-run right before its release; `name_conflicts_live` must be 0). D (quota) after C.
 
 ## Backlog for P5 (members)
 - Partial unique index: exactly one OWNER per organization, `CREATE UNIQUE INDEX ... ON organization_members (org_id) WHERE role = 'OWNER'` (the plan already lists it in V70). V56 only has `UNIQUE (org_id, user_id)`, so until then the database does not forbid a second OWNER row; the invariant is held by the code and checked by `OrganizationMembershipFeatureTest` and `p2a-postcheck.sql`. Before creating the index, check that no organization has more than one OWNER (`organizations_without_one_owner` in `p2a-postcheck.sql` counts both cases).
@@ -154,4 +160,4 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 | P0 hardening | Đã merge vào `dev`; nằm trong release #67 |
 | P1a schema trạng thái org | Đã merge vào `dev` (#66); nằm trong release #67 |
 | P1b state machine | LIVE on production since 2026-12-05T14:49Z (#81, release #82) |
-| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A live; B1 merged into `dev`, B2 merged, B3 in review (one combined release), see "P2 preparation" |
+| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A and B1 to B3 live; C in progress, see "P2 preparation" |

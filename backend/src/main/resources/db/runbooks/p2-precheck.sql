@@ -13,12 +13,12 @@ HAVING count(*) FILTER (WHERE o.status IN ('PENDING','ACTIVE','SUSPENDED')) > 5 
 ORDER BY owned_live DESC, pending DESC;
 
 -- 2. Same normalized name among ACTIVE/SUSPENDED organizations (V58 aborts on these: fix by hand first). Must return no rows.
-WITH n AS (SELECT o.id, o.name, o.status, o.owner_id, regexp_replace(translate(lower(btrim(normalize(o.name, NFC))), 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'), '\s+', ' ', 'g') AS norm FROM organizations o)
+WITH n AS (SELECT o.id, o.name, o.status, o.owner_id, regexp_replace(translate(lower(btrim(normalize(o.name, NFC))), 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'), '[\s\u00a0]+', ' ', 'g') AS norm FROM organizations o)
 SELECT norm, count(*) AS organizations, array_agg(id ORDER BY id) AS ids, array_agg(name ORDER BY id) AS names, array_agg(status::text ORDER BY id) AS statuses
 FROM n WHERE status IN ('ACTIVE','SUSPENDED') GROUP BY norm HAVING count(*) > 1;
 
 -- 3. Same normalized name in any status (informational: the later ones get a -2, -3 slug suffix).
-WITH n AS (SELECT o.id, o.name, o.status, regexp_replace(translate(lower(btrim(normalize(o.name, NFC))), 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'), '\s+', ' ', 'g') AS norm FROM organizations o)
+WITH n AS (SELECT o.id, o.name, o.status, regexp_replace(translate(lower(btrim(normalize(o.name, NFC))), 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'), '[\s\u00a0]+', ' ', 'g') AS norm FROM organizations o)
 SELECT norm, count(*) AS organizations, array_agg(id ORDER BY id) AS ids, array_agg(status::text ORDER BY id) AS statuses
 FROM n GROUP BY norm HAVING count(*) > 1;
 

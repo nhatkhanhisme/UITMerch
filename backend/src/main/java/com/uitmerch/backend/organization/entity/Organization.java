@@ -3,6 +3,7 @@ package com.uitmerch.backend.organization.entity;
 import com.uitmerch.backend.common.entity.AuditableEntity;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.common.exception.ConflictException;
+import com.uitmerch.backend.common.util.NameNormalizer;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -25,6 +26,15 @@ public class Organization extends AuditableEntity {
 
     @Column(nullable = false)
     private String name;
+
+    /** {@link NameNormalizer#normalize} of {@link #name}, kept in step by {@link #syncNormalizedName()}; compared for "same name". */
+    @Setter(AccessLevel.NONE)
+    @Column(name = "name_normalized", length = 255)
+    private String nameNormalized;
+
+    /** URL-safe identifier derived from the name when the organization is created; stored only, never changed by a rename. */
+    @Column(length = 100)
+    private String slug;
 
     @Column(columnDefinition = "TEXT")
     private String description;
@@ -57,6 +67,12 @@ public class Organization extends AuditableEntity {
     @Builder.Default
     @Column(name = "status_changed_at", nullable = false)
     private Instant statusChangedAt = Instant.now();
+
+    @PrePersist
+    @PreUpdate
+    void syncNormalizedName() {
+        this.nameNormalized = NameNormalizer.normalize(name);
+    }
 
     /**
      * Moves the organization to {@code to} and returns the history row to persist in the SAME transaction.
