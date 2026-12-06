@@ -37,6 +37,19 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(((Number) row.get("organizations_total")).longValue()).isEqualTo(jdbc.queryForObject("SELECT count(*) FROM organizations", Long.class));
     }
 
+    @Test void p2dQuotaReportListsOnlyUsersAtALimit() throws Exception {
+        var owner = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
+        var calm = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
+        for (int i = 0; i < 5; i++) named(owner, "Report org " + i + " " + java.util.UUID.randomUUID(), OrganizationStatus.ACTIVE);
+        named(owner, "Report rejected " + java.util.UUID.randomUUID(), OrganizationStatus.REJECTED);
+        for (int i = 0; i < 4; i++) named(calm, "Calm org " + i + " " + java.util.UUID.randomUUID(), OrganizationStatus.ACTIVE);
+        var rows = jdbc.queryForList(script("p2d-quota-report.sql"));
+        var mine = rows.stream().filter(r -> r.get("user_id").equals(owner.getId())).findFirst().orElseThrow();
+        assertThat(((Number) mine.get("live_owned")).intValue()).isEqualTo(5);
+        assertThat(((Number) mine.get("pending_owned")).intValue()).isZero();
+        assertThat(rows).noneMatch(r -> r.get("user_id").equals(calm.getId()));
+    }
+
     /**
      * V59 makes a live-name conflict impossible, so the conflict is built inside a transaction that first drops the unique
      * index (PostgreSQL DDL is transactional) and is rolled back at the end: the production summary must still count it
