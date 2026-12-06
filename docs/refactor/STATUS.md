@@ -118,6 +118,10 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 ### 5. Progress
 - PR A (`feature/organization-p2a-members`): code done and tested; PR open into `dev`, runbook `p2a-runbook.md`. Next PRs (B1 and later) start only after the maintainer confirms A is on production.
 
+## Backlog for P5 (members)
+- Partial unique index: exactly one OWNER per organization, `CREATE UNIQUE INDEX ... ON organization_members (org_id) WHERE role = 'OWNER'` (the plan already lists it in V70). V56 only has `UNIQUE (org_id, user_id)`, so until then the database does not forbid a second OWNER row; the invariant is held by the code and checked by `OrganizationMembershipFeatureTest` and `p2a-postcheck.sql`. Before creating the index, check that no organization has more than one OWNER (`organizations_without_one_owner` in `p2a-postcheck.sql` counts both cases).
+- Move the P1b ban rule from `owner_id` to "OWNER membership" together with transfer-ownership.
+
 ## Release #67 (`dev` → `main`) = P0 + P1a (+ fix dependency #68)
 - Đi cùng nhau có chủ đích: P1a thuần additive (V53 chỉ `ADD VALUE` và chưa có code nào ghi giá trị mới; V54 chỉ thêm cột có default và bảng mới), nên rollback về `0273aeb` (đầu `main` trước release) vẫn chạy được trên schema mới.
 - Chờ: PR #68 (`fix/frontend-deps-security`) vá `cross-spawn` và `react-router` để job "Dependency and secret scans" của #67 qua. Sau khi #68 merge vào `dev`, cập nhật branch #67 để CI chạy lại.
