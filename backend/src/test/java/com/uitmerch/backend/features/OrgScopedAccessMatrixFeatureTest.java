@@ -101,6 +101,16 @@ class OrgScopedAccessMatrixFeatureTest extends BackendFeatureTest {
         assertMatrix(s, List.of(new Call("analytics", HttpMethod.GET, s.base + "/analytics", null)));
     }
 
+    @Test void campaignRoutesFollowMembership() throws Exception {
+        Scene s = new Scene();
+        assertMatrix(s, List.of(
+            new Call("campaign list", HttpMethod.GET, s.base + "/campaigns", null),
+            new Call("campaign detail", HttpMethod.GET, s.base + "/campaigns/" + s.campaignId, null),
+            new Call("campaign create", HttpMethod.POST, s.base + "/campaigns", s.campaignBody()),
+            new Call("campaign cancel", HttpMethod.POST, s.base + "/campaigns/" + s.campaignId + "/cancel", null),
+            new Call("order campaign-context", HttpMethod.GET, s.base + "/orders/" + s.order.getId() + "/campaign-context", null)));
+    }
+
     @Test void aRemovedMemberIsOutImmediately() throws Exception {
         Organization org = organization();
         User manager = user(UserRole.ORGANIZER);
