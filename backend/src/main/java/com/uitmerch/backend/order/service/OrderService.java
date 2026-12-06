@@ -26,6 +26,9 @@ import com.uitmerch.backend.order.repository.PickupScheduleRepository;
 import com.uitmerch.backend.order.security.CheckoutSecurityService;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.entity.OrganizationMember;
+import com.uitmerch.backend.organization.entity.OrganizationMemberRole;
+import com.uitmerch.backend.organization.repository.OrganizationMemberRepository;
 import com.uitmerch.backend.organization.access.OrganizationPermission;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;
@@ -60,6 +63,7 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final MerchItemRepository merchItemRepository;
     private final OrgAccess access;
+    private final OrganizationMemberRepository organizationMembers;
     private final OrganizationService organizationService;
     private final UserRepository userRepository;
     private final EmailService emailService;
@@ -757,29 +761,14 @@ public class OrderService {
         return pickupScheduleRepository.findById(order.getPickupScheduleId()).orElse(null);
     }
 
+    /** Everyone who can manage this organization's orders hears about a new, changed or cancelled order. */
     private void notifyOrganizer(UUID orgId, Order order, String eventType) {
         try {
-            Organization org = organizationService.getOrganizationEntityById(orgId);
             String shortId = order.getId().toString().substring(0, 8).toUpperCase();
-
-            if (EVENT_NEW_ORDER.equals(eventType)) {
-                notificationService.saveOnly(
-                    org.getOwnerId(),
-                    "Đơn hàng mới",
-                    "Đơn hàng #" + shortId + " — " + order.getTotalAmount().toPlainString() + "đ",
-                    NotificationType.NEW_ORDER,
-                    order.getId()
-                );
-            } else if (EVENT_ORDER_CANCELLED.equals(eventType)) {
-                notificationService.saveOnly(
-                    org.getOwnerId(),
-                    "Đơn hàng bị huỷ",
-                    "Đơn hàng #" + shortId + " đã bị huỷ bởi "
-                        + ("customer".equals(order.getCancelledBy()) ? "khách hàng." : "campaign".equals(order.getCancelledBy()) ? "chiến dịch preorder." : "ban tổ chức."),
-                    NotificationType.ORDER_CANCELLED,
-                    order.getId()
-                );
-            }
+            // Recipients are read now, at send time, so a member removed a moment ago is not notified.
+            List<UUID> recipients = organizationMembers.findByOrgId(orgId).stream()
+                .filter(m -> m.getRole().permissions().contains(OrganizationPermission.ORDER_MANAGE))
+                .map(OrganizationMember::getUserId).distinct().toList();
 
             Map<String, Object> event = new LinkedHashMap<>();
             event.put("type", eventType);
@@ -787,7 +776,32 @@ public class OrderService {
             event.put("orderId", order.getId().toString());
             event.put("shortId", shortId);
             event.put("totalAmount", order.getTotalAmount());
-            sseEmitterManager.send(org.getOwnerId(), event);
+
+            for (UUID recipient : recipients) {
+                try {
+                    if (EVENT_NEW_ORDER.equals(eventType)) {
+                        notificationService.saveOnly(
+                            recipient,
+                            "Đơn hàng mới",
+                            "Đơn hàng #" + shortId + " — " + order.getTotalAmount().toPlainString() + "đ",
+                            NotificationType.NEW_ORDER,
+                            order.getId()
+                        );
+                    } else if (EVENT_ORDER_CANCELLED.equals(eventType)) {
+                        notificationService.saveOnly(
+                            recipient,
+                            "Đơn hàng bị huỷ",
+                            "Đơn hàng #" + shortId + " đã bị huỷ bởi "
+                                + ("customer".equals(order.getCancelledBy()) ? "khách hàng." : "campaign".equals(order.getCancelledBy()) ? "chiến dịch preorder." : "ban tổ chức."),
+                            NotificationType.ORDER_CANCELLED,
+                            order.getId()
+                        );
+                    }
+                    sseEmitterManager.send(recipient, event);
+                } catch (Exception e) {
+                    log.warn("Failed to notify member {} of {} for org {}: {}", recipient, eventType, orgId, e.getMessage());
+                }
+            }
         } catch (Exception e) {
             log.warn("Failed to send SSE {} event to organizer for org {}: {}", eventType, orgId, e.getMessage());
         }
@@ -864,15 +878,15 @@ public class OrderService {
         }
     }
 
+    /** The cancel email goes to the OWNER(s) only; managers see it in the app. */
     private void notifyOrgOwnerOfCancel(Order order) {
         try {
-            Organization org = organizationService.getOrganizationEntityById(order.getOrgId());
-            userRepository.findById(org.getOwnerId()).ifPresent(owner ->
-                emailService.sendOrderCancelledNotification(
+            organizationMembers.findByOrgId(order.getOrgId()).stream()
+                .filter(m -> m.getRole() == OrganizationMemberRole.OWNER)
+                .flatMap(m -> userRepository.findById(m.getUserId()).stream())
+                .forEach(owner -> emailService.sendOrderCancelledNotification(
                     owner.getEmail(), order.getId().toString(),
-                    order.getCancelReason(), "customer"
-                )
-            );
+                    order.getCancelReason(), "customer"));
         } catch (Exception e) {
             log.warn("Failed to notify org owner for cancelled order {}: {}", order.getId(), e.getMessage());
         }
