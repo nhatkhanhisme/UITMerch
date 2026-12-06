@@ -1,6 +1,7 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ConflictException;
+import com.uitmerch.backend.common.util.SlugGenerator;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import org.springframework.cache.annotation.CacheEvict;
 import com.uitmerch.backend.common.enums.MerchItemStatus;
@@ -49,6 +50,7 @@ public class OrganizationService {
         Organization org = Organization.builder()
             .ownerId(ownerId)
             .name(request.name())
+            .slug(SlugGenerator.unique(SlugGenerator.base(request.name()), organizationRepository::existsBySlug))
             .description(request.description())
             .build();
 
