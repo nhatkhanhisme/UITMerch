@@ -149,6 +149,26 @@ class OrgScopedAccessMatrixFeatureTest extends BackendFeatureTest {
             new Call("event delete", HttpMethod.DELETE, s.base + "/events/" + eventId, null)));
     }
 
+    @Test void orderRoutesFollowMembership() throws Exception {
+        Scene s = new Scene();
+        var schedule = schedules.save(com.uitmerch.backend.order.entity.PickupSchedule.builder().orgId(s.org.getId())
+            .pickupDate(java.time.LocalDate.now().plusDays(3)).pickupTimeSlot("08:00").location("A1").build());
+        String orders = s.base + "/orders/" + s.order.getId();
+        assertMatrix(s, List.of(
+            new Call("order list", HttpMethod.GET, s.base + "/orders", null),
+            new Call("order detail", HttpMethod.GET, orders, null),
+            new Call("order status", HttpMethod.PATCH, orders + "/status", Map.of("status", "CONFIRMED")),
+            new Call("order check-in", HttpMethod.PATCH, orders + "/checkin", null),
+            new Call("order cancel", HttpMethod.PATCH, orders + "/cancel", Map.of("cancelReason", "OUT_OF_STOCK")),
+            new Call("schedule create", HttpMethod.POST, s.base + "/pickup-schedules", Map.of("pickupDate", java.time.LocalDate.now().plusDays(2).toString(),
+                "pickupTimeSlot", "09:00", "location", "A1", "orderIds", List.of(s.order.getId()))),
+            new Call("schedule list", HttpMethod.GET, s.base + "/pickup-schedules", null),
+            new Call("schedule orders", HttpMethod.GET, s.base + "/pickup-schedules/" + schedule.getId() + "/orders", null),
+            new Call("schedule orders page", HttpMethod.GET, s.base + "/pickup-schedules/" + schedule.getId() + "/orders/page", null)));
+    }
+
+    @Autowired com.uitmerch.backend.order.repository.PickupScheduleRepository schedules;
+
     @Test void aRemovedMemberIsOutImmediately() throws Exception {
         Organization org = organization();
         User manager = user(UserRole.ORGANIZER);

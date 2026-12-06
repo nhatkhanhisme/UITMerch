@@ -25,6 +25,8 @@ import com.uitmerch.backend.order.history.OrderHistoryService;
 import com.uitmerch.backend.order.repository.PickupScheduleRepository;
 import com.uitmerch.backend.order.security.CheckoutSecurityService;
 import com.uitmerch.backend.organization.entity.Organization;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -57,6 +59,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final MerchItemRepository merchItemRepository;
+    private final OrgAccess access;
     private final OrganizationService organizationService;
     private final UserRepository userRepository;
     private final EmailService emailService;
@@ -359,7 +362,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public Page<OrderResponse> getOrgOrders(UUID ownerId, UUID orgId, OrderStatus statusFilter, Pageable pageable) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
         UUID resolvedOrgId = org.getId();
 
         Page<Order> orders = statusFilter != null
@@ -371,7 +374,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse getOrgOrder(UUID ownerId, UUID orgId, UUID orderId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
 
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId.toString()));
@@ -391,7 +394,7 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse updateOrderStatus(UUID ownerId, UUID orgId, UUID orderId, OrderStatus newStatus) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
 
         Order order = orderRepository.findLockedById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId.toString()));
@@ -432,7 +435,7 @@ public class OrderService {
     @Transactional
     public OrderResponse completePickup(UUID ownerId, UUID orgId, UUID orderId, String source) {
         if (!Set.of("MANUAL", "QR").contains(source)) throw new ValidationException("Invalid pickup source.");
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
 
         Order order = orderRepository.findLockedById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId.toString()));
@@ -467,7 +470,7 @@ public class OrderService {
 
     @Transactional
     public PickupScheduleResponse createPickupSchedule(UUID ownerId, UUID orgId, PickupScheduleRequest request) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
 
         if (request.pickupDate() == null || request.pickupDate().isBefore(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) {
             throw new ValidationException("Pickup date cannot be in the past.");
@@ -486,7 +489,8 @@ public class OrderService {
         for (Order order : orders) {
             campaignPolicy.ensureCanProgress(order.getId());
             if (!org.getId().equals(order.getOrgId())) {
-                throw new ValidationException("Order " + order.getId() + " does not belong to this organization.");
+                // Same answer as an order that does not exist: another organization's order ids must not be confirmable.
+                throw new ResourceNotFoundException("Order", order.getId().toString());
             }
             if (order.getStatus() != OrderStatus.CONFIRMED) {
                 throw new ValidationException(
@@ -519,7 +523,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public Page<PickupScheduleResponse> getPickupSchedules(UUID ownerId, UUID orgId, Pageable pageable) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
         Page<PickupSchedule> schedules = pickupScheduleRepository.findByOrgIdOrderByPickupDateDesc(org.getId(), pageable);
         if (schedules.isEmpty()) return schedules.map(schedule -> PickupScheduleResponse.from(schedule, 0));
         List<UUID> ids = schedules.getContent().stream().map(PickupSchedule::getId).toList();
@@ -531,7 +535,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getPickupScheduleOrders(UUID ownerId, UUID orgId, UUID scheduleId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
 
         PickupSchedule schedule = pickupScheduleRepository.findById(scheduleId)
             .orElseThrow(() -> new ResourceNotFoundException("Pickup schedule", scheduleId.toString()));
@@ -549,7 +553,7 @@ public class OrderService {
     /** Bounded check-in list; the legacy list endpoint remains available during client migration. */
     @Transactional(readOnly = true)
     public Page<OrderResponse> getPickupScheduleOrderPage(UUID ownerId, UUID orgId, UUID scheduleId, Pageable pageable) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
         PickupSchedule schedule = pickupScheduleRepository.findById(scheduleId)
             .filter(value -> org.getId().equals(value.getOrgId()))
             .orElseThrow(() -> new ResourceNotFoundException("Pickup schedule", scheduleId.toString()));
@@ -608,7 +612,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse cancelOrgOrder(UUID ownerId, UUID orgId, UUID orderId, CancelOrderRequest request) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.ORDER_MANAGE);
 
         Order order = orderRepository.findLockedById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Order", orderId.toString()));
