@@ -7,6 +7,8 @@ import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.following.repository.FollowRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
 import com.uitmerch.backend.organization.dto.OrganizationManageResponse;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
@@ -40,6 +42,7 @@ public class OrganizationService {
     private final FollowRepository followRepository;
     private final OrganizationStatusHistoryRepository statusHistory;
     private final OrganizationMemberRepository members;
+    private final OrgAccess access;
 
     @Transactional
     public OrganizationManageResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
@@ -69,7 +72,8 @@ public class OrganizationService {
     @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public OrganizationManageResponse resubmit(UUID ownerId, UUID orgId) {
-        Organization org = organizationRepository.findLockedByIdAndOwnerId(orgId, ownerId)
+        access.require(ownerId, orgId, OrganizationPermission.ORG_SETTINGS); // who may; the entity below is what gets written
+        Organization org = organizationRepository.findLockedById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
         statusHistory.save(org.resubmit(ownerId, StatusChangeSource.API, Instant.now()));
         Organization saved = organizationRepository.save(org);
@@ -79,7 +83,10 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationManageResponse updateOrganization(UUID ownerId, UUID orgId, UpdateOrganizationRequest request) {
-        Organization org = organizationRepository.findByIdAndOwnerId(orgId, ownerId)
+        // The gate only decides WHO may edit. Its organization can be a copy cached earlier in this request, so the row
+        // that is changed and saved is loaded again here under a lock.
+        access.require(ownerId, orgId, OrganizationPermission.ORG_SETTINGS);
+        Organization org = organizationRepository.findLockedById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
         if (org.getStatus() == OrganizationStatus.ARCHIVED) {
             throw new ConflictException("An archived organization cannot be edited.");
