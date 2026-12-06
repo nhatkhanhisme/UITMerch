@@ -23,6 +23,7 @@ import com.uitmerch.backend.organization.repository.OrganizationStatusHistoryRep
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -185,7 +186,16 @@ public class AdminOrgService {
         Organization org = organizationRepository.findLockedById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
         statusHistory.save(change.apply(org));
-        Organization saved = organizationRepository.save(org);
+        Organization saved;
+        try {
+            // Flush now so the unique index (one ACTIVE/SUSPENDED organization per name) answers here and not at commit.
+            saved = organizationRepository.saveAndFlush(org);
+        } catch (DataIntegrityViolationException e) {
+            if (OrganizationConstraints.violates(e, OrganizationConstraints.LIVE_NAME)) {
+                throw new ConflictException("Another ACTIVE or SUSPENDED organization already has this name. Rename one of them first.");
+            }
+            throw e; // any other integrity problem is not a name conflict and must not be hidden as one
+        }
         long count = merchItemRepository.countByOrgIdAndStatus(saved.getId(), MerchItemStatus.PUBLISHED);
         return OrganizationManageResponse.from(saved, count, 0L);
     }

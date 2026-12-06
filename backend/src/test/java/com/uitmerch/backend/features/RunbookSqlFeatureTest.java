@@ -1,6 +1,7 @@
 package com.uitmerch.backend.features;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.organization.entity.Organization;
@@ -18,6 +19,7 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
 
     private Organization named(com.uitmerch.backend.auth.entity.User owner, String name, OrganizationStatus status) {
         var org = ownedOrganization(Organization.builder().ownerId(owner.getId()).name(name).status(OrganizationStatus.ACTIVE).build());
+        organizations.flush(); // inside a transaction the insert must reach the database before the status is changed with SQL
         return status == OrganizationStatus.ACTIVE ? org : withStatus(org, status, status == OrganizationStatus.PENDING ? null : "r");
     }
 
@@ -26,27 +28,73 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(row).containsKeys("latest_flyway_version", "must_be_zero", "v55_to_suspended", "v55_to_rejected", "status_overview");
     }
 
+    @Test void p2cPostcheckIsCleanAfterTheMigrations() throws Exception {
+        var row = jdbc.queryForMap(script("p2c-postcheck.sql"));
+        assertThat(((Number) row.get("flyway_version")).intValue()).isGreaterThanOrEqualTo(59);
+        assertThat(((Number) row.get("missing_slug_or_name")).longValue()).isZero();
+        assertThat(((Number) row.get("duplicate_slugs")).longValue()).isZero();
+        assertThat(((Number) row.get("live_name_conflicts")).longValue()).isZero();
+        assertThat(((Number) row.get("organizations_total")).longValue()).isEqualTo(jdbc.queryForObject("SELECT count(*) FROM organizations", Long.class));
+    }
+
+    /**
+     * V59 makes a live-name conflict impossible, so the conflict is built inside a transaction that first drops the unique
+     * index (PostgreSQL DDL is transactional) and is rolled back at the end: the production summary must still count it
+     * (it runs BEFORE V58/V59 there).
+     */
     @Test void p2SummaryCountsQuotaAndNameConflicts() throws Exception {
         var before = jdbc.queryForMap(script("p2-precheck-summary.sql"));
-        var owner = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
-        for (int i = 0; i < 6; i++) named(owner, "Quota org " + i + " " + java.util.UUID.randomUUID(), OrganizationStatus.ACTIVE);
-        named(owner, "Câu lạc bộ Đồ Họa", OrganizationStatus.ACTIVE);
-        named(owner, "  cau lac bo   do HOA ", OrganizationStatus.SUSPENDED);
-        named(owner, "Pending one", OrganizationStatus.PENDING);
-        named(owner, "Pending two", OrganizationStatus.PENDING);
-        var rejectedDuplicate = named(owner, "CÂU LẠC BỘ ĐỒ HỌA", OrganizationStatus.REJECTED);
-
-        var after = jdbc.queryForMap(script("p2-precheck-summary.sql"));
+        var captured = new java.util.concurrent.atomic.AtomicReference<java.util.Map<String, Object>>();
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            jdbc.execute("DROP INDEX uq_organizations_name_normalized_live");
+            try {
+                var owner = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
+                for (int i = 0; i < 6; i++) named(owner, "Quota org " + i + " " + java.util.UUID.randomUUID(), OrganizationStatus.ACTIVE);
+                named(owner, "Câu lạc bộ Đồ Họa", OrganizationStatus.ACTIVE);
+                named(owner, "  cau lac bo   do HOA ", OrganizationStatus.SUSPENDED);
+                named(owner, "Pending one", OrganizationStatus.PENDING);
+                named(owner, "Pending two", OrganizationStatus.PENDING);
+                named(owner, "CÂU LẠC BỘ ĐỒ HỌA", OrganizationStatus.REJECTED);
+                organizations.flush();
+                captured.set(jdbc.queryForMap(script("p2-precheck-summary.sql")));
+                // the detail file lists the conflict
+                String detail = script("p2-precheck.sql");
+                assertThat(jdbc.queryForList(detail.substring(detail.indexOf("WITH n AS"), detail.indexOf(";", detail.indexOf("WITH n AS")) + 1))).isNotEmpty();
+            } catch (Exception e) { throw new IllegalStateException(e); }
+            throw new IllegalStateException("roll back");
+        })).hasMessageContaining("roll back");
+        var after = captured.get();
+        assertThat(after).isNotNull();
         assertThat(((Number) after.get("owners_over_max_owned")).longValue()).isEqualTo(((Number) before.get("owners_over_max_owned")).longValue() + 1);
         assertThat(((Number) after.get("max_owned_found")).longValue()).isGreaterThanOrEqualTo(10);
         assertThat(((Number) after.get("owners_with_many_pending")).longValue()).isEqualTo(((Number) before.get("owners_with_many_pending")).longValue() + 1);
         // ACTIVE + SUSPENDED with the same normalized name conflict; the REJECTED copy does not count as live.
         assertThat(((Number) after.get("name_conflicts_live")).longValue()).isEqualTo(((Number) before.get("name_conflicts_live")).longValue() + 1);
         assertThat(((Number) after.get("name_groups_any_status")).longValue()).isEqualTo(((Number) before.get("name_groups_any_status")).longValue() + 1);
-        assertThat(rejectedDuplicate).isNotNull();
+        // nothing of it survived, the index is back
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_organizations_name_normalized_live'", Long.class)).isEqualTo(1);
+    }
 
-        // The detail file runs too and lists the conflict.
-        String detail = script("p2-precheck.sql");
-        assertThat(jdbc.queryForList(detail.substring(detail.indexOf("WITH n AS"), detail.indexOf(";", detail.indexOf("WITH n AS")) + 1))).isNotEmpty();
+    /**
+     * The pre-check normalizes names in SQL (no unaccent extension) and must agree with the Java NameNormalizer on what the
+     * maintainer can meet: Vietnamese names, case, extra and exotic-but-common spaces. Other Latin diacritics are outside the
+     * SQL approximation (V58, which uses the Java class, is the real gate and aborts safely).
+     */
+    @Test void theSqlNameNormalizationOfThePrecheckAgreesWithTheJavaNormalizer() throws Exception {
+        String summary = script("p2-precheck-summary.sql");
+        var matcher = java.util.regex.Pattern.compile("regexp_replace\\(translate\\(.*?, ' ', 'g'\\)", java.util.regex.Pattern.DOTALL).matcher(summary);
+        assertThat(matcher.find()).isTrue();
+        String expression = matcher.group().replace("o.name", "sample.name");
+        String[] names = {
+            "CLB Đồ Họa", "clb do hoa", "CLB  Đồ  Họa", "  Câu lạc bộ Võ thuật  ", "ĐOÀN TRƯỜNG", "Nhịp Xuân", "Ư Ơ Ê Ô Ă Â đ Đ",
+            "UIT-Store", "Hội sinh viên (UIT) 2026", "Tuổi trẻ Phượng Hoàng", "Quỳnh Nguyễn Ý Ỹ", "a\u00a0b", "tab\there", "line\nbreak",
+            "ẢẠẤẦẨẪẬẮẰẲẴẶ", "ÉÈẺẼẸẾỀỂỄỆ", "ÍÌỈĨỊ", "ÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢ", "ÚÙỦŨỤỨỪỬỮỰ", "ÝỲỶỸỴ",
+            "Đội Văn Nghệ Khoa Học Máy Tính", "CLB Tin học & Robot", "Gian hàng #1", "   ", "", "Nhóm 3/2", "Lớp KHMT2023.1",
+            java.text.Normalizer.normalize("Đồ Họa Nhịp Xuân", java.text.Normalizer.Form.NFD),
+        };
+        for (String name : names) {
+            String sql = jdbc.queryForObject("SELECT " + expression + " FROM (SELECT ?::text AS name) sample", String.class, name);
+            assertThat(sql).as("SQL normalization of [%s]", name).isEqualTo(com.uitmerch.backend.common.util.NameNormalizer.normalize(name));
+        }
     }
 }

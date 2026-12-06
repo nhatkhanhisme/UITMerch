@@ -11,7 +11,7 @@
 --   orgs_without_name            organizations whose name is blank (normalizes to an empty slug)
 --   active_with_inactive_owner   ACTIVE organizations whose owner is deactivated
 WITH n AS (
-    SELECT o.id, o.owner_id, o.status, regexp_replace(translate(lower(btrim(normalize(o.name, NFC))), 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'), '\s+', ' ', 'g') AS norm FROM organizations o
+    SELECT o.id, o.owner_id, o.status, regexp_replace(translate(lower(btrim(normalize(o.name, NFC))), 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ', 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'), '[\s\u00a0]+', ' ', 'g') AS norm FROM organizations o
 )
 SELECT
     (SELECT count(*) FROM (SELECT owner_id FROM organizations WHERE status IN ('PENDING','ACTIVE','SUSPENDED') GROUP BY owner_id HAVING count(*) > 5) x) AS owners_over_max_owned,

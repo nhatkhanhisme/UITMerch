@@ -34,4 +34,10 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     /** Every organization {@code userId} belongs to, in any role. */
     @Query("SELECT o FROM Organization o JOIN OrganizationMember m ON m.orgId = o.id WHERE m.userId = :userId")
     Page<Organization> findByMember(@Param("userId") UUID userId, Pageable pageable);
+
+    boolean existsBySlug(String slug);
+
+    boolean existsByNameNormalizedAndStatusIn(String nameNormalized, java.util.Collection<OrganizationStatus> statuses);
+
+    boolean existsByNameNormalizedAndStatusInAndIdNot(String nameNormalized, java.util.Collection<OrganizationStatus> statuses, UUID id);
 }

@@ -29,7 +29,10 @@ public class FlywayMaintenance {
         properties.setProperty("socketTimeout", "120");
         if (action.equals("validate")) properties.setProperty("options", "-c default_transaction_read_only=on");
         ds.setConnectionProperties(properties);
-        var flyway = Flyway.configure().dataSource(ds).locations("filesystem:src/main/resources/db/migration")
+        // classpath, not filesystem: V58 is a Java migration, which only the compiled classes can supply
+        // (flyway-maintenance.sh puts target/classes on the classpath). A filesystem location cannot see it, and
+        // validate would then report an applied migration that is not resolved locally.
+        var flyway = Flyway.configure().dataSource(ds).locations("classpath:db/migration")
                 .ignoreMigrationPatterns("*:pending").load();
         if (action.equals("repair-v16")) {
             var validation = flyway.validateWithResult();
