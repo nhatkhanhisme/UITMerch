@@ -35,6 +35,12 @@ class OrganizationIsolationFeatureTest extends BackendFeatureTest {
     @Autowired OrderRepository orders;
     @Autowired PickupScheduleRepository schedules;
 
+    private static Map<String, Object> with(Map<String, String> schedule, List<java.util.UUID> orderIds) {
+        var body = new java.util.HashMap<String, Object>(schedule);
+        body.put("orderIds", orderIds);
+        return body;
+    }
+
     private String bearer(User user) { return "Bearer " + token(user); }
 
     private MockHttpServletRequestBuilder req(HttpMethod method, String path, String auth, Object body) throws Exception {
@@ -110,9 +116,15 @@ class OrganizationIsolationFeatureTest extends BackendFeatureTest {
         notFound(HttpMethod.GET, orgA + "/orders/" + orderB.getId() + "/campaign-context", authA, null);
         notFound(HttpMethod.GET, orgA + "/pickup-schedules/" + scheduleB.getId() + "/orders", authA, null);
         notFound(HttpMethod.GET, orgA + "/pickup-schedules/" + scheduleB.getId() + "/orders/page", authA, null);
-        // Observed: refused with 400 (not 404) because the order is looked up first; nothing is attached or leaked.
-        mvc.perform(req(HttpMethod.POST, orgA + "/pickup-schedules", authA, Map.of("pickupDate", LocalDate.now().plusDays(2).toString(),
-            "pickupTimeSlot", "09:00", "location", "A1", "orderIds", List.of(orderB.getId())))).andExpect(status().isBadRequest());
+        // Another organization's order answers exactly like one that does not exist (404), so ids cannot be probed.
+        var schedule = Map.of("pickupDate", LocalDate.now().plusDays(2).toString(), "pickupTimeSlot", "09:00", "location", "A1");
+        String elsewhere = mvc.perform(req(HttpMethod.POST, orgA + "/pickup-schedules", authA, with(schedule, List.of(orderB.getId()))))
+            .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        java.util.UUID unknown = java.util.UUID.randomUUID();
+        String missing = mvc.perform(req(HttpMethod.POST, orgA + "/pickup-schedules", authA, with(schedule, List.of(unknown))))
+            .andExpect(status().isNotFound()).andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(json.readTree(elsewhere).path("message").asText().replace(orderB.getId().toString(), "ID"))
+            .isEqualTo(json.readTree(missing).path("message").asText().replace(unknown.toString(), "ID"));
         org.assertj.core.api.Assertions.assertThat(orders.findById(orderB.getId()).orElseThrow().getPickupScheduleId()).isNull();
         // B's route with A's token
         for (String path : List.of("/orders", "/pickup-schedules", "/analytics", "/campaigns"))

@@ -122,7 +122,7 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - #84 reached `main` through release PR #85 (merge commit `a12a4e2`); Render live at 2026-12-06T05:55Z.
 - Post-deploy checks by the maintainer: Flyway 56; `organizations_without_one_owner = 0`; `owner_member_differs_from_owner_id = 0`; `members_not_owner = 0`; `members_total = organizations_total = 38`.
 - Rollback target: `a647219` (the P1b release). Runbook: `p2a-runbook.md`.
-- B1 (#88) is merged into `dev` but NOT released. **Release plan (2026-12-06): B1, B2 and B3 go to production together in one release** (no migration). Rollback target for that release: `a12a4e2` (the P2 PR A release, live now). B2 (merch, event) and B3 (order, `ImageUploadController`, `/mine`, `OrganizationService.update/resubmit`, 404 unification, notifications) are separate PRs into `dev`; the combined runbook is `p2b-runbook.md` (written with B3). C (V57 to V59) and D follow after that release.
+- B1 (#88) is merged into `dev` but NOT released. **Release plan (2026-12-06): B1, B2 and B3 go to production together in one release** (no migration). Rollback target for that release: `a12a4e2` (the P2 PR A release, live now). B2 (merch, event) and B3 (order, `ImageUploadController`, `/mine`, `OrganizationService.update/resubmit`, 404 unification, notifications) are separate PRs into `dev`; the combined runbook is `p2b-runbook.md` (in the B3 PR, with the list of the places that still use `owner_id`). C (V57 to V59) and D follow after that release.
 
 ## Backlog (CI)
 - The first CI run on `main` after #85 failed with "Maven dependency resolution failed" (temporary network error) and passed on re-run. The dependency and secret scan job should retry the Maven resolve once or twice before failing, because a transient error blocks the deploy.
@@ -154,4 +154,4 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 | P0 hardening | Đã merge vào `dev`; nằm trong release #67 |
 | P1a schema trạng thái org | Đã merge vào `dev` (#66); nằm trong release #67 |
 | P1b state machine | LIVE on production since 2026-12-05T14:49Z (#81, release #82) |
-| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A live; B1 merged into `dev`, B2 and B3 in progress (one combined release), see "P2 preparation" |
+| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A live; B1 merged into `dev`, B2 merged, B3 in review (one combined release), see "P2 preparation" |

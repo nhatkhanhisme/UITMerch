@@ -6,7 +6,8 @@ import com.uitmerch.backend.common.storage.StorageService;
 import com.uitmerch.backend.common.service.RateLimiterService;
 import com.uitmerch.backend.common.exception.*;
 import com.uitmerch.backend.common.upload.FileUploadResponse;
-import com.uitmerch.backend.organization.repository.OrganizationRepository;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,7 +19,7 @@ import java.util.*;
 @RestController @RequestMapping("/api/v1/uploads") @RequiredArgsConstructor
 public class ImageUploadController {
     private final StorageService storage;
-    private final OrganizationRepository organizations;
+    private final OrgAccess access;
     private final RateLimiterService rates;
     @Value("${app.storage.avatar-bucket:avatars}") private String avatarBucket;
     @Value("${app.storage.organization-bucket:org-assets}") private String orgBucket;
@@ -30,7 +31,8 @@ public class ImageUploadController {
     @PostMapping("/organizations/{id}/{kind}") @PreAuthorize("hasRole('ORGANIZER')")
     public BaseResponse<FileUploadResponse> organization(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@PathVariable UUID id,@PathVariable String kind,@RequestParam MultipartFile file) {
         if(!Set.of("logo","cover","merch","events").contains(kind)) throw new ValidationException("Invalid image purpose.");
-        organizations.findByIdAndOwnerId(id,UUID.fromString(actor)).orElseThrow(()->new ResourceNotFoundException("Organization not found for this account."));
+        // Profile images need ORG_SETTINGS; catalog images (merch, events) need CATALOG_WRITE.
+        access.require(UUID.fromString(actor),id,Set.of("logo","cover").contains(kind)?OrganizationPermission.ORG_SETTINGS:OrganizationPermission.CATALOG_WRITE);
         limit(actor);
         return BaseResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),orgBucket,"organizations/"+id+"/"+kind));
     }

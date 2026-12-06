@@ -4,6 +4,7 @@ import com.uitmerch.backend.common.exception.ForbiddenException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import com.uitmerch.backend.organization.entity.Organization;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
+import jakarta.persistence.EntityManager;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +21,7 @@ import org.springframework.web.context.request.RequestContextHolder;
  *       so existence is not revealed;</li>
  *   <li>a member whose role lacks the permission: 403.</li>
  * </ul>
+ * The organization it returns is a detached snapshot: read it, never modify and save it (write paths lock and reload).
  * It lives in the service layer on purpose: a {@code @PreAuthorize} would turn the 404 into a 403.
  * Within one HTTP request the membership is loaded once (endpoints that pass through two services check twice);
  * outside a request nothing is cached.
@@ -31,6 +33,7 @@ public class OrgAccess {
     private static final String CACHE_ATTRIBUTE = OrgAccess.class.getName() + ".memberships";
 
     private final OrganizationRepository organizations;
+    private final EntityManager entityManager;
 
     /** Requires membership with {@code permission}; returns the organization. */
     @Transactional(readOnly = true)
@@ -54,6 +57,9 @@ public class OrgAccess {
         if (cache != null && cache.containsKey(key)) return cache.get(key);
         OrgMembership found = organizations.findMembership(userId, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        // The organization handed out is a snapshot, never a managed entity: a write path that locks and reloads the
+        // row in the same transaction would otherwise see "conflicting version of entity already held in the context".
+        entityManager.detach(found.organization());
         // Only grants are cached; a denial throws before this line, so it can never be remembered as a grant.
         if (cache != null) cache.put(key, found);
         return found;
