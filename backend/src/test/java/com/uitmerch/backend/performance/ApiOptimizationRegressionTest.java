@@ -90,7 +90,7 @@ class ApiOptimizationRegressionTest {
     Fixture fixture(int count) {
         User customer = user(UserRole.CUSTOMER), owner = user(UserRole.ORGANIZER);
         UUID orgId = UUID.randomUUID(), scheduleId = UUID.randomUUID(), merchId = UUID.randomUUID();
-        jdbc.update("INSERT INTO organizations(id,owner_id,name,status) VALUES (?,?,'Optimization','ACTIVE')", orgId, owner.getId());
+        jdbc.update("INSERT INTO organizations(id,owner_id,name,status) VALUES (?,?,?,'ACTIVE')", orgId, owner.getId(), "Optimization " + orgId); // names of live organizations are unique (V59)
         jdbc.update("INSERT INTO organization_members(org_id,user_id,role) VALUES (?,?,'OWNER')", orgId, owner.getId());
         jdbc.update("INSERT INTO pickup_schedules(id,org_id,pickup_date,pickup_time_slot,location) VALUES (?,?,CURRENT_DATE,'09:00-10:00','UIT')", scheduleId, orgId);
         jdbc.update("INSERT INTO merch_items(id,org_id,name,price,stock,status) VALUES (?,?,'Current product name',77000,1000,'PUBLISHED')", merchId, orgId);
