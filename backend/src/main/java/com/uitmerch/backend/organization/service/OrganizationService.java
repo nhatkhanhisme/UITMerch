@@ -1,7 +1,9 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ConflictException;
+import com.uitmerch.backend.common.util.NameNormalizer;
 import com.uitmerch.backend.common.util.SlugGenerator;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
 import org.springframework.cache.annotation.CacheEvict;
 import com.uitmerch.backend.common.enums.MerchItemStatus;
@@ -47,6 +49,7 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationManageResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
+        requireNameFree(request.name(), null);
         Organization org = Organization.builder()
             .ownerId(ownerId)
             .name(request.name())
@@ -54,7 +57,14 @@ public class OrganizationService {
             .description(request.description())
             .build();
 
-        Organization saved = organizationRepository.save(org);
+        Organization saved;
+        try {
+            saved = organizationRepository.saveAndFlush(org);
+        } catch (DataIntegrityViolationException e) {
+            // Two creations with the same name picked the same slug at the same moment: ask the client to try again.
+            if (OrganizationConstraints.violates(e, OrganizationConstraints.SLUG)) throw new ConflictException("Please try again.");
+            throw e;
+        }
         statusHistory.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.API));
         // Dual write: owner_id stays the source for access decisions until the gates move to membership; the OWNER
         // row is saved in the same transaction so the two can never disagree.
@@ -83,6 +93,7 @@ public class OrganizationService {
         access.require(ownerId, orgId, OrganizationPermission.ORG_SETTINGS); // who may; the entity below is what gets written
         Organization org = organizationRepository.findLockedById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
+        requireNameFree(org.getName(), org.getId()); // the name may have been taken while it was rejected
         statusHistory.save(org.resubmit(ownerId, StatusChangeSource.API, Instant.now()));
         Organization saved = organizationRepository.save(org);
         return OrganizationManageResponse.from(saved, countPublishedMerch(saved.getId()),
@@ -101,6 +112,7 @@ public class OrganizationService {
         }
 
         if (request.name() != null && !request.name().isBlank()) {
+            requireNameFree(request.name(), org.getId());
             org.setName(request.name());
         }
         if (request.description() != null) {
@@ -139,6 +151,15 @@ public class OrganizationService {
     public Organization getOrganizationEntityById(UUID orgId) {
         return organizationRepository.findById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
+    }
+
+    /** 409 when another ACTIVE or SUSPENDED organization already has this name (diacritics, case and spacing ignored). */
+    private void requireNameFree(String name, UUID selfId) {
+        String normalized = NameNormalizer.normalize(name);
+        boolean taken = selfId == null
+            ? organizationRepository.existsByNameNormalizedAndStatusIn(normalized, OrganizationStatus.NAME_HOLDING)
+            : organizationRepository.existsByNameNormalizedAndStatusInAndIdNot(normalized, OrganizationStatus.NAME_HOLDING, selfId);
+        if (taken) throw new ConflictException("An organization with this name already exists.");
     }
 
     private OrganizationResponse withFollowers(OrganizationResponse r, Map<UUID, Long> followers) {

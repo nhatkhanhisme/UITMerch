@@ -22,6 +22,9 @@ public enum OrganizationStatus {
     SUSPENDED,    // Taken off sale by an admin; orders in flight are still handled
     ARCHIVED;     // Terminal
 
+    /** The statuses that hold an organization name: only one such organization per normalized name (V59). */
+    public static final java.util.Set<OrganizationStatus> NAME_HOLDING = java.util.EnumSet.of(ACTIVE, SUSPENDED);
+
     /** Whether the state machine allows moving from this status to {@code to}. */
     public boolean canMoveTo(OrganizationStatus to) {
         return switch (this) {
