@@ -2,7 +2,7 @@ package com.uitmerch.backend.analytics.service;
 
 import com.uitmerch.backend.analytics.dto.AnalyticsResponse;
 import com.uitmerch.backend.common.exception.ValidationException;
-import com.uitmerch.backend.organization.service.OrganizationService;
+import com.uitmerch.backend.organization.access.OrgAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,11 +18,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AnalyticsService {
     private final JdbcTemplate jdbc;
-    private final OrganizationService organizations;
+    private final OrgAccess access;
 
     @Transactional(readOnly = true)
     public AnalyticsResponse report(UUID owner, UUID org, LocalDate from, LocalDate to) {
-        organizations.getOwnOrganizationEntity(owner, org);
+        access.requireMember(owner, org); // read access: any member
         LocalDate end = to == null ? LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")) : to;
         LocalDate start = from == null ? end.minusDays(29) : from;
         if (start.isAfter(end) || ChronoUnit.DAYS.between(start, end) >= 366 || end.getYear() >= 9999) {
