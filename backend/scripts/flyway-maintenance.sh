@@ -4,8 +4,10 @@ backend_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 maintenance_build="$(mktemp -d /tmp/uitmerch-flyway.XXXXXX)"
 trap 'rm -rf "$maintenance_build"' EXIT
 cd "$backend_dir"
+# Compile first: V58 is a Java migration and the SQL migrations are read from target/classes too.
+./mvnw -q compile
 ./mvnw -q dependency:build-classpath -Dmdep.outputFile="$maintenance_build/classpath"
-maintenance_classpath="$(cat "$maintenance_build/classpath")"
+maintenance_classpath="$backend_dir/target/classes:$(cat "$maintenance_build/classpath")"
 javac -proc:none -cp "$maintenance_classpath" -d "$maintenance_build" scripts/FlywayMaintenance.java
 # Keep connection diagnostics private: JDBC/Flyway can log the configured database URL.
 maintenance_log="$(mktemp /tmp/uitmerch-flyway-log.XXXXXX)"
