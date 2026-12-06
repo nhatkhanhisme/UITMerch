@@ -116,7 +116,16 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 **Rule for PR C:** its runbook must require running `p2-precheck-summary.sql` again right before the release (`name_conflicts_live` must be 0).
 
 ### 5. Progress
-- PR A (`feature/organization-p2a-members`): code done and tested; PR open into `dev`, runbook `p2a-runbook.md`. Next PRs (B1 and later) start only after the maintainer confirms A is on production.
+- PR A (`feature/organization-p2a-members`): live on production (see "P2 PR A: LIVE"). Next PRs (B1 and later) start only after the maintainer confirms A is on production.
+
+## P2 PR A: LIVE on production (2026-12-06)
+- #84 reached `main` through release PR #85 (merge commit `a12a4e2`); Render live at 2026-12-06T05:55Z.
+- Post-deploy checks by the maintainer: Flyway 56; `organizations_without_one_owner = 0`; `owner_member_differs_from_owner_id = 0`; `members_not_owner = 0`; `members_total = organizations_total = 38`.
+- Rollback target: `a647219` (the P1b release). Runbook: `p2a-runbook.md`.
+- Next: PR B1 (`OrgAccess` + analytics, campaign, pickup, order history). No migration.
+
+## Backlog (CI)
+- The first CI run on `main` after #85 failed with "Maven dependency resolution failed" (temporary network error) and passed on re-run. The dependency and secret scan job should retry the Maven resolve once or twice before failing, because a transient error blocks the deploy.
 
 ## Backlog for P5 (members)
 - Partial unique index: exactly one OWNER per organization, `CREATE UNIQUE INDEX ... ON organization_members (org_id) WHERE role = 'OWNER'` (the plan already lists it in V70). V56 only has `UNIQUE (org_id, user_id)`, so until then the database does not forbid a second OWNER row; the invariant is held by the code and checked by `OrganizationMembershipFeatureTest` and `p2a-postcheck.sql`. Before creating the index, check that no organization has more than one OWNER (`organizations_without_one_owner` in `p2a-postcheck.sql` counts both cases).
@@ -145,4 +154,4 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 | P0 hardening | Đã merge vào `dev`; nằm trong release #67 |
 | P1a schema trạng thái org | Đã merge vào `dev` (#66); nằm trong release #67 |
 | P1b state machine | LIVE on production since 2026-12-05T14:49Z (#81, release #82) |
-| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A (members table) in progress, see "P2 preparation" |
+| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A live; B1 in progress, see "P2 preparation" |
