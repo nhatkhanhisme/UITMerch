@@ -11,9 +11,12 @@ import com.uitmerch.backend.organization.dto.CreateOrganizationRequest;
 import com.uitmerch.backend.organization.dto.OrganizationManageResponse;
 import com.uitmerch.backend.organization.dto.OrganizationResponse;
 import com.uitmerch.backend.organization.dto.UpdateOrganizationRequest;
+import com.uitmerch.backend.organization.entity.OrganizationMember;
+import com.uitmerch.backend.organization.entity.OrganizationMemberRole;
 import com.uitmerch.backend.organization.entity.OrganizationStatusHistory;
 import com.uitmerch.backend.organization.entity.StatusChangeSource;
 import com.uitmerch.backend.organization.entity.Organization;
+import com.uitmerch.backend.organization.repository.OrganizationMemberRepository;
 import com.uitmerch.backend.organization.repository.OrganizationRepository;
 import com.uitmerch.backend.organization.repository.OrganizationStatusHistoryRepository;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +39,7 @@ public class OrganizationService {
     private final MerchItemRepository merchItemRepository;
     private final FollowRepository followRepository;
     private final OrganizationStatusHistoryRepository statusHistory;
+    private final OrganizationMemberRepository members;
 
     @Transactional
     public OrganizationManageResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
@@ -47,6 +51,9 @@ public class OrganizationService {
 
         Organization saved = organizationRepository.save(org);
         statusHistory.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.API));
+        // Dual write: owner_id stays the source for access decisions until the gates move to membership; the OWNER
+        // row is saved in the same transaction so the two can never disagree.
+        members.save(new OrganizationMember(saved.getId(), ownerId, OrganizationMemberRole.OWNER));
         return OrganizationManageResponse.from(saved, 0L, 0L);
     }
 

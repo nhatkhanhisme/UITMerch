@@ -219,7 +219,7 @@ class CheckoutSecurityFeatureTest extends BackendFeatureTest {
     @Test void aSeedAccountDisabledByV46CannotSignInWhileItsOrganizationSells() throws Exception {
         User owner=users.save(User.builder().email(UUID.randomUUID()+"@uit.edu.vn").fullName("Seed Organizer")
             .passwordHash(SEED_HASH).role(UserRole.ORGANIZER).isVerified(true).build());
-        var org=organizations.save(Organization.builder().ownerId(owner.getId()).name("Seed "+UUID.randomUUID())
+        var org=ownedOrganization(Organization.builder().ownerId(owner.getId()).name("Seed "+UUID.randomUUID())
             .status(OrganizationStatus.ACTIVE).build());
         var product=product(org,10);var customer=user(UserRole.CUSTOMER);
         // Before V46 the public seed password signs in: the hash is the seed one, so the refusals below are not vacuous.

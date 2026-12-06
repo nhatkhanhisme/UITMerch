@@ -17,7 +17,7 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
     }
 
     private Organization named(com.uitmerch.backend.auth.entity.User owner, String name, OrganizationStatus status) {
-        var org = organizations.save(Organization.builder().ownerId(owner.getId()).name(name).status(OrganizationStatus.ACTIVE).build());
+        var org = ownedOrganization(Organization.builder().ownerId(owner.getId()).name(name).status(OrganizationStatus.ACTIVE).build());
         return status == OrganizationStatus.ACTIVE ? org : withStatus(org, status, status == OrganizationStatus.PENDING ? null : "r");
     }
 

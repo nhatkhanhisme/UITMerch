@@ -108,10 +108,15 @@ Why this order: A first (everything else reads it); B1 to B3 shrink the change p
 8. **Ban rule by OWNER membership** (point 2 above): in P2, or in P5 with transfer-ownership?
 9. **ADMIN on org-scoped endpoints.** After B1 to B3 an admin who is not a member gets 404 on organizer endpoints (today 403 by role). Confirm that admins keep using the `/admin` endpoints only.
 
-### 4. Next steps
-1. Maintainer runs `p2-precheck-summary.sql` (and `p2-precheck.sql` if anything is non-zero) on production and sends the one row.
-2. Maintainer answers section 3.
-3. Then branch `feature/organization-p2a-members` from `dev` (PR A).
+### 4. Maintainer answers (2026-12-05) and pre-check result
+Production `p2-precheck-summary.sql`: `owners_over_max_owned = 0`, `max_owned_found = 4`, `owners_with_many_pending = 0`, `name_conflicts_live = 0`, `name_groups_any_status = 0`, `orgs_without_name = 0`, `active_with_inactive_owner = 35`.
+
+All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P2 section). In short: ship P2 before invitations; keep the older name, 409 on a unique-name hit; names compare without diacritics, case and extra spaces; slug stored only; quota 5 / 1 PENDING / 5 per day with grandfathering, also on `resubmit`; notify by `ORDER_MANAGE`, cancel email to OWNER only; another organization's order is a 404; the ban rule stays on `owner_id` until P5 (P2 adds an invariant test `owner_id` = OWNER member); admin without membership gets 404.
+
+**Rule for PR C:** its runbook must require running `p2-precheck-summary.sql` again right before the release (`name_conflicts_live` must be 0).
+
+### 5. Progress
+- PR A (`feature/organization-p2a-members`): code done and tested; PR open into `dev`, runbook `p2a-runbook.md`. Next PRs (B1 and later) start only after the maintainer confirms A is on production.
 
 ## Release #67 (`dev` → `main`) = P0 + P1a (+ fix dependency #68)
 - Đi cùng nhau có chủ đích: P1a thuần additive (V53 chỉ `ADD VALUE` và chưa có code nào ghi giá trị mới; V54 chỉ thêm cột có default và bảng mới), nên rollback về `0273aeb` (đầu `main` trước release) vẫn chạy được trên schema mới.
@@ -136,4 +141,4 @@ Why this order: A first (everything else reads it); B1 to B3 shrink the change p
 | P0 hardening | Đã merge vào `dev`; nằm trong release #67 |
 | P1a schema trạng thái org | Đã merge vào `dev` (#66); nằm trong release #67 |
 | P1b state machine | LIVE on production since 2026-12-05T14:49Z (#81, release #82) |
-| P2 members, `OrgAccess`, slug/name, quota | Preparation only: see "P2 preparation" below. No code yet |
+| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A (members table) in progress, see "P2 preparation" |

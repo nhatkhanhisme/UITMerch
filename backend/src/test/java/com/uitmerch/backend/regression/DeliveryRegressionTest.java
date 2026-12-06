@@ -153,6 +153,7 @@ class DeliveryRegressionTest {
             .passwordHash("not-used").fullName("Embedding test").role(UserRole.ORGANIZER).build());
         var org = organizations.save(Organization.builder().ownerId(user.getId())
             .name("Embedding test").status(OrganizationStatus.ACTIVE).build());
+        jdbc.update("INSERT INTO organization_members(org_id,user_id,role) VALUES (?,?,'OWNER')", org.getId(), user.getId());
         var item = products.save(MerchItem.builder().orgId(org.getId()).name("Original title")
             .price(BigDecimal.ONE).stock(1).status(MerchItemStatus.PUBLISHED).build());
         var productionQueue = new ProdMerchEmbeddingService(jdbc, jobs);
