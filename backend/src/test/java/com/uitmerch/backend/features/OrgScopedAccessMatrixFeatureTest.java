@@ -123,6 +123,32 @@ class OrgScopedAccessMatrixFeatureTest extends BackendFeatureTest {
         assertMatrix(s, List.of(new Call("order history", HttpMethod.GET, s.base + "/orders/" + s.order.getId() + "/history", null)));
     }
 
+    @Test void merchRoutesFollowMembership() throws Exception {
+        Scene s = new Scene();
+        assertMatrix(s, List.of(
+            new Call("merch list", HttpMethod.GET, s.base + "/merchs", null),
+            new Call("merch detail", HttpMethod.GET, s.base + "/merchs/" + s.merch.getId(), null),
+            new Call("merch create", HttpMethod.POST, s.base + "/merchs", Map.of("name", "Matrix merch", "price", 1000, "stock", 1)),
+            new Call("merch update", HttpMethod.PATCH, s.base + "/merchs/" + s.merch.getId(), Map.of("name", "Renamed")),
+            new Call("merch delete", HttpMethod.DELETE, s.base + "/merchs/" + s.merch.getId(), null)));
+    }
+
+    @Test void eventRoutesFollowMembership() throws Exception {
+        Scene s = new Scene();
+        MockHttpServletResponse created = mvc.perform(request(HttpMethod.POST, s.base + "/events").header("Authorization", "Bearer " + token(s.owner))
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("title", "Seed event")))).andReturn().getResponse();
+        assertThat(created.getStatus()).isBetween(200, 201);
+        String eventId = json.readTree(created.getContentAsString()).path("data").path("id").asText();
+        assertMatrix(s, List.of(
+            new Call("event list", HttpMethod.GET, s.base + "/events", null),
+            new Call("event detail", HttpMethod.GET, s.base + "/events/" + eventId, null),
+            new Call("event create", HttpMethod.POST, s.base + "/events", Map.of("title", "Matrix event")),
+            new Call("event update", HttpMethod.PATCH, s.base + "/events/" + eventId, Map.of("title", "Renamed event")),
+            new Call("event attach merch", HttpMethod.POST, s.base + "/events/" + eventId + "/merch", Map.of("merchId", s.merch.getId())),
+            new Call("event detach merch", HttpMethod.DELETE, s.base + "/events/" + eventId + "/merch/" + s.merch.getId(), null),
+            new Call("event delete", HttpMethod.DELETE, s.base + "/events/" + eventId, null)));
+    }
+
     @Test void aRemovedMemberIsOutImmediately() throws Exception {
         Organization org = organization();
         User manager = user(UserRole.ORGANIZER);

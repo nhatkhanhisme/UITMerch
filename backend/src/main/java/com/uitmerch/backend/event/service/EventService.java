@@ -23,6 +23,8 @@ import com.uitmerch.backend.merch.service.CategoryService;
 import com.uitmerch.backend.merch.repository.MerchImageRepository;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.entity.Organization;
+import com.uitmerch.backend.organization.access.OrgAccess;
+import com.uitmerch.backend.organization.access.OrganizationPermission;
 import com.uitmerch.backend.organization.service.OrganizationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -46,12 +48,13 @@ public class EventService {
     private final MerchItemRepository merchItemRepository;
     private final MerchImageRepository merchImageRepository;
     private final CategoryService categoryService;
+    private final OrgAccess access;
     private final OrganizationService organizationService;
     private final PublicationService publicationService;
 
     @Transactional
     public EventResponse createEvent(UUID ownerId, UUID orgId, CreateEventRequest request) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
 
         validateDates(request.startsAt(), request.endsAt());
 
@@ -80,14 +83,14 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public Page<EventResponse> getOwnEvents(UUID ownerId, UUID orgId, Pageable pageable) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.requireMember(ownerId, orgId);
         return eventRepository.findByOrgId(org.getId(), pageable)
             .map(EventResponse::from);
     }
 
     @Transactional(readOnly = true)
     public EventResponse getOwnEvent(UUID ownerId, UUID orgId, UUID eventId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.requireMember(ownerId, orgId);
         Event event = eventRepository.findByIdAndOrgId(eventId, org.getId())
             .orElseThrow(() -> new ResourceNotFoundException("Event", eventId.toString()));
         List<MerchResponse> merch = fetchMerchForEvent(eventId);
@@ -96,7 +99,7 @@ public class EventService {
 
     @Transactional
     public EventResponse updateEvent(UUID ownerId, UUID orgId, UUID eventId, UpdateEventRequest request) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
         Event event = eventRepository.findLockedById(eventId).filter(e -> e.getOrgId().equals(org.getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Event", eventId.toString()));
 
@@ -134,7 +137,7 @@ public class EventService {
 
     @Transactional
     public void deleteEvent(UUID ownerId, UUID orgId, UUID eventId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
         Event event = eventRepository.findByIdAndOrgId(eventId, org.getId())
             .orElseThrow(() -> new ResourceNotFoundException("Event", eventId.toString()));
         eventRepository.delete(event); // event_merch rows cascade via FK
@@ -142,7 +145,7 @@ public class EventService {
 
     @Transactional
     public EventResponse attachMerch(UUID ownerId, UUID orgId, UUID eventId, UUID merchId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
         Event event = eventRepository.findByIdAndOrgId(eventId, org.getId())
             .orElseThrow(() -> new ResourceNotFoundException("Event", eventId.toString()));
 
@@ -168,7 +171,7 @@ public class EventService {
 
     @Transactional
     public void detachMerch(UUID ownerId, UUID orgId, UUID eventId, UUID merchId) {
-        Organization org = organizationService.getOwnOrganizationEntity(ownerId, orgId);
+        Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
         eventRepository.findByIdAndOrgId(eventId, org.getId())
             .orElseThrow(() -> new ResourceNotFoundException("Event", eventId.toString()));
 
