@@ -46,9 +46,11 @@ public class OrganizationService {
     private final OrganizationStatusHistoryRepository statusHistory;
     private final OrganizationMemberRepository members;
     private final OrgAccess access;
+    private final OrganizationQuota quota;
 
     @Transactional
     public OrganizationManageResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
+        quota.lockAndCheck(ownerId);
         requireNameFree(request.name(), null);
         Organization org = Organization.builder()
             .ownerId(ownerId)
@@ -91,8 +93,10 @@ public class OrganizationService {
     @Transactional
     public OrganizationManageResponse resubmit(UUID ownerId, UUID orgId) {
         access.require(ownerId, orgId, OrganizationPermission.ORG_SETTINGS); // who may; the entity below is what gets written
+        quota.lock(ownerId); // user row first, then the organization row
         Organization org = organizationRepository.findLockedById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
+        if (org.getStatus() == OrganizationStatus.REJECTED) quota.check(ownerId); // any other status is the state machine's 409
         requireNameFree(org.getName(), org.getId()); // the name may have been taken while it was rejected
         statusHistory.save(org.resubmit(ownerId, StatusChangeSource.API, Instant.now()));
         Organization saved = organizationRepository.save(org);
