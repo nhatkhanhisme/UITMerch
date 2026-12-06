@@ -132,13 +132,6 @@ public class OrganizationService {
         return page.map(org -> withFollowers(OrganizationResponse.from(org, counts.getOrDefault(org.getId(), 0L)), followers));
     }
 
-    // Used by other modules (merch, event, order) to verify ownership and org exists
-    @Transactional(readOnly = true)
-    public Organization getOwnOrganizationEntity(UUID ownerId, UUID orgId) {
-        return organizationRepository.findByIdAndOwnerId(orgId, ownerId)
-            .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
-    }
-
     // Used when we need org data without ownership check (e.g. notifying org owner on customer cancel)
     @Transactional(readOnly = true)
     public Organization getOrganizationEntityById(UUID orgId) {

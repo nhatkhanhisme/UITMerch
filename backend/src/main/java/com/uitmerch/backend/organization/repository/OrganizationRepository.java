@@ -14,10 +14,6 @@ import java.util.UUID;
 
 public interface OrganizationRepository extends JpaRepository<Organization, UUID> {
 
-    Page<Organization> findByOwnerId(UUID ownerId, Pageable pageable);
-
-    Optional<Organization> findByIdAndOwnerId(UUID id, UUID ownerId);
-
     Optional<Organization> findByIdAndStatus(UUID id, OrganizationStatus status);
 
     Page<Organization> findByStatus(OrganizationStatus status, Pageable pageable);
@@ -26,10 +22,6 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Organization o WHERE o.id = :id")
     Optional<Organization> findLockedById(@Param("id") UUID id);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT o FROM Organization o WHERE o.id = :id AND o.ownerId = :ownerId")
-    Optional<Organization> findLockedByIdAndOwnerId(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
 
     @Query("SELECT o.id FROM Organization o WHERE o.ownerId = :ownerId AND o.status = :status ORDER BY o.id")
     java.util.List<UUID> findIdsByOwnerIdAndStatus(@Param("ownerId") UUID ownerId, @Param("status") OrganizationStatus status);
