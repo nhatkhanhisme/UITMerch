@@ -133,6 +133,11 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - Rollback target: `a12a4e2` (P2 PR A). Runbook: `p2b-runbook.md`. No migration.
 - PR C (names and slug, V57 to V59) is in review on branch `feature/organization-p2c-names-slug`, runbook `p2c-runbook.md` (the pre-check `p2-precheck-summary.sql` must be re-run right before its release; `name_conflicts_live` must be 0). D (quota) after C.
 
+## Backlog from P2 C (not scheduled)
+- **V59 trigger, UPDATE branch:** when a rename leaves `name_normalized` unchanged (for example only the case changes), the trigger recomputes it with the SQL approximation and overwrites the value the application wrote with the Java `NameNormalizer`. They agree for Vietnamese names; they can differ for other diacritics. Consider filling the column only when it is NULL.
+- **Remove the trigger and its function** (`trg_organizations_name_defaults`, `organizations_fill_name_defaults`, `organization_name_fallback`) in P6, once nothing needs to roll back to an image from before P2 C.
+- **Admin `nameConflict` flag** in the organization list and the **optional `slug` parameter of `approve`**: both are in the original P2 plan and were left out of PR C.
+
 ## Backlog for P5 (members)
 - Partial unique index: exactly one OWNER per organization, `CREATE UNIQUE INDEX ... ON organization_members (org_id) WHERE role = 'OWNER'` (the plan already lists it in V70). V56 only has `UNIQUE (org_id, user_id)`, so until then the database does not forbid a second OWNER row; the invariant is held by the code and checked by `OrganizationMembershipFeatureTest` and `p2a-postcheck.sql`. Before creating the index, check that no organization has more than one OWNER (`organizations_without_one_owner` in `p2a-postcheck.sql` counts both cases).
 - Move the P1b ban rule from `owner_id` to "OWNER membership" together with transfer-ownership.
