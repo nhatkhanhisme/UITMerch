@@ -16,7 +16,7 @@ public class OrderHistoryController {
     public BaseResponse<Page<OrderHistory>> customer(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orderId, Pageable page) {
         return BaseResponse.success("Order history.", history.forCustomer(UUID.fromString(user), orderId, page));
     }
-    @GetMapping("/organizations/{orgId}/orders/{orderId}/history") @PreAuthorize("hasRole('ORGANIZER')")
+    @GetMapping("/organizations/{orgId}/orders/{orderId}/history") @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Read the history of an order belonging to your organization")
     public BaseResponse<Page<OrderHistory>> organizer(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId, @PathVariable UUID orderId, Pageable page) {
         return BaseResponse.success("Order history.", history.forOrganization(UUID.fromString(user), orgId, orderId, page));
