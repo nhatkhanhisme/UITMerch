@@ -27,13 +27,13 @@ public class CampaignContextController {
     }
 
     @GetMapping("/organizations/{orgId}/orders/{orderId}/campaign-context")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     public BaseResponse<CampaignReadService.OrderContext> organizer(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId, @PathVariable UUID orderId) {
         return BaseResponse.success("Campaign context.", reads.organizationOrder(UUID.fromString(user), orgId, orderId));
     }
 
     @GetMapping("/organizations/{orgId}/campaigns/{campaignId}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     public BaseResponse<CampaignResponse> detail(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user, @PathVariable UUID orgId, @PathVariable UUID campaignId) {
         return BaseResponse.success("Campaign.", reads.organizationDetail(UUID.fromString(user), orgId, campaignId));
     }

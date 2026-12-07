@@ -37,7 +37,7 @@ public class MerchController {
     private final MerchService merchService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Create merch item", description = "Organization must be ACTIVE or PENDING; while PENDING only DRAFT items (at most 20) can be created. Pass imageUrls as an ordered list of image URLs.")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Merch item created"),
@@ -58,7 +58,7 @@ public class MerchController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "List own merch items", description = "Returns all statuses (DRAFT, PUBLISHED, ARCHIVED).")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Merch items retrieved"),
@@ -76,7 +76,7 @@ public class MerchController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get own merch item by ID")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Merch item retrieved"),
@@ -95,7 +95,7 @@ public class MerchController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Update merch item", description = "Supports partial update including status change. Pass imageUrls to replace all images; omit to keep existing images; pass an empty list to remove all.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Merch item updated"),
@@ -116,7 +116,7 @@ public class MerchController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Soft-delete merch item", description = "Sets status to ARCHIVED (BR06).")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Merch item archived"),
