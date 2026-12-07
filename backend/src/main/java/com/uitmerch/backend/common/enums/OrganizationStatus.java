@@ -25,6 +25,12 @@ public enum OrganizationStatus {
     /** The statuses that hold an organization name: only one such organization per normalized name (V59). */
     public static final java.util.Set<OrganizationStatus> NAME_HOLDING = java.util.EnumSet.of(ACTIVE, SUSPENDED);
 
+    /**
+     * Whether an organization in this status may keep a draft catalog: create and edit DRAFT merch. Publishing and
+     * selling still need ACTIVE. REJECTED, SUSPENDED, ARCHIVED (and the legacy INACTIVE) cannot touch drafts.
+     */
+    public boolean allowsDraftCatalog() { return this == PENDING || this == ACTIVE; }
+
     /** Whether the state machine allows moving from this status to {@code to}. */
     public boolean canMoveTo(OrganizationStatus to) {
         return switch (this) {

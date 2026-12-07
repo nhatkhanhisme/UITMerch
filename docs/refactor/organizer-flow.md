@@ -143,6 +143,8 @@ Nguyên tắc: "chưa ghi" chỉ áp cho giá trị enum mới; bảng history �
 > 10. One merged list in the bell (buyer and organization notices together).
 > 11. The FE ships in the same PR as its backend.
 >
+> 12. (Added with PR D, maintainer agreed 2026-12-07.) Embeddings: a draft of an organization that is not ACTIVE (PENDING drafts) is not embedded; it is embedded when its owner publishes it, which needs ACTIVE. A PUBLISHED item is always embedded on edit (also while SUSPENDED), so approve and reactivate need no embedding step: `updateMerch` is the only code path that sets PUBLISHED (besides the dev seed), and it enqueues the `EMBEDDING` job; `MerchEmbeddingBackfillRunner` covers a lost job. Tested in `DraftMerchWhilePendingFeatureTest`.
+>
 > **PR order and release groups:** A (remove `hasRole('ORGANIZER')`, one commit per controller) + D (draft merch while PENDING) = release 1; B (unified registration + `registrationId`) = release 2; C (`POST /organizations` in full) + E (upload limits) = release 3; F1 (`ORG_NOTICE` outbox, `dedupe_key`, `last_error` and a DEAD-job cleanup on `background_jobs`) + F2 (`/api/v1/notifications`) = release 4. Migration numbers are assigned when each PR is written, starting at V60 (V65 is dropped: V59 already made `slug` and `name_normalized` NOT NULL). `OrganizerNotificationController` is not touched in PR A: it is user-scoped and moves to the unified API in F2.
 
 **P3 – Đăng ký hợp nhất + tạo org đầy đủ + thông báo** (#1, #2, #3, #8) — migration V60–V65

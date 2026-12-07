@@ -38,7 +38,7 @@ public class MerchController {
 
     @PostMapping
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Create merch item", description = "Organization must be ACTIVE (BR08). Pass imageUrls as an ordered list of image URLs.")
+    @Operation(summary = "Create merch item", description = "Organization must be ACTIVE or PENDING; while PENDING only DRAFT items (at most 20) can be created. Pass imageUrls as an ordered list of image URLs.")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Merch item created"),
         @ApiResponse(responseCode = "400", description = "Validation failed — see data for field errors or organization not ACTIVE"),

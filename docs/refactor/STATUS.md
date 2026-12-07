@@ -150,8 +150,8 @@ The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text).
 
 | PR | State |
 |---|---|
-| A: remove `hasRole('ORGANIZER')` | in review, branch `feature/organization-p3a-remove-organizer-role`. `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
-| D: draft merch while PENDING | not started |
+| A: remove `hasRole('ORGANIZER')` | merged into `dev` (#98, `5f23b75`), waits for release group 1. `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
+| D: draft merch while PENDING | in review (#99), branch `feature/organization-p3d-draft-merch`, runbook `p3d-runbook.md`. Embeddings: PENDING drafts are not embedded; publishing (ACTIVE only) embeds |
 | B, C, E, F1, F2 | not started |
 
 Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
