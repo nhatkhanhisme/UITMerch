@@ -30,10 +30,10 @@ class OrganizationMineFeatureTest extends BackendFeatureTest {
             .andExpect(jsonPath("$.data[?(@.id=='" + managed.getId() + "')].myRole").value("MANAGER"));
     }
 
-    @Test void anOrganizerWithoutMembershipSeesAnEmptyListAndAdminsAreStillRefused() throws Exception {
+    @Test void aUserWithoutMembershipSeesAnEmptyListWhateverTheRole() throws Exception {
         mvc.perform(get("/api/v1/organizations/mine").header("Authorization", "Bearer " + token(user(UserRole.ORGANIZER))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0)).andExpect(jsonPath("$.meta.totalElements").value(0));
-        mvc.perform(get("/api/v1/organizations/mine").header("Authorization", "Bearer " + token(user(UserRole.ADMIN)))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/organizations/mine").header("Authorization", "Bearer " + token(user(UserRole.ADMIN)))).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test void aRemovedMemberNoLongerSeesTheOrganization() throws Exception {

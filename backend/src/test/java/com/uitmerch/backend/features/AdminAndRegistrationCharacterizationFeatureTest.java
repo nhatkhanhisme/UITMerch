@@ -62,7 +62,7 @@ class AdminAndRegistrationCharacterizationFeatureTest extends BackendFeatureTest
     @Test void changingRoleTakesEffectImmediatelyAndBumpsAuthVersion() throws Exception {
         var target = user(UserRole.CUSTOMER);
         String access = "Bearer " + token(target);
-        mvc.perform(get("/api/v1/organizations/mine").header("Authorization", access)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/organizer/notifications").header("Authorization", access)).andExpect(status().isForbidden());
         long before = users.findById(target.getId()).orElseThrow().getAuthVersion();
 
         mvc.perform(patch("/api/v1/admin/users/" + target.getId() + "/role").header("Authorization", admin())

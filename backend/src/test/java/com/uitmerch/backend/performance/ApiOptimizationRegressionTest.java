@@ -196,7 +196,7 @@ class ApiOptimizationRegressionTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(23));
         mvc.perform(get(path + "/page")).andExpect(status().isUnauthorized());
         mvc.perform(get(path + "/page").header("Authorization", "Bearer " + accessToken(f.customer())))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isNotFound());
     }
 
     @Test
