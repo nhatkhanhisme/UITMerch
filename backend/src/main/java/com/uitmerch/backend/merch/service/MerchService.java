@@ -91,10 +91,20 @@ public class MerchService {
         MerchItem saved = merchItemRepository.save(item);
         List<String> images = saveImages(saved.getId(), request.imageUrls());
         publicationService.merchPublished(saved);
-        if (org.getStatus() == OrganizationStatus.ACTIVE) {
+        if (shouldEmbed(org, saved)) {
             merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
         }
         return MerchResponse.from(saved, category, images);
+    }
+
+    /**
+     * Embeddings feed the visual search, which lists PUBLISHED merch of ACTIVE organizations only. A draft of an
+     * organization that is not ACTIVE (PENDING drafts, P3) cannot be found yet, so it is not embedded; it is embedded
+     * when its owner publishes it, which needs ACTIVE. A PUBLISHED item is always embedded on edit, so a SUSPENDED
+     * organization that edits a product does not leave a stale vector behind for the day it is reactivated.
+     */
+    private static boolean shouldEmbed(Organization org, MerchItem item) {
+        return org.getStatus() == OrganizationStatus.ACTIVE || item.getStatus() == MerchItemStatus.PUBLISHED;
     }
 
     /**
@@ -175,7 +185,7 @@ public class MerchService {
         MerchItem saved = merchItemRepository.save(item);
         restockService.stockIncreased(saved, previousStock);
         publicationService.merchPublished(saved);
-        if (org.getStatus() == OrganizationStatus.ACTIVE) {
+        if (shouldEmbed(org, saved)) {
             merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
         }
 

@@ -3,12 +3,14 @@ package com.uitmerch.backend.features;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 
 import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.merch.dto.CreateMerchRequest;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.context.request.RequestContextHolder;
 
@@ -93,5 +96,43 @@ class DraftMerchWhilePendingFeatureTest extends BackendFeatureTest {
     @Test void theStatusesThatAllowDraftsAreExactlyPendingAndActive() {
         assertThat(EnumSet.allOf(OrganizationStatus.class).stream().filter(OrganizationStatus::allowsDraftCatalog).toList())
             .containsExactlyInAnyOrder(OrganizationStatus.PENDING, OrganizationStatus.ACTIVE);
+    }
+
+    @Autowired com.uitmerch.backend.organization.service.AdminOrgService adminOrganizations;
+
+    private void publish(Organization org, UUID merchId) {
+        RequestContextHolder.resetRequestAttributes();
+        merchandise.updateMerch(org.getOwnerId(), org.getId(), merchId, new UpdateMerchRequest(null, null, null, null, null, MerchItemStatus.PUBLISHED, null));
+    }
+
+    @Test void aDraftPreparedWhilePendingIsEmbeddedWhenItsOwnerPublishesAfterApproval() {
+        Organization org = withStatus(organization(), OrganizationStatus.PENDING);
+        MerchResponse created = create(org, "Prepared early");
+        reset(embeddings);
+        adminOrganizations.approve(user(UserRole.ADMIN).getId(), org.getId());
+        verify(embeddings, never()).storeAsync(any(), any());
+        publish(org, created.id());
+        verify(embeddings).storeAsync(eq(created.id()), any());
+    }
+
+    @Test void aPublishedItemEditedWhileSuspendedIsStillEmbeddedSoReactivationLeavesNoStaleVector() {
+        Organization org = organization();
+        MerchResponse created = create(org, "Live product");
+        publish(org, created.id());
+        Organization suspended = withStatus(org, OrganizationStatus.SUSPENDED, "review");
+        reset(embeddings);
+        RequestContextHolder.resetRequestAttributes();
+        merchandise.updateMerch(suspended.getOwnerId(), suspended.getId(), created.id(), new UpdateMerchRequest("Renamed while suspended", null, null, null, null, null, null));
+        verify(embeddings).storeAsync(eq(created.id()), any());
+    }
+
+    @Test void theOnlyWayToPublishNeedsAnActiveOrganization() {
+        for (OrganizationStatus status : EnumSet.of(OrganizationStatus.PENDING, OrganizationStatus.REJECTED, OrganizationStatus.SUSPENDED, OrganizationStatus.ARCHIVED)) {
+            Organization active = organization();
+            MerchResponse created = create(active, "Cannot publish in " + status);
+            Organization org = withStatus(active, status, "reason");
+            assertThatThrownBy(() -> publish(org, created.id())).isInstanceOf(ValidationException.class);
+            assertThat(merch.findById(created.id()).orElseThrow().getStatus()).isNotEqualTo(MerchItemStatus.PUBLISHED);
+        }
     }
 }
