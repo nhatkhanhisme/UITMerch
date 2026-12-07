@@ -143,6 +143,10 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - Quota: 5 owned (PENDING/ACTIVE/SUSPENDED), 1 PENDING, 5 submissions per rolling 24 h, on create and resubmit; refusals are 409; grandfathered.
 - P0 to P2 are all live.
 
+## P3 group 1: LIVE on production (2026-12-07)
+- #97, #98 and #99 reached `main` through release PR #100 (merge commit `8cfbc81`); Render live at 2026-12-07T08:23Z, CI green, no ERROR, 4xx or 5xx in the logs. No migration. Rollback target: `33d6b52`. Runbooks: `p3a-runbook.md`, `p3d-runbook.md`.
+- Production has 2 active ADMIN accounts. The second one was promoted by SQL on 2026-12-07, so `admin_audit_log` has no row for it; the maintainer decides whether to add one by hand (the log has no update or delete path, an insert is the only way).
+
 ## P3: decisions and progress (started 2026-12-07)
 Pre-check on production (2026-12-07): Flyway 59; users CUSTOMER 12 / ORGANIZER 30 / ADMIN 2; inactive 35 (V46 seed); unverified 4 (all older than 30 days); `organizers_without_org` 1; `owners_not_organizer_role` 0; organizations 38 (PENDING 1, REJECTED 0); `merch_drafts_in_pending_orgs` 0; logos 37, covers 2; notifications 34 (admins 0); `jobs_pending` 0; `jobs_dead` 104 (102 EMBEDDING from 03 to 05/10, 2 EMAIL from 19/10, all old); email per day max 2. `background_jobs` has no error column (F1 adds `last_error`).
 
@@ -150,9 +154,10 @@ The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text).
 
 | PR | State |
 |---|---|
-| A: remove `hasRole('ORGANIZER')` | merged into `dev` (#98, `5f23b75`), waits for release group 1. `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
-| D: draft merch while PENDING | in review (#99), branch `feature/organization-p3d-draft-merch`, runbook `p3d-runbook.md`. Embeddings: PENDING drafts are not embedded; publishing (ACTIVE only) embeds |
-| B, C, E, F1, F2 | not started |
+| A: remove `hasRole('ORGANIZER')` | LIVE (#98, release #100). `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
+| D: draft merch while PENDING | LIVE (#99, release #100). Embeddings: PENDING drafts are not embedded; publishing (ACTIVE only) embeds |
+| B: unified registration + `registrationId` (V60) | in review, branch `feature/auth-p3b-unified-registration`, runbook `p3b-runbook.md`, FE in the same PR |
+| C, E, F1, F2 | not started |
 
 Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
 

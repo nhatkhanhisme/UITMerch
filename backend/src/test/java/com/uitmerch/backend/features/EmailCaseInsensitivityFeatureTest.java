@@ -30,15 +30,16 @@ class EmailCaseInsensitivityFeatureTest extends BackendFeatureTest {
         String local = "case-" + UUID.randomUUID();
         String ip = "10.20.0.1";
         call("/api/v1/auth/register", Map.of("email", local.toUpperCase() + "@UIT.edu.vn", "password", "Password1", "fullName", "Case Test"), ip)
-            .andExpect(status().isCreated());
+            .andExpect(status().isAccepted());
         String canonical = local.toLowerCase() + "@uit.edu.vn";
         var user = users.findByEmail(canonical).orElseThrow();
         assertThat(users.findByEmail(local.toUpperCase() + "@UIT.edu.vn")).isEmpty();
 
-        // Same mailbox in another casing is a duplicate, not a second account.
-        call("/api/v1/auth/register", Map.of("email", canonical, "password", "Password1", "fullName", "Dup"), ip).andExpect(status().isConflict());
+        // Same mailbox in another casing is the same account: it is overwritten while unverified, never duplicated.
+        call("/api/v1/auth/register", Map.of("email", canonical, "password", "Password1", "fullName", "Dup"), ip).andExpect(status().isAccepted());
         call("/api/v1/auth/register/organizer", Map.of("email", canonical.toUpperCase(), "password", "Password1", "fullName", "Dup"), ip)
-            .andExpect(status().isConflict());
+            .andExpect(status().isAccepted());
+        assertThat(users.findAll().stream().filter(u -> u.getEmail().equals(canonical))).hasSize(1);
 
         String code = otps.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user).orElseThrow().getOtpCode();
         call("/api/v1/auth/verify-email", Map.of("email", canonical.toUpperCase(), "otpCode", code), ip).andExpect(status().isOk());

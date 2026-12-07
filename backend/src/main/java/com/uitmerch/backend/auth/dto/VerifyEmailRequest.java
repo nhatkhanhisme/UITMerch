@@ -13,5 +13,8 @@ public record VerifyEmailRequest(
 
     @NotBlank(message = "OTP code is required")
     @Schema(example = "482910", description = "6-digit OTP sent to registered email")
-    String otpCode
+    String otpCode,
+
+    @Schema(description = "Id returned by registration or by the 403 of login; required once legacy verification is switched off")
+    java.util.UUID registrationId
 ) {}

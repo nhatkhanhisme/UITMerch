@@ -50,6 +50,18 @@ public class JavaMailEmailService implements EmailService {
     }
 
     @Override
+    public void sendRegistrationAttemptNotice(String toEmail) {
+        sendMail(toEmail, "Someone tried to register with your UITMerch email", """
+            <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px;
+                        background:#f9f9f9;border-radius:8px;border:1px solid #e0e0e0">
+              <h2 style="color:#1a1a1a;margin-bottom:8px">Registration attempt</h2>
+              <p style="color:#444;">Someone tried to create a UITMerch account with this email address, which already has an account. Nothing was changed and no code was sent.</p>
+              <p style="color:#444;">If this was you, log in or use "Forgot password". If not, you can ignore this email: your account is safe.</p>
+            </div>
+            """);
+    }
+
+    @Override
     public void sendOrderPlacedConfirmation(String toEmail, String orderId) {
         String shortId = orderId.substring(0, 8).toUpperCase();
         String body = """

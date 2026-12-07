@@ -1,6 +1,8 @@
 package com.uitmerch.backend.auth.controller;
 
 import com.uitmerch.backend.auth.service.AuthCookieService;
+import com.uitmerch.backend.common.enums.UserRole;
+import io.micrometer.core.instrument.MeterRegistry;
 import com.uitmerch.backend.common.constant.AppConstants;
 import com.uitmerch.backend.auth.dto.*;
 import com.uitmerch.backend.common.dto.BaseResponse;
@@ -35,48 +37,51 @@ public class AuthController {
     private final AuthCookieService cookies;
     private final RateLimiterService rateLimiterService;
     private final IpUtil ipUtil;
+    private final MeterRegistry metrics;
 
     private static final int LOGIN_MAX_ATTEMPTS    = 10;
     private static final Duration LOGIN_WINDOW     = Duration.ofMinutes(15);
     private static final int REGISTER_MAX_ATTEMPTS = 5;
     private static final Duration REGISTER_WINDOW  = Duration.ofHours(1);
 
+    static final String REGISTERED = "If this email can be used, a verification code has been sent.";
+
     @PostMapping("/register")
-    @Operation(summary = "Register customer account")
+    @Operation(summary = "Register an account",
+        description = "Always answers 202 with the same message and shape, whether the email is new, pending verification or already verified. "
+            + "Keep the returned registrationId and send it with verify-email and resend-otp. A pending registration of the same email is overwritten.")
     @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Registration successful — OTP sent to email"),
-        @ApiResponse(responseCode = "400", description = "Validation failed — see data for field errors"),
-        @ApiResponse(responseCode = "409", description = "Email already registered"),
+        @ApiResponse(responseCode = "202", description = "Accepted; a code is sent when the email can be used"),
+        @ApiResponse(responseCode = "400", description = "Validation failed or too many attempts"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<BaseResponse<Void>> register(
+    public ResponseEntity<BaseResponse<RegistrationResponse>> register(
             @Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest
     ) {
         limitPerIpAndEmail("register", request.email(), httpRequest, "Too many registration attempts. Please try again later.");
-        authService.register(request);
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(BaseResponse.success("Registration successful. Please check your email for the OTP.", null));
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(BaseResponse.success(REGISTERED, authService.register(request, UserRole.CUSTOMER)));
     }
 
+    /** @deprecated same as {@code /register} but creates an ORGANIZER; the organizer role goes away in P4. */
+    @Deprecated
     @PostMapping("/register/organizer")
-    @Operation(summary = "Register organizer account")
+    @Operation(summary = "Register an organizer account (deprecated)", deprecated = true,
+        description = "Same contract as /register; the account gets the ORGANIZER role. Sends a Deprecation header.")
     @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Organizer registration successful — OTP sent to email"),
-        @ApiResponse(responseCode = "400", description = "Validation failed — see data for field errors"),
-        @ApiResponse(responseCode = "409", description = "Email already registered"),
+        @ApiResponse(responseCode = "202", description = "Accepted; a code is sent when the email can be used"),
+        @ApiResponse(responseCode = "400", description = "Validation failed or too many attempts"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
-    public ResponseEntity<BaseResponse<Void>> registerOrganizer(
-            @Valid @RequestBody RegisterOrganizerRequest request,
+    public ResponseEntity<BaseResponse<RegistrationResponse>> registerOrganizer(
+            @Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest
     ) {
         limitPerIpAndEmail("register", request.email(), httpRequest, "Too many registration attempts. Please try again later.");
-        authService.registerOrganizer(request);
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(BaseResponse.success("Organizer registration successful. Please check your email for the OTP.", null));
+        metrics.counter("uitmerch.deprecated.endpoint", "endpoint", "POST /auth/register/organizer").increment();
+        return ResponseEntity.status(HttpStatus.ACCEPTED).header("Deprecation", "true")
+                .body(BaseResponse.success(REGISTERED, authService.register(request, UserRole.ORGANIZER)));
     }
 
     @PostMapping("/verify-email")
@@ -106,7 +111,7 @@ public class AuthController {
         @ApiResponse(responseCode = "200", description = "Login successful — JWT tokens returned"),
         @ApiResponse(responseCode = "400", description = "Validation failed — see data for field errors"),
         @ApiResponse(responseCode = "401", description = "Invalid email or password"),
-        @ApiResponse(responseCode = "403", description = "Email not yet verified"),
+        @ApiResponse(responseCode = "403", description = "Email not yet verified; data.registrationId (only for the right password) opens the verification form"),
         @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
     public ResponseEntity<BaseResponse<AuthResponse>> login(
@@ -152,7 +157,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         limitPerIpAndEmail("otp-resend", request.email(), httpRequest, "Too many OTP requests. Please try again later.");
-        authService.resendOtp(request.email());
+        authService.resendOtp(request.email(), request.registrationId());
         return ResponseEntity.ok(BaseResponse.success("If your account is pending verification, a new code has been sent.", null));
     }
 

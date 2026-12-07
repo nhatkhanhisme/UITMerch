@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V59) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
+Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V60) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
 
 ## Package root
 
@@ -119,6 +119,12 @@ Swagger is disabled in production by default (`springdoc.swagger-ui.enabled: ${S
 
 Current limits: login 10/15 min · guest checkout 20/hr · register, resend-OTP and forgot-password 5/hr **per client IP and, separately, per mailbox** (`register:ip|email`, `otp-resend:ip|email`, `forgot-password:ip|email`; both register endpoints share one bucket) · OTP submission 10/15 min per mailbox and 30/15 min per IP. Mailbox keys always come from `EmailNormalizer.rateLimitKey` (SHA-256 of the canonical email).
 
+### Registration
+
+- One path: `AuthService.register(request, role)`; `POST /auth/register` (CUSTOMER) and the deprecated `POST /auth/register/organizer` (ORGANIZER, `Deprecation` header, counter `uitmerch.deprecated.endpoint`) both answer **202** with the same message and `data.registrationId` whatever the state of the email: new account, unverified active CUSTOMER/ORGANIZER account (overwritten: password, name, phone, address, role, new `registration_id`, `auth_version` + 1, new OTP) or anything else (verified, deactivated, ADMIN: untouched, its owner gets `sendRegistrationAttemptNotice`, the caller gets a random id that matches nothing). The password is hashed once before the branch is known. Never add a 409 or a different shape for an existing email: that is an enumeration oracle.
+- `users.registration_id` ties the OTP to the registration that created it. `verify-email` and `resend-otp` take an optional `registrationId`: a value that does not match is the generic "Invalid email or OTP code" and **does not count as an OTP attempt** (otherwise wrong ids could lock a victim's code); resend with a wrong id is a silent no-op. Verifying clears the id. `login` of an unverified account answers 403 with `data.registrationId` only after the password was correct (accounts from before V60 get their id there).
+- Requests without a `registrationId` are the legacy path: allowed while `app.auth.accept-legacy-verify` is true (default), counted by `uitmerch.auth.legacy_verify` and `uitmerch.auth.legacy_resend`; the flag goes off in P6 once both stay at 0 for 7 days.
+
 ### Emails and passwords
 
 - Every email lookup, uniqueness check, OTP flow and rate-limit key goes through `common/util/EmailNormalizer` (trim + `toLowerCase(Locale.ROOT)`). `users.email` is stored lower-case and `uq_users_email_lower` (V51) is unique.
@@ -152,7 +158,7 @@ Flyway runs on startup (production/docker profiles). Migration files: `src/main/
 
 Never edit existing migration files. Always add a new `VN+1__description.sql` for schema changes.
 
-Current highest: **V59**. V57 adds `organizations.slug` and `name_normalized`; **V58 is the first Java migration** (`src/main/java/db/migration`, plain JDBC only, constant `getChecksum()`; it backfills with `NameNormalizer`/`SlugGenerator` and aborts when two ACTIVE/SUSPENDED organizations share a normalized name; never edit it, a changed normalizer needs a new backfill migration); V59 makes both NOT NULL, adds `uq_organizations_slug` and `uq_organizations_name_normalized_live` (ACTIVE/SUSPENDED only) and a fallback trigger for older images. `scripts/FlywayMaintenance.java` reads `classpath:db/migration` (it needs `target/classes`). V56 (`organization_members`: native enum `organization_member_role`, one OWNER row per organization copied from `owner_id`; organization creation writes both in one transaction and nothing reads the table yet). V55 (moves every legacy `INACTIVE` organization to `SUSPENDED` when it has any order or merch, otherwise `REJECTED`; idempotent; runbook SQL in `src/main/resources/db/runbooks/`). V54 is `organization_status_history` (V53 adds the `REJECTED`/`SUSPENDED`/`ARCHIVED` organization statuses). V52 is `admin_audit_log`. V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
+Current highest: **V60** (`users.registration_id uuid NULL`, additive). V57 adds `organizations.slug` and `name_normalized`; **V58 is the first Java migration** (`src/main/java/db/migration`, plain JDBC only, constant `getChecksum()`; it backfills with `NameNormalizer`/`SlugGenerator` and aborts when two ACTIVE/SUSPENDED organizations share a normalized name; never edit it, a changed normalizer needs a new backfill migration); V59 makes both NOT NULL, adds `uq_organizations_slug` and `uq_organizations_name_normalized_live` (ACTIVE/SUSPENDED only) and a fallback trigger for older images. `scripts/FlywayMaintenance.java` reads `classpath:db/migration` (it needs `target/classes`). V56 (`organization_members`: native enum `organization_member_role`, one OWNER row per organization copied from `owner_id`; organization creation writes both in one transaction and nothing reads the table yet). V55 (moves every legacy `INACTIVE` organization to `SUSPENDED` when it has any order or merch, otherwise `REJECTED`; idempotent; runbook SQL in `src/main/resources/db/runbooks/`). V54 is `organization_status_history` (V53 adds the `REJECTED`/`SUSPENDED`/`ARCHIVED` organization statuses). V52 is `admin_audit_log`. V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
 
 | Migration | Contents |
 |---|---|
