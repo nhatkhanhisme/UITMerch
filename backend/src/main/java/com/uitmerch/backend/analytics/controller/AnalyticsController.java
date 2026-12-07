@@ -14,7 +14,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/organizations/{orgId}/analytics")
-@PreAuthorize("hasRole('ORGANIZER')")
+@PreAuthorize("isAuthenticated()")
 @RequiredArgsConstructor
 public class AnalyticsController {
     private final AnalyticsService service;

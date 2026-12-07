@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.uitmerch.backend.auth.entity.User;
 import com.uitmerch.backend.common.enums.OrderStatus;
+import com.uitmerch.backend.common.enums.OrganizationStatus;
 import com.uitmerch.backend.common.enums.UserRole;
 import com.uitmerch.backend.merch.entity.MerchItem;
 import com.uitmerch.backend.order.entity.Order;
@@ -62,12 +63,15 @@ class OrgScopedAccessMatrixFeatureTest extends BackendFeatureTest {
         final User otherOwner = users.findById(organization().getOwnerId()).orElseThrow();
         final User stranger = user(UserRole.ORGANIZER);
         final User admin = user(UserRole.ADMIN);
+        final User customerManager = user(UserRole.CUSTOMER);
+        final User customerStranger = user(UserRole.CUSTOMER);
         final MerchItem merch = product(org, 50);
         final Order order;
         final String campaignId;
 
         Scene() throws Exception {
             organizationMembers.save(new OrganizationMember(org.getId(), manager.getId(), OrganizationMemberRole.MANAGER));
+            organizationMembers.save(new OrganizationMember(org.getId(), customerManager.getId(), OrganizationMemberRole.MANAGER));
             order = orders.save(Order.builder().orgId(org.getId()).userId(user(UserRole.CUSTOMER).getId())
                 .totalAmount(new BigDecimal("1000")).status(OrderStatus.PENDING).build());
             MockHttpServletResponse created = mvc.perform(request(HttpMethod.POST, base + "/campaigns")
@@ -83,16 +87,17 @@ class OrgScopedAccessMatrixFeatureTest extends BackendFeatureTest {
         }
     }
 
-    /** OWNER and MANAGER pass the gate; another organization's owner and a member-less organizer get the gate's 404; ADMIN is never served. */
+    /** OWNER and MANAGER pass the gate whatever their stored role; every non-member (other owner, organizer, CUSTOMER, ADMIN) gets the gate's 404. */
     private void assertMatrix(Scene scene, List<Call> calls) throws Exception {
         for (Call call : calls) {
             assertThat(gatePassed(send(call, scene.owner))).as("OWNER %s", call.name()).isTrue();
             assertThat(gatePassed(send(call, scene.manager))).as("MANAGER %s", call.name()).isTrue();
             assertThat(gateDenied404(send(call, scene.otherOwner))).as("owner of another organization %s", call.name()).isTrue();
             assertThat(gateDenied404(send(call, scene.stranger))).as("organizer without membership %s", call.name()).isTrue();
-            // ADMIN is stopped by the controller's role check (403) until P3 removes hasRole('ORGANIZER'); the membership
-            // gate answers 404 for an admin as well (OrgAccessFeatureTest), so either way nothing is served.
-            assertThat(gatePassed(send(call, scene.admin))).as("ADMIN %s", call.name()).isFalse();
+            // P3 removed hasRole('ORGANIZER'): the membership gate alone decides, so the stored role does not matter.
+            assertThat(gatePassed(send(call, scene.customerManager))).as("CUSTOMER who is a MANAGER %s", call.name()).isTrue();
+            assertThat(gateDenied404(send(call, scene.customerStranger))).as("CUSTOMER without membership %s", call.name()).isTrue();
+            assertThat(gateDenied404(send(call, scene.admin))).as("ADMIN %s", call.name()).isTrue();
         }
     }
 
@@ -168,6 +173,27 @@ class OrgScopedAccessMatrixFeatureTest extends BackendFeatureTest {
     }
 
     @Autowired com.uitmerch.backend.order.repository.PickupScheduleRepository schedules;
+
+    @Test void organizationProfileRoutesFollowMembershipNotTheStoredRole() throws Exception {
+        User customerOwner = user(UserRole.CUSTOMER);
+        Organization org = ownedOrganization(Organization.builder().ownerId(customerOwner.getId()).name("Customer owned " + java.util.UUID.randomUUID())
+            .status(OrganizationStatus.ACTIVE).build());
+        String path = "/api/v1/organizations/" + org.getId();
+        User admin = user(UserRole.ADMIN);
+        User stranger = user(UserRole.CUSTOMER);
+        Call edit = new Call("organization edit", HttpMethod.PATCH, path, Map.of("description", "edited by a CUSTOMER owner"));
+        assertThat(send(edit, customerOwner).getStatus()).isEqualTo(200);
+        assertThat(gateDenied404(send(edit, stranger))).isTrue();
+        assertThat(gateDenied404(send(edit, admin))).isTrue();
+        Call resubmit = new Call("organization resubmit", HttpMethod.POST, path + "/resubmit", null);
+        assertThat(gatePassed(send(resubmit, customerOwner))).isTrue();
+        assertThat(gateDenied404(send(resubmit, stranger))).isTrue();
+        assertThat(gateDenied404(send(resubmit, admin))).isTrue();
+        MockHttpServletResponse mine = send(new Call("mine", HttpMethod.GET, "/api/v1/organizations/mine", null), customerOwner);
+        assertThat(mine.getStatus()).isEqualTo(200);
+        assertThat(mine.getContentAsString()).contains(org.getId().toString());
+        assertThat(send(new Call("mine", HttpMethod.GET, "/api/v1/organizations/mine", null), stranger).getContentAsString()).doesNotContain(org.getId().toString());
+    }
 
     @Test void aRemovedMemberIsOutImmediately() throws Exception {
         Organization org = organization();

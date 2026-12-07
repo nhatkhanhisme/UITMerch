@@ -50,7 +50,7 @@ class OrganizationResubmitFeatureTest extends BackendFeatureTest {
         Organization org = withStatus(organization(), OrganizationStatus.REJECTED, "x");
         Organization other = organization();
         mvc.perform(post("/api/v1/organizations/" + org.getId() + "/resubmit").header("Authorization", ownerAuth(other))).andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/organizations/" + org.getId() + "/resubmit").header("Authorization", "Bearer " + token(user(UserRole.ADMIN)))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/organizations/" + org.getId() + "/resubmit").header("Authorization", "Bearer " + token(user(UserRole.ADMIN)))).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/organizations/" + org.getId() + "/resubmit")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/v1/organizations/" + UUID.randomUUID() + "/resubmit").header("Authorization", ownerAuth(org))).andExpect(status().isNotFound());
         assertThat(organizations.findById(org.getId()).orElseThrow().getStatus()).isEqualTo(OrganizationStatus.REJECTED);

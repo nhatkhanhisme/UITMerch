@@ -46,7 +46,7 @@ public class PickupController {
     }
 
     @PostMapping("/organizations/{orgId}/orders/pickup/verify")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Verify a QR for your organization and matching pickup schedule without consuming it")
     public BaseResponse<OrderResponse> verify(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user,
             @PathVariable UUID orgId, @Valid @RequestBody ScanRequest request) {
@@ -56,7 +56,7 @@ public class PickupController {
     }
 
     @PostMapping("/organizations/{orgId}/orders/pickup/checkin")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Consume a QR and complete its order atomically")
     public BaseResponse<OrderResponse> checkIn(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user,
             @PathVariable UUID orgId, @Valid @RequestBody ScanRequest request) {

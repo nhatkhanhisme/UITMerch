@@ -23,11 +23,11 @@ class ImageUploadFeatureTest extends BackendFeatureTest {
         ImageIO.write(new BufferedImage(1,1,BufferedImage.TYPE_INT_RGB),"png",output);
         return output.toByteArray();
     }
-    @Test void uploadsRequireAuthenticationRoleAndOrganizationOwnership() throws Exception {
+    @Test void uploadsRequireAuthenticationAndOrganizationMembership() throws Exception {
         reset(storage);var org=organization();var owner=users.findById(org.getOwnerId()).orElseThrow();
         var file=new MockMultipartFile("file","photo.png","image/png",png());String route="/api/v1/uploads/organizations/"+org.getId()+"/logo";
         mvc.perform(multipart("/api/v1/uploads/avatar").file(file)).andExpect(status().isUnauthorized());
-        mvc.perform(multipart(route).file(file).header("Authorization","Bearer "+token(user(UserRole.CUSTOMER)))).andExpect(status().isForbidden());
+        for(UserRole role:new UserRole[]{UserRole.CUSTOMER,UserRole.ADMIN})mvc.perform(multipart(route).file(file).header("Authorization","Bearer "+token(user(role)))).andExpect(status().isNotFound());
         mvc.perform(multipart(route).file(file).header("Authorization","Bearer "+token(user(UserRole.ORGANIZER)))).andExpect(status().isNotFound());
         verifyNoInteractions(storage);
         when(storage.uploadFile(any(),eq("org-assets"),eq("organizations/"+org.getId()+"/logo")))
