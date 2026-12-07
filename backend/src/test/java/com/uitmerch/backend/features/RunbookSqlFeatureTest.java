@@ -37,6 +37,15 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(((Number) row.get("organizations_total")).longValue()).isEqualTo(jdbc.queryForObject("SELECT count(*) FROM organizations", Long.class));
     }
 
+    @Test void p3SummaryReturnsOneRowAndCountsAnOrganizerWithoutOrganization() throws Exception {
+        var before = jdbc.queryForMap(script("p3-precheck-summary.sql"));
+        user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
+        var after = jdbc.queryForMap(script("p3-precheck-summary.sql"));
+        assertThat(((Number) after.get("organizers_without_org")).intValue()).isEqualTo(((Number) before.get("organizers_without_org")).intValue() + 1);
+        assertThat(((Number) after.get("flyway_version")).intValue()).isGreaterThanOrEqualTo(59);
+        assertThat(((Number) after.get("merch_drafts_in_pending_orgs")).intValue()).isGreaterThanOrEqualTo(0);
+    }
+
     @Test void p2dQuotaReportListsOnlyUsersAtALimit() throws Exception {
         var owner = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
         var calm = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
