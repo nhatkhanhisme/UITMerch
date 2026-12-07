@@ -1,6 +1,6 @@
 # Trạng thái refactor organizer flow
 
-Cập nhật lần cuối: 2026-12-05. Kế hoạch đầy đủ: [`organizer-flow.md`](organizer-flow.md). Đọc cả hai file này trước khi làm việc trên refactor.
+Cập nhật lần cuối: 2026-12-07. Kế hoạch đầy đủ: [`organizer-flow.md`](organizer-flow.md). Đọc cả hai file này trước khi làm việc trên refactor.
 
 ## Status as of 2026-12-04
 Written in English because it is repository content (see `CLAUDE.md`); the older sections below stay in Vietnamese.
@@ -138,8 +138,86 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - Post-deploy: Flyway 59 (V57, V58, V59 success); `missing_slug_or_name = 0`; `duplicate_slugs = 0`; `live_name_conflicts = 0`; `p2a-postcheck.sql` clean; 38 organizations; example slug of the Khoa KHMT organization: `khoa-khoa-hoc-may-tinh`.
 - Rollback target: `7bdb3a0` (B1 to B3). Runbook: `p2c-runbook.md`.
 
-## P2 D (quota): in review
-- Branch `feature/organization-p2d-quota`, runbook `p2d-runbook.md`. No migration. 5 owned (PENDING/ACTIVE/SUSPENDED), 1 PENDING, 5 submissions per rolling 24 h, on create and resubmit; refusals are 409; grandfathered. Rollback target `7954a9a`.
+## P2 D (quota): LIVE on production (2026-12-07)
+- #95 reached `main` through release PR #96 (merge commit `33d6b52`); Render live at 2026-12-07T03:50Z, logs clean. No migration. Rollback target: `7954a9a` (P2 C). Runbook: `p2d-runbook.md`.
+- Quota: 5 owned (PENDING/ACTIVE/SUSPENDED), 1 PENDING, 5 submissions per rolling 24 h, on create and resubmit; refusals are 409; grandfathered.
+- P0 to P2 are all live.
+
+## P3: decisions and progress (started 2026-12-07)
+Pre-check on production (2026-12-07): Flyway 59; users CUSTOMER 12 / ORGANIZER 30 / ADMIN 2; inactive 35 (V46 seed); unverified 4 (all older than 30 days); `organizers_without_org` 1; `owners_not_organizer_role` 0; organizations 38 (PENDING 1, REJECTED 0); `merch_drafts_in_pending_orgs` 0; logos 37, covers 2; notifications 34 (admins 0); `jobs_pending` 0; `jobs_dead` 104 (102 EMBEDDING from 03 to 05/10, 2 EMAIL from 19/10, all old); email per day max 2. `background_jobs` has no error column (F1 adds `last_error`).
+
+The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text). They answer every question in "3. Product decisions needed before code" below. Release groups: (1) A + D, (2) B, (3) C + E, (4) F1 + F2. A release PR `dev` to `main` is opened per group and the next group starts only after the maintainer confirms the previous one is live.
+
+| PR | State |
+|---|---|
+| A: remove `hasRole('ORGANIZER')` | merged into `dev` (#98, `5f23b75`), waits for release group 1. `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
+| D: draft merch while PENDING | in review (#99), branch `feature/organization-p3d-draft-merch`, runbook `p3d-runbook.md`. Embeddings: PENDING drafts are not embedded; publishing (ACTIVE only) embeds |
+| B, C, E, F1, F2 | not started |
+
+Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
+
+## P3 preparation (no code)
+Written 2026-12-07 from `dev` at `2dda9cf` (P2 D merged, release PR #96 open), reading the P3 block of `organizer-flow.md` against the real code. Nothing below is implemented.
+
+### 1. The plan checked against the code
+| Plan says | Code today | Consequence |
+|---|---|---|
+| V60 to V65 | Latest is V59. V59 already made `slug` and `name_normalized` NOT NULL | **Drop V65.** P3 needs V60 to V64 at most; numbers are assigned in PR order |
+| Rate limit `org-create:user` | P2 D quota (5 owned, 1 PENDING, 5 per day) covers it | **Drop**; no extra limiter |
+| "one transaction: lock user, quota, name, slug, ..." for `POST /organizations` | Already done in P2 C and D (`OrganizationService.createOrganization`, `OrganizationQuota`), plus OWNER member and history row | P3 adds only `type`, `contactEmail`, `evidenceUrls` and the notice job |
+| `approve` takes `slug` and `type` | `approve` takes neither; the `slug` parameter was deferred in P2 C | P3 adds `type` only; `slug` stays in the P2 C backlog |
+| `POST /organizations` is `hasAnyRole('CUSTOMER','ORGANIZER')` (item 2) and `isAuthenticated()` (decision 5) | It is `hasRole('ORGANIZER')` today (`OrganizationController:41`); a CUSTOMER cannot create an organization | P3 uses `isAuthenticated()` plus an explicit ADMIN refusal (403), as decision 5 says |
+| Remove `hasRole('ORGANIZER')` from 11 controllers | 52 annotations in: Merch, Event, OrganizerOrder, OrderHistory, Campaign, CampaignContext, Pickup, Analytics, ImageUpload, Organization (4 routes), **OrganizerNotification** | Every one except `OrganizerNotificationController` is reached through `OrgAccess` (P2 B). The notification controller is **user-scoped, not org-scoped**: no gate protects it, so it is removed from the list and handled by the unified API (PR F2) |
+| Draft merch check at `MerchService:63-65`, publish at `:125` | Now `MerchService:66` (create) and `:128` (publish, in `updateMerch`) | Same change, new lines |
+| Notifications: new `OutboxEmailService`, `BackgroundJobService`, "like V38" | The outbox exists (`background/`): jobs `EMAIL`, `EMBEDDING`, `ANNOUNCEMENT`; `enqueueEmail(template, recipient, args...)` has **no `dedupeKey`**; templates in `BackgroundJobDispatcher.sendMail` | As planned: add `ORG_NOTICE` kind, a `dedupe_key` column and the two templates. The kind CHECK was last rewritten in V38 |
+| `Notification` gets `status_history_id` | `Notification` has `relatedOrderId` and (V38) `related_org_id`, `delivery_event_id`; no history link | V63 as planned; `related_org_id` already exists and is what P5 filters on |
+| Customer bell `/customer/notifications` | `hasRole('CUSTOMER')` on all five routes; an ADMIN cannot read any notification | The unified API must accept every authenticated role (admins need `ORG_SUBMITTED`) |
+| Register returns 201 and 409 for a taken email | Confirmed (`AuthController.register`, `AuthService.registerWithRole`: `UserAlreadyExistsException` 409) | Changing to 202 and a generic answer is a visible contract change, see decision 2 |
+| Login of an unverified user: 403 without data | `UnverifiedEmailException` carries only a message; `handleAppException` returns `BaseResponse.error(message)` | A dedicated handler with `data.registrationId` is needed, as planned |
+| `RegisterOrganizerRequest` identical to `RegisterRequest` | Same six fields and validations | Delete it, as planned |
+| `backend/CLAUDE.md` "Email" section | Still describes `JavaMailEmailService` with `@Async` and six methods; the outbox (`OutboxEmailService`) is not mentioned | Fix the section in the notification PR |
+| Frontend | `user.role === "ORGANIZER"` gates the whole organizer UI in 8 places (`TopNavBar`, `ProfilePage`, `AuthPage`, `NotificationBell`, `OrganizerDashboardPage`, `OrganizerProfilePage`, `CustomerProfilePage`); the bell picks `/organizer/notifications` by role; register errors are shown as text (409 today) | A CUSTOMER who creates an organization in P3 has **no organizer UI** until P4 (effective role) unless the FE gates on `/organizations/mine` instead, see decision 1 |
+
+### 2. Proposed PRs (each deployable and rollbackable alone)
+Order matters: A and D are small and need no migration; F1 comes after C so it can wire every transition including creation.
+
+| PR | Content | Migration | Release / rollback notes |
+|---|---|---|---|
+| **P3-A** | Remove `hasRole('ORGANIZER')` from the 10 org-scoped controllers (`isAuthenticated()`); one commit per controller; matrix test "ADMIN and a CUSTOMER non-member get 404, a CUSTOMER MANAGER/OWNER works" (fixtures can already give a CUSTOMER a membership) | none | Pure relaxation guarded by `OrgAccess`. Rollback = redeploy the previous image, no data change. Nothing changes for users yet, because every organizer in production still has the ORGANIZER role |
+| **P3-D** | Draft merch while PENDING: `OrganizationStatus.allowsDraftCatalog()` (PENDING, ACTIVE); publish still needs ACTIVE; REJECTED/SUSPENDED/ARCHIVED cannot create or edit drafts; public queries already require ACTIVE | none | Ends the "has merch means was ACTIVE" signal (V55 is long applied, so nothing depends on it) |
+| **P3-B** | Unified registration: one `AuthService.register(request, role)`, 202 + generic answer, three branches (new / overwrite unverified / already verified), `users.registration_id`, `registrationId` on verify and resend, login 403 with `data.registrationId`, `sendRegistrationAttemptNotice`, `legacy_verify`/`legacy_resend` metrics, flag `app.auth.accept-legacy-verify`, `/register/organizer` deprecated alias | V60 (`users.registration_id`) | **Frontend must send `registrationId` right after this release** (the old client keeps working but stays exposed to the overwrite attack). Rollback: column ignored by the old code |
+| **P3-C** | `POST /organizations` full body (`type`, `contactEmail`, `evidenceUrls`, old body still works with defaults + `Deprecation` header + counter), `OrganizationType` (varchar), `OFFICIAL_STORE` admin only (`approve` parameter and `PATCH /admin/organizations/{id}/type` with audit), CUSTOMER allowed, ADMIN refused, `contact_email`/`evidence_urls` only in the manage response | V61 (`type`, `contact_email`, `evidence_urls jsonb`) | Additive columns; the old image ignores them |
+| **P3-E** | Upload limits for non-ACTIVE organizations: `organization_uploads`, reserve then confirm under the organization row lock, `app.storage.pending-org.*`, ARCHIVED refused | V62 (`organization_uploads`) | Rollback leaves the table unused |
+| **P3-F1** | Notice outbox: `ORG_NOTICE` job kind, `background_jobs.dedupe_key`, `enqueueEmail` variant with `dedupeKey`, `OrganizationNoticeService.deliver(historyId)` (fan-out to in-app rows + one EMAIL job per recipient), new notification types, `notifications.status_history_id` + unique, `sendOrganizationStatusUpdate`; enqueue in the same transaction at every transition | V63 (types), V64 (jobs), V65 (notifications link) | Enqueue points: `createOrganization`, `resubmit`, the five admin actions, the deprecated PATCH adapter (it calls the actions), owner-ban suspension (`SYSTEM`). Not V55 |
+| **P3-F2** | Unified `/api/v1/notifications` (list, unread-count, stream, read, read-all) for every authenticated role; old customer and organizer routes kept `@Deprecated`; admins can read | none | FE bell switches after this release |
+
+Numbers V60 to V65 are indicative (file names are fixed when each PR is written). Suggested release grouping: A+D together; B alone (FE follows at once); C+E together; F1+F2 together. Each group is a `dev` to `main` PR with its own runbook.
+
+### 3. Product decisions needed before code
+1. **Who manages an organization created by a CUSTOMER before P4?** The FE shows organizer screens only for `role === "ORGANIZER"`. Options: (a) P3 backend allows CUSTOMER but the FE keeps the create button for ORGANIZER only until P4; (b) the FE gates organizer screens on `/organizations/mine` being non-empty (small FE change, recommended). Which one, and who writes the FE part?
+2. **Registration answers 202 with a generic message for an existing verified email.** The "Email already registered" message disappears (no enumeration), and the user only learns by mail. OK? Proposed FE copy: "If this email can be used, we sent a code".
+3. **Overwriting an unverified account** also replaces its role/intent and password. Accepted as planned; do you want a cleanup for stale unverified accounts (see `unverified_older_30d` in the SQL below)? Not in P3 unless you say so.
+4. **Legacy verify/resend** (no `registrationId`): flag default `true`. When is it switched off, and who watches `legacy_verify`/`legacy_resend`? Proposal: off when both are 0 for 7 days after the new FE is live.
+5. **Organization types** (8 values) and their Vietnamese labels, `OFFICIAL_STORE` admin only, default `OTHER`; may an owner change `type` after approval (plan: yes, except `OFFICIAL_STORE`)?
+6. **Evidence links**: optional (plan) or required for a new organization? Does the admin see them only, and do they block approval when empty? `contactEmail` default: the account email; verified or not?
+7. **Draft merch in PENDING**: cap the number of drafts (for example 20 per PENDING organization)? Images in drafts count against the upload quota (PR E). Embeddings (Gemini) should not run until publish: confirm.
+8. **Upload quota** for organizations not ACTIVE: 10 files and 20 MB (plan). Applies to logo, cover, merch and event images alike? REJECTED included? Deleting an image does not give quota back (no delete route today).
+9. **Notifications**: admins get in-app only (no email) for `ORG_SUBMITTED`? Owner and managers get in-app + email for approve/reject/suspend/reactivate/archive, including a SYSTEM suspension after an owner ban. The admin's reason text is sent to the owner and managers in the mail: OK?
+10. **Bell**: one list mixing buyer and organization notices, or two tabs by type? Retirement date for `/customer/notifications` and `/organizer/notifications` (plan: P6).
+11. **FE timing**: PR B needs the new FE immediately; PR F2 and C need FE work too. Order and owner of the FE PRs?
+
+### 4. Read-only SQL for production
+`backend/src/main/resources/db/runbooks/p3-precheck-summary.sql` (one statement, one row; tested by `RunbookSqlFeatureTest`). Please run it and send the row. What each number decides:
+- `unverified_older_7d`/`_30d`: how many accounts the overwrite rule can reach, and whether decision 3 needs a cleanup.
+- `organizers_without_org`, `owners_not_organizer_role` (expected 0): size of the P4 role move and confirmation that no CUSTOMER or ADMIN owns an organization yet.
+- `merch_in_non_active_orgs`, `merch_drafts_in_pending_orgs` (expected 0 for the second): baseline for PR D.
+- `orgs_with_logo`, `orgs_with_cover`: baseline for PR E.
+- `notifications_for_admins` (expected 0), `jobs_pending`, `jobs_dead`, `jobs_email_per_day_max`: health of the outbox P3-F1 builds on and the extra mail volume.
+
+### 5. Risks to keep in mind
+- P3-B is the only PR that changes an existing response (201 and 409 to 202). Old clients treat 2xx the same, so it is compatible; the changed message is visible.
+- The Render Free plan stops-then-starts: V60 to V65 are additive and fast, no abort path (unlike V58).
+- Org-scoped endpoints stop checking the global role in P3-A; their only protection becomes `OrgAccess`. The matrix tests of P2 B already cover non-members, so the PR must keep them running with a CUSTOMER and an ADMIN caller.
 
 ## Backlog from P2 C (not scheduled)
 - **V59 trigger, UPDATE branch:** when a rename leaves `name_normalized` unchanged (for example only the case changes), the trigger recomputes it with the SQL approximation and overwrites the value the application wrote with the Java `NameNormalizer`. They agree for Vietnamese names; they can differ for other diacritics. Consider filling the column only when it is NULL.
@@ -173,4 +251,4 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 | P0 hardening | Đã merge vào `dev`; nằm trong release #67 |
 | P1a schema trạng thái org | Đã merge vào `dev` (#66); nằm trong release #67 |
 | P1b state machine | LIVE on production since 2026-12-05T14:49Z (#81, release #82) |
-| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A, B1 to B3 and C live; D (quota) in review |
+| P2 members, `OrgAccess`, slug/name, quota | Decisions confirmed 2026-12-05; PR A, B1 to B3, C and D merged (D release PR #96 open); P3 prepared, see "P3 preparation" |

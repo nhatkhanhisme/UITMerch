@@ -38,7 +38,7 @@ public class EventController {
     private final EventService eventService;
 
     @PostMapping
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Create an event")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Event created"),
@@ -60,7 +60,7 @@ public class EventController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "List own events")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Events retrieved"),
@@ -80,7 +80,7 @@ public class EventController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get own event by ID")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Event retrieved"),
@@ -99,7 +99,7 @@ public class EventController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Update an event")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Event updated"),
@@ -120,7 +120,7 @@ public class EventController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Delete an event")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Event deleted"),
@@ -138,7 +138,7 @@ public class EventController {
     }
 
     @PostMapping("/{id}/merch")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Attach a merch item to an event")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Merch attached to event"),
@@ -160,7 +160,7 @@ public class EventController {
     }
 
     @DeleteMapping("/{id}/merch/{merchId}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Detach a merch item from an event")
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Merch detached from event"),

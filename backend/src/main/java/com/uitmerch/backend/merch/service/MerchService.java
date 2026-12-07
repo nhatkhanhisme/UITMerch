@@ -1,6 +1,9 @@
 package com.uitmerch.backend.merch.service;
 
+import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.exception.ResourceNotFoundException;
+import com.uitmerch.backend.organization.repository.OrganizationRepository;
+import org.springframework.beans.factory.annotation.Value;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
@@ -54,6 +57,10 @@ public class MerchService {
     private final MerchEmbeddingService merchEmbeddingService;
     private final RestockService restockService;
     private final PublicationService publicationService;
+    private final OrganizationRepository organizationRepository;
+
+    @Value("${app.merch.max-drafts-pending:20}")
+    private int maxDraftsPending;
 
     // ------------------------------------------------------------------ //
     //  ORGANIZER
@@ -63,8 +70,11 @@ public class MerchService {
     @Transactional
     public MerchResponse createMerch(UUID ownerId, UUID orgId, CreateMerchRequest request) {
         Organization org = access.require(ownerId, orgId, OrganizationPermission.CATALOG_WRITE);
-        if (org.getStatus() != OrganizationStatus.ACTIVE) {
-            throw new ValidationException("Your organization must be ACTIVE to create merch. Current status: " + org.getStatus());
+        if (!org.getStatus().allowsDraftCatalog()) {
+            throw new ValidationException("Your organization cannot create merch while it is " + org.getStatus() + ".");
+        }
+        if (org.getStatus() == OrganizationStatus.PENDING) {
+            requireRoomForPendingDraft(org.getId());
         }
 
         Category category = resolveCategory(request.categorySlug());
@@ -81,8 +91,37 @@ public class MerchService {
         MerchItem saved = merchItemRepository.save(item);
         List<String> images = saveImages(saved.getId(), request.imageUrls());
         publicationService.merchPublished(saved);
-        merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
+        if (shouldEmbed(org, saved)) {
+            merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
+        }
         return MerchResponse.from(saved, category, images);
+    }
+
+    /**
+     * Embeddings feed the visual search, which lists PUBLISHED merch of ACTIVE organizations only. A draft of an
+     * organization that is not ACTIVE (PENDING drafts, P3) cannot be found yet, so it is not embedded; it is embedded
+     * when its owner publishes it, which needs ACTIVE. A PUBLISHED item is always embedded on edit, so a SUSPENDED
+     * organization that edits a product does not leave a stale vector behind for the day it is reactivated.
+     */
+    private static boolean shouldEmbed(Organization org, MerchItem item) {
+        return org.getStatus() == OrganizationStatus.ACTIVE || item.getStatus() == MerchItemStatus.PUBLISHED;
+    }
+
+    /**
+     * A PENDING organization may hold at most {@code app.merch.max-drafts-pending} DRAFT items. The organization row is
+     * locked so two parallel creates cannot both pass the count, and the status is read again under that lock.
+     */
+    private void requireRoomForPendingDraft(UUID orgId) {
+        Organization locked = organizationRepository.findLockedById(orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
+        if (!locked.getStatus().allowsDraftCatalog()) {
+            throw new ValidationException("Your organization cannot create merch while it is " + locked.getStatus() + ".");
+        }
+        if (locked.getStatus() == OrganizationStatus.PENDING
+                && merchItemRepository.countByOrgIdAndStatus(orgId, MerchItemStatus.DRAFT) >= maxDraftsPending) {
+            throw new ConflictException("An organization awaiting review may have at most " + maxDraftsPending
+                + " draft merch items. Archive one or wait for approval.");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -110,6 +149,10 @@ public class MerchService {
         MerchItem item = merchItemRepository.findLockedById(merchId)
             .filter(m -> m.getOrgId().equals(org.getId()))
             .orElseThrow(() -> new ResourceNotFoundException("Merch item", merchId.toString()));
+        boolean draftsAllowed = org.getStatus().allowsDraftCatalog();
+        if (!draftsAllowed && (item.getStatus() == MerchItemStatus.DRAFT || request.status() == MerchItemStatus.DRAFT)) {
+            throw new ValidationException("Your organization cannot edit draft merch while it is " + org.getStatus() + ".");
+        }
         int previousStock = item.getStock();
 
         if (request.name() != null && !request.name().isBlank()) {
@@ -142,7 +185,9 @@ public class MerchService {
         MerchItem saved = merchItemRepository.save(item);
         restockService.stockIncreased(saved, previousStock);
         publicationService.merchPublished(saved);
-        merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
+        if (shouldEmbed(org, saved)) {
+            merchEmbeddingService.storeAsync(saved.getId(), embeddingText(saved));
+        }
 
         List<String> images;
         if (request.imageUrls() != null) {

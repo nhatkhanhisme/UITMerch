@@ -38,7 +38,7 @@ public class OrganizerOrderController {
     // ── Order list & detail ─────────────────────────────────────────────── //
 
     @GetMapping("/orders")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "List organization orders", description = "Filter by ?status=PENDING.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Orders retrieved"),
@@ -55,7 +55,7 @@ public class OrganizerOrderController {
     }
 
     @GetMapping("/orders/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get order by ID")
     public ResponseEntity<BaseResponse<OrderResponse>> getOrgOrder(
         @PathVariable UUID orgId,
@@ -69,7 +69,7 @@ public class OrganizerOrderController {
     // ── Status update (non-cancel transitions) ──────────────────────────── //
 
     @PatchMapping("/orders/{id}/status")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(
         summary = "Update order status",
         description = "Non-cancel transitions: PENDING→CONFIRMED, CONFIRMED→READY, READY→COMPLETED. Use /cancel for cancellations."
@@ -92,7 +92,7 @@ public class OrganizerOrderController {
     // ── Check-in (READY → COMPLETED) ────────────────────────────────────── //
 
     @PatchMapping("/orders/{id}/checkin")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Check-in order", description = "Marks a READY order as COMPLETED when the customer shows up and presents their order code.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Order completed"),
@@ -111,7 +111,7 @@ public class OrganizerOrderController {
     // ── Organizer cancel (PENDING or CONFIRMED) ─────────────────────────── //
 
     @PatchMapping("/orders/{id}/cancel")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(
         summary = "Cancel order",
         description = "Organizers may cancel PENDING or CONFIRMED orders. A cancellation reason is mandatory."
@@ -134,7 +134,7 @@ public class OrganizerOrderController {
     // ── Pickup schedules ────────────────────────────────────────────────── //
 
     @PostMapping("/pickup-schedules")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(
         summary = "Create pickup schedule",
         description = "Creates a campus pickup schedule and moves all specified CONFIRMED orders to READY status. Customers are notified automatically."
@@ -155,7 +155,7 @@ public class OrganizerOrderController {
     }
 
     @GetMapping("/pickup-schedules")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "List pickup schedules for this organization")
     public ResponseEntity<BaseResponse<List<PickupScheduleResponse>>> getPickupSchedules(
         @PathVariable UUID orgId,
@@ -167,7 +167,7 @@ public class OrganizerOrderController {
     }
 
     @GetMapping("/pickup-schedules/{scheduleId}/orders")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get check-in list for a pickup schedule", deprecated = true,
         description = "Legacy full list. New clients should use /orders/page for bounded pagination.")
     public ResponseEntity<BaseResponse<List<OrderResponse>>> getPickupScheduleOrders(
@@ -180,7 +180,7 @@ public class OrganizerOrderController {
     }
 
     @GetMapping("/pickup-schedules/{scheduleId}/orders/page")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get paginated check-in list", description = "Defaults to 20 orders; maximum page size 100.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Check-in page retrieved"),

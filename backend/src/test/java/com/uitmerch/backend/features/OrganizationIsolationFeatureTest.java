@@ -158,6 +158,7 @@ class OrganizationIsolationFeatureTest extends BackendFeatureTest {
         String route = "/api/v1/organizations/" + a.getId();
         notFound(HttpMethod.GET, route + "/merchs", bearer(user(UserRole.ORGANIZER)), null);
         mvc.perform(request(HttpMethod.GET, route + "/merchs")).andExpect(status().isUnauthorized());
-        mvc.perform(req(HttpMethod.GET, route + "/merchs", bearer(user(UserRole.CUSTOMER)), null)).andExpect(status().isForbidden());
+        notFound(HttpMethod.GET, route + "/merchs", bearer(user(UserRole.CUSTOMER)), null);
+        notFound(HttpMethod.GET, route + "/merchs", bearer(user(UserRole.ADMIN)), null);
     }
 }

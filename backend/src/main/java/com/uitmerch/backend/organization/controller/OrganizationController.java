@@ -59,7 +59,7 @@ public class OrganizationController {
     }
 
     @GetMapping("/mine")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "List own organizations", description = "Returns all organizations owned by the authenticated organizer.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Organizations retrieved"),
@@ -76,7 +76,7 @@ public class OrganizationController {
     }
 
     @PatchMapping("/{id}")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Update own organization", description = "Updates name, description, logoUrl, or coverUrl. Only provided fields are changed.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Organization updated"),
@@ -97,7 +97,7 @@ public class OrganizationController {
     }
 
     @PostMapping("/{id}/resubmit")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Resubmit a rejected organization", description = "REJECTED to PENDING, after the owner has fixed what the reviewer asked for.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Organization resubmitted"),

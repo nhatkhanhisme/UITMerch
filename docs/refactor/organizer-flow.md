@@ -130,6 +130,23 @@ Nguyên tắc: "chưa ghi" chỉ áp cho giá trị enum mới; bảng history �
 - **Test**: ma trận endpoint × vai trò tham số hóa trên mọi controller org-scoped (OWNER ok; MANAGER theo ma trận, 403 khi thiếu quyền; non-member và owner org khác ⇒ 404); backfill (mỗi org đúng 1 OWNER = `owner_id`); quota 2 request song song ⇒ 1 thành công (commit bằng `TransactionTemplate` trước khi spawn thread); golden vectors + V58 với tên có dấu và `đ`; trùng tên ACTIVE/SUSPENDED ⇒ 409, trùng PENDING ⇒ tạo được + `nameConflict`; approve đơn trùng ⇒ 409; `approve` với `slug` hợp lệ/trùng/sai định dạng; checkout khi owner inactive qua membership; thông báo nhiều member + email chỉ OWNER; cache vai trò trong request; `mine` có `myRole`; `MigrationUpgradeFeatureTest` chạy được V58 Java.
 - **Rollback**: P2 thuần additive, `owner_id` vẫn được ghi ⇒ redeploy P1b chạy bình thường.
 
+> **P3 decisions (maintainer, 2026-12-07; they override the P3 text below where they differ).** Written in English because it is repository content.
+> 1. The organizer UI is decided by `/organizations/mine` (`myRole`), not by the stored role. The FE is written in the same PR as the backend it needs.
+> 2. Registering an already verified email answers 202 with the generic message. FE copy: "Nếu email hợp lệ, mã xác minh đã được gửi. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc dùng Quên mật khẩu." The owner of that verified email gets a notice mail.
+> 3. No cleanup of unverified accounts in P3 (4 today, all older than 30 days); it is a backlog item.
+> 4. `app.auth.accept-legacy-verify` is switched off in P6, once `legacy_verify` has been 0 for 7 days in a row.
+> 5. `OrganizationType` labels: `CLUB` "Câu lạc bộ"; `UNIVERSITY_UNION` "Đoàn/Hội trường"; `FACULTY_UNION` "Đoàn/Hội khoa"; `VOLUNTEER_TEAM` "Đội/Nhóm tình nguyện"; `STUDENT_GROUP` "Lớp/Nhóm sinh viên"; `DEPARTMENT` "Phòng/Ban/Khoa"; `OFFICIAL_STORE` "Cửa hàng chính thức" (admin only); `OTHER` "Khác". Default `OTHER`.
+> 6. `evidenceUrls` is optional, at most 5 https links.
+> 7. At most 20 draft merch items while the organization is PENDING.
+> 8. A not-yet-ACTIVE organization has an upload quota on every image kind (logo, cover, merch, event): 10 files and 20 MB in total per organization.
+> 9. Submit and resubmit: a confirmation mail to the submitter and an in-app notice to every active ADMIN (no mail to admins). Approve, reject, suspend, reactivate, archive: mail to the OWNER, in-app notice to the OWNER and the MANAGERs.
+> 10. One merged list in the bell (buyer and organization notices together).
+> 11. The FE ships in the same PR as its backend.
+>
+> 12. (Added with PR D, maintainer agreed 2026-12-07.) Embeddings: a draft of an organization that is not ACTIVE (PENDING drafts) is not embedded; it is embedded when its owner publishes it, which needs ACTIVE. A PUBLISHED item is always embedded on edit (also while SUSPENDED), so approve and reactivate need no embedding step: `updateMerch` is the only code path that sets PUBLISHED (besides the dev seed), and it enqueues the `EMBEDDING` job; `MerchEmbeddingBackfillRunner` covers a lost job. Tested in `DraftMerchWhilePendingFeatureTest`.
+>
+> **PR order and release groups:** A (remove `hasRole('ORGANIZER')`, one commit per controller) + D (draft merch while PENDING) = release 1; B (unified registration + `registrationId`) = release 2; C (`POST /organizations` in full) + E (upload limits) = release 3; F1 (`ORG_NOTICE` outbox, `dedupe_key`, `last_error` and a DEAD-job cleanup on `background_jobs`) + F2 (`/api/v1/notifications`) = release 4. Migration numbers are assigned when each PR is written, starting at V60 (V65 is dropped: V59 already made `slug` and `name_normalized` NOT NULL). `OrganizerNotificationController` is not touched in PR A: it is user-scoped and moves to the unified API in F2.
+
 **P3 – Đăng ký hợp nhất + tạo org đầy đủ + thông báo** (#1, #2, #3, #8) — migration V60–V65
 *Điều kiện vào*: hậu kiểm P2 bằng 0.
 1. **Đăng ký hợp nhất + `registrationId`**

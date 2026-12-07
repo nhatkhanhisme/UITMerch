@@ -28,7 +28,7 @@ public class ImageUploadController {
         limit(actor);
         return BaseResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),avatarBucket,UUID.fromString(actor).toString()));
     }
-    @PostMapping("/organizations/{id}/{kind}") @PreAuthorize("hasRole('ORGANIZER')")
+    @PostMapping("/organizations/{id}/{kind}") @PreAuthorize("isAuthenticated()")
     public BaseResponse<FileUploadResponse> organization(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String actor,@PathVariable UUID id,@PathVariable String kind,@RequestParam MultipartFile file) {
         if(!Set.of("logo","cover","merch","events").contains(kind)) throw new ValidationException("Invalid image purpose.");
         // Profile images need ORG_SETTINGS; catalog images (merch, events) need CATALOG_WRITE.

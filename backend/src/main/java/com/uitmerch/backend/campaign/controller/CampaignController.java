@@ -16,16 +16,16 @@ import java.util.UUID;
 @RestController @RequestMapping("/api/v1") @RequiredArgsConstructor
 public class CampaignController {
     private final CampaignService service;
-    @PostMapping("/organizations/{orgId}/campaigns") @PreAuthorize("hasRole('ORGANIZER')")
+    @PostMapping("/organizations/{orgId}/campaigns") @PreAuthorize("isAuthenticated()")
     @Operation(summary="Create a preorder campaign with 1-20 published SKUs; reserve stock until its deadline")
     public BaseResponse<CampaignResponse> create(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user,@PathVariable UUID orgId,@Valid @RequestBody CampaignRequests.Create request) {
         return BaseResponse.success("Campaign created.",service.create(UUID.fromString(user),orgId,request));
     }
-    @GetMapping("/organizations/{orgId}/campaigns") @PreAuthorize("hasRole('ORGANIZER')")
+    @GetMapping("/organizations/{orgId}/campaigns") @PreAuthorize("isAuthenticated()")
     public BaseResponse<Page<CampaignResponse>> own(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user,@PathVariable UUID orgId,Pageable page) {
         return BaseResponse.success("Campaigns.",service.organizationList(UUID.fromString(user),orgId,page));
     }
-    @PostMapping("/organizations/{orgId}/campaigns/{id}/cancel") @PreAuthorize("hasRole('ORGANIZER')")
+    @PostMapping("/organizations/{orgId}/campaigns/{id}/cancel") @PreAuthorize("isAuthenticated()")
     public BaseResponse<CampaignResponse> cancel(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String user,@PathVariable UUID orgId,@PathVariable UUID id) {
         return BaseResponse.success("Campaign closed.",service.cancel(UUID.fromString(user),orgId,id));
     }
