@@ -91,24 +91,24 @@ class AdminAndRegistrationCharacterizationFeatureTest extends BackendFeatureTest
             .isIn(401, 403);
     }
 
-    @Test void organizerRegistrationCreatesAnUnverifiedOrganizerAndRefusesExistingEmails() throws Exception {
+    @Test void organizerRegistrationCreatesAnUnverifiedOrganizerAndAnExistingEmailGetsTheSameAnswer() throws Exception {
         String email = "reg-" + UUID.randomUUID() + "@uit.edu.vn";
         String body = json.writeValueAsString(Map.of("email", email, "password", "Password1", "fullName", "Club Lead"));
         mvc.perform(post("/api/v1/auth/register/organizer").contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().is2xxSuccessful());
+            .andExpect(status().isAccepted());
         var created = users.findByEmail(email).orElseThrow();
         assertThat(created.getRole()).isEqualTo(UserRole.ORGANIZER);
         assertThat(created.isVerified()).isFalse();
-        // Today ANY existing email (even unverified) is refused with 409 and the pending account is untouched.
-        // P3 replaces this with the uniform 202 response plus registrationId and an overwrite branch for unverified accounts.
+        // P3 B: an existing email is never refused; the pending account is overwritten (UnifiedRegistrationFeatureTest has the details).
         mvc.perform(post("/api/v1/auth/register/organizer").contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("email", email, "password", "Another1Pass", "fullName", "Other Lead"))))
-            .andExpect(status().isConflict());
-        assertThat(users.findByEmail(email).orElseThrow().getFullName()).isEqualTo("Club Lead");
+            .andExpect(status().isAccepted());
+        assertThat(users.findByEmail(email).orElseThrow().getFullName()).isEqualTo("Other Lead");
 
         var verified = user(UserRole.CUSTOMER);
         mvc.perform(post("/api/v1/auth/register/organizer").contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("email", verified.getEmail(), "password", "Password1", "fullName", "Dup"))))
-            .andExpect(status().isConflict()); // P3 turns this into the uniform 202 response
+            .andExpect(status().isAccepted());
+        assertThat(users.findById(verified.getId()).orElseThrow().getRole()).isEqualTo(UserRole.CUSTOMER);
     }
 }

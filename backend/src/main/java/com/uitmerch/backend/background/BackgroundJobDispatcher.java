@@ -76,6 +76,7 @@ public class BackgroundJobDispatcher {
                 "Mã xác minh cho đơn #" + args.get(1) + ": " + args.get(0) + ". Mã hết hạn sau 15 phút.");
             case "OTP" -> transport.sendOtp(mail.recipient(), args.get(0));
             case "RESET" -> transport.sendPasswordReset(mail.recipient(), args.get(0));
+            case "ACCOUNT_EXISTS" -> transport.sendRegistrationAttemptNotice(mail.recipient());
             case "PLACED" -> transport.sendOrderPlacedConfirmation(mail.recipient(), args.get(0));
             case "STATUS" -> transport.sendOrderStatusUpdate(mail.recipient(), args.get(0), args.get(1));
             case "PICKUP" -> transport.sendPickupScheduleNotification(mail.recipient(), args.get(0), args.get(1), args.get(2), args.get(3), args.get(4));

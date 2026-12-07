@@ -46,6 +46,10 @@ public class User extends AuditableEntity {
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
+    /** Identifies the registration that owns the pending OTP; null once verified and for pre-P3 accounts. */
+    @Column(name = "registration_id")
+    private java.util.UUID registrationId;
+
     @Column(name = "auth_version", nullable = false)
     private long authVersion;
 

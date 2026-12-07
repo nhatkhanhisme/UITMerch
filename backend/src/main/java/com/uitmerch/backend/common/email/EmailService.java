@@ -4,6 +4,8 @@ public interface EmailService {
     void sendAnnouncement(String toEmail, String title, String message);
     void sendOtp(String toEmail, String otpCode);
     void sendPasswordReset(String toEmail, String otpCode);
+    /** Someone tried to register an email that already has a verified account; sent to that mailbox only. */
+    void sendRegistrationAttemptNotice(String toEmail);
     void sendOrderPlacedConfirmation(String toEmail, String orderId);
     void sendOrderStatusUpdate(String toEmail, String orderId, String newStatus);
     void sendPickupScheduleNotification(String toEmail, String orderId,

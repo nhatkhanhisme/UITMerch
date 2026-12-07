@@ -46,6 +46,18 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(((Number) after.get("merch_drafts_in_pending_orgs")).intValue()).isGreaterThanOrEqualTo(0);
     }
 
+    @Test void p3bPostcheckCountsRegistrationIds() throws Exception {
+        var before = jdbc.queryForMap(script("p3b-postcheck.sql"));
+        assertThat(((Number) before.get("registration_id_column")).intValue()).isEqualTo(1);
+        assertThat(((Number) before.get("flyway_version")).intValue()).isGreaterThanOrEqualTo(60);
+        var pending = users.save(com.uitmerch.backend.auth.entity.User.builder().email(java.util.UUID.randomUUID() + "@uit.edu.vn").fullName("Pending")
+            .passwordHash("x").role(com.uitmerch.backend.common.enums.UserRole.CUSTOMER).isVerified(false).registrationId(java.util.UUID.randomUUID()).build());
+        var after = jdbc.queryForMap(script("p3b-postcheck.sql"));
+        assertThat(((Number) after.get("unverified_with_registration_id")).intValue()).isEqualTo(((Number) before.get("unverified_with_registration_id")).intValue() + 1);
+        assertThat(((Number) after.get("verified_with_registration_id")).intValue()).isZero();
+        assertThat(pending.getId()).isNotNull();
+    }
+
     @Test void p2dQuotaReportListsOnlyUsersAtALimit() throws Exception {
         var owner = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
         var calm = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);

@@ -17,6 +17,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @RestControllerAdvice
@@ -47,6 +48,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity
             .badRequest()
             .body(BaseResponse.error("Validation failed", fieldErrors));
+    }
+
+    @ExceptionHandler(UnverifiedEmailException.class)
+    public ResponseEntity<BaseResponse<Map<String, UUID>>> handleUnverifiedEmail(UnverifiedEmailException ex) {
+        log.warn("Application exception [{}]: {}", ex.getErrorCode(), ex.getMessage());
+        Map<String, UUID> data = ex.getRegistrationId() == null ? null : Map.of("registrationId", ex.getRegistrationId());
+        return ResponseEntity.status(ex.getHttpStatus()).body(BaseResponse.error(ex.getMessage(), data));
     }
 
     @ExceptionHandler(AppException.class)

@@ -25,6 +25,11 @@ public class DevEmailService implements EmailService {
     }
 
     @Override
+    public void sendRegistrationAttemptNotice(String toEmail) {
+        log.info("[DEV] Registration-attempt notice suppressed.");
+    }
+
+    @Override
     public void sendOrderPlacedConfirmation(String toEmail, String orderId) {
         log.info("===== [DEV] Order placed confirmation {} (to: {}) =====", orderId, toEmail);
     }
