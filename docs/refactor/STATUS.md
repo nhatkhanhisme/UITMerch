@@ -1,6 +1,6 @@
 # Trạng thái refactor organizer flow
 
-Cập nhật lần cuối: 2026-12-05. Kế hoạch đầy đủ: [`organizer-flow.md`](organizer-flow.md). Đọc cả hai file này trước khi làm việc trên refactor.
+Cập nhật lần cuối: 2026-12-07. Kế hoạch đầy đủ: [`organizer-flow.md`](organizer-flow.md). Đọc cả hai file này trước khi làm việc trên refactor.
 
 ## Status as of 2026-12-04
 Written in English because it is repository content (see `CLAUDE.md`); the older sections below stay in Vietnamese.
@@ -138,8 +138,23 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - Post-deploy: Flyway 59 (V57, V58, V59 success); `missing_slug_or_name = 0`; `duplicate_slugs = 0`; `live_name_conflicts = 0`; `p2a-postcheck.sql` clean; 38 organizations; example slug of the Khoa KHMT organization: `khoa-khoa-hoc-may-tinh`.
 - Rollback target: `7bdb3a0` (B1 to B3). Runbook: `p2c-runbook.md`.
 
-## P2 D (quota): in review
-- Branch `feature/organization-p2d-quota`, runbook `p2d-runbook.md`. No migration. 5 owned (PENDING/ACTIVE/SUSPENDED), 1 PENDING, 5 submissions per rolling 24 h, on create and resubmit; refusals are 409; grandfathered. Rollback target `7954a9a`.
+## P2 D (quota): LIVE on production (2026-12-07)
+- #95 reached `main` through release PR #96 (merge commit `33d6b52`); Render live at 2026-12-07T03:50Z, logs clean. No migration. Rollback target: `7954a9a` (P2 C). Runbook: `p2d-runbook.md`.
+- Quota: 5 owned (PENDING/ACTIVE/SUSPENDED), 1 PENDING, 5 submissions per rolling 24 h, on create and resubmit; refusals are 409; grandfathered.
+- P0 to P2 are all live.
+
+## P3: decisions and progress (started 2026-12-07)
+Pre-check on production (2026-12-07): Flyway 59; users CUSTOMER 12 / ORGANIZER 30 / ADMIN 2; inactive 35 (V46 seed); unverified 4 (all older than 30 days); `organizers_without_org` 1; `owners_not_organizer_role` 0; organizations 38 (PENDING 1, REJECTED 0); `merch_drafts_in_pending_orgs` 0; logos 37, covers 2; notifications 34 (admins 0); `jobs_pending` 0; `jobs_dead` 104 (102 EMBEDDING from 03 to 05/10, 2 EMAIL from 19/10, all old); email per day max 2. `background_jobs` has no error column (F1 adds `last_error`).
+
+The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text). They answer every question in "3. Product decisions needed before code" below. Release groups: (1) A + D, (2) B, (3) C + E, (4) F1 + F2. A release PR `dev` to `main` is opened per group and the next group starts only after the maintainer confirms the previous one is live.
+
+| PR | State |
+|---|---|
+| A: remove `hasRole('ORGANIZER')` | in review, branch `feature/organization-p3a-remove-organizer-role`. `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
+| D: draft merch while PENDING | not started |
+| B, C, E, F1, F2 | not started |
+
+Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
 
 ## P3 preparation (no code)
 Written 2026-12-07 from `dev` at `2dda9cf` (P2 D merged, release PR #96 open), reading the P3 block of `organizer-flow.md` against the real code. Nothing below is implemented.
