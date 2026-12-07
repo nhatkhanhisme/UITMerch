@@ -1,6 +1,5 @@
 package com.uitmerch.backend.common.validation;
 
-import com.uitmerch.backend.auth.dto.RegisterOrganizerRequest;
 import com.uitmerch.backend.auth.dto.RegisterRequest;
 import com.uitmerch.backend.auth.dto.ResetPasswordRequest;
 import jakarta.validation.Validation;
@@ -36,9 +35,9 @@ class StrongPasswordTest {
         assertThat(all).filteredOn(v -> v.getPropertyPath().toString().equals("password")).hasSize(1);
     }
 
-    @Test void sameRuleAppliesToOrganizerRegistrationAndPasswordReset() {
-        assertThat(violations(new RegisterOrganizerRequest("a@uit.edu.vn", "weak", "Name", null, null))).containsExactly("password");
-        assertThat(violations(new RegisterOrganizerRequest("a@uit.edu.vn", "Xx1" + "y".repeat(126), "Name", null, null))).containsExactly("password");
+    @Test void sameRuleAppliesToRegistrationAndPasswordReset() {
+        assertThat(violations(new RegisterRequest("a@uit.edu.vn", "weak", "Name", null, null))).containsExactly("password");
+        assertThat(violations(new RegisterRequest("a@uit.edu.vn", "Xx1" + "y".repeat(126), "Name", null, null))).containsExactly("password");
         assertThat(violations(new ResetPasswordRequest("a@uit.edu.vn", "123456", "weak"))).containsExactly("newPassword");
         assertThat(violations(new ResetPasswordRequest("a@uit.edu.vn", "123456", "Password1"))).isEmpty();
     }

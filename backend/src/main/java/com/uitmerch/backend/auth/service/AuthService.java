@@ -8,7 +8,6 @@ import com.uitmerch.backend.auth.repository.UserRepository;
 import com.uitmerch.backend.common.exception.AuthenticationException;
 import com.uitmerch.backend.common.exception.InvalidOtpException;
 import com.uitmerch.backend.common.exception.UnverifiedEmailException;
-import com.uitmerch.backend.common.exception.UserAlreadyExistsException;
 import com.uitmerch.backend.common.exception.ValidationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import com.uitmerch.backend.common.enums.UserRole;
@@ -18,12 +17,15 @@ import com.uitmerch.backend.common.security.TokenBlacklistService;
 import com.uitmerch.backend.common.security.UserCacheService;
 import com.uitmerch.backend.common.util.EmailNormalizer;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -46,29 +48,64 @@ public class AuthService {
     private final TokenBlacklistService tokenBlacklistService;
     private final AuthSessionService authSessionService;
     private final UserCacheService userCacheService;
+    private final TransactionTemplate tx;
+    private final MeterRegistry metrics;
 
-    @Transactional
-    public void register(RegisterRequest request) {
-        registerWithRole(
-                request.email(),
-                request.password(),
-                request.fullName(),
-                request.phone(),
-                request.address(),
-                UserRole.CUSTOMER
-        );
+    /** Clients that predate registrationId send none; switched off in P6 once {@code legacy_verify} stays at 0. */
+    @Value("${app.auth.accept-legacy-verify:true}")
+    private boolean acceptLegacyVerify = true;
+
+    /**
+     * One registration path for every role. The answer never depends on the state of the email:
+     * <ul>
+     *   <li>unknown email: a new unverified account and an OTP;</li>
+     *   <li>unverified, active CUSTOMER/ORGANIZER account: overwritten (password, profile, role), the previous
+     *       registrationId and OTP stop working, a new OTP is sent;</li>
+     *   <li>anything else (verified, deactivated, ADMIN): untouched, its owner gets a notice, the caller gets a
+     *       random registrationId that matches nothing.</li>
+     * </ul>
+     * The password is hashed once, outside the transaction and before the branch is known, so timing says nothing.
+     */
+    public RegistrationResponse register(RegisterRequest request, UserRole role) {
+        String email = EmailNormalizer.normalize(request.email());
+        String hash = passwordEncoder.encode(request.password());
+        try {
+            return tx.execute(status -> registerInTransaction(email, hash, request, role));
+        } catch (DataIntegrityViolationException raced) {
+            // A parallel registration of the same new email won the unique index; the account exists now.
+            return tx.execute(status -> registerInTransaction(email, hash, request, role));
+        }
     }
 
-    @Transactional
-    public void registerOrganizer(RegisterOrganizerRequest request) {
-        registerWithRole(
-                request.email(),
-                request.password(),
-                request.fullName(),
-                request.phone(),
-                request.address(),
-                UserRole.ORGANIZER
-        );
+    private RegistrationResponse registerInTransaction(String email, String hash, RegisterRequest request, UserRole role) {
+        User existing = userRepository.findLockedByEmail(email).orElse(null);
+        if (existing == null) {
+            User user = userRepository.saveAndFlush(User.builder()
+                    .email(email).passwordHash(hash).fullName(request.fullName()).phone(request.phone())
+                    .address(request.address()).role(role).isVerified(false).registrationId(UUID.randomUUID()).build());
+            issueOtp(user);
+            return new RegistrationResponse(user.getRegistrationId());
+        }
+        if (!canBeOverwritten(existing)) {
+            emailService.sendRegistrationAttemptNotice(existing.getEmail());
+            return new RegistrationResponse(UUID.randomUUID());
+        }
+        existing.setPasswordHash(hash);
+        existing.setFullName(request.fullName());
+        existing.setPhone(request.phone());
+        existing.setAddress(request.address());
+        existing.setRole(role);
+        existing.setRegistrationId(UUID.randomUUID());
+        existing.setAuthVersion(existing.getAuthVersion() + 1);
+        userRepository.save(existing);
+        userCacheService.evict(existing.getId());
+        issueOtp(existing);
+        log.info("Unverified registration {} overwritten", existing.getId());
+        return new RegistrationResponse(existing.getRegistrationId());
+    }
+
+    private static boolean canBeOverwritten(User user) {
+        return user.isActive() && !user.isVerified() && (user.getRole() == UserRole.CUSTOMER || user.getRole() == UserRole.ORGANIZER);
     }
 
     @Transactional(noRollbackFor = InvalidOtpException.class)
@@ -79,11 +116,17 @@ public class AuthService {
         User user = userRepository.findLockedByEmail(EmailNormalizer.normalize(request.email())).orElseThrow(() -> genericError);
         if (!user.isActive()) throw genericError;
 
+        // A registrationId from another registration is refused before the OTP is touched: it must not count as an
+        // attempt, or anyone could lock a victim's code with wrong ids.
+        if (request.registrationId() != null && !request.registrationId().equals(user.getRegistrationId())) throw genericError;
+        if (request.registrationId() == null && !acceptLegacyVerify) throw genericError;
+
         OtpToken otp = otpTokenRepository
                 .findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user)
                 .orElseThrow(() -> genericError);
 
         if (user.isVerified() || otp.isPasswordReset()) throw genericError;
+        if (request.registrationId() == null) metrics.counter("uitmerch.auth.legacy_verify").increment();
 
         // Enforce lock-out after repeated failures
         if (otp.getLockedUntil() != null && otp.getLockedUntil().isAfter(LocalDateTime.now())) {
@@ -108,13 +151,14 @@ public class AuthService {
         otpTokenRepository.save(otp);
 
         user.setVerified(true);
+        user.setRegistrationId(null);
         userRepository.save(user);
         userCacheService.evict(user.getId());
 
         log.info("Email verified for user: {}", user.getId());
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = UnverifiedEmailException.class)
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findLockedByEmail(EmailNormalizer.normalize(request.email()))
                 .orElseThrow(() -> new AuthenticationException("Invalid email or password"));
@@ -128,7 +172,12 @@ public class AuthService {
         }
 
         if (!user.isVerified()) {
-            throw new UnverifiedEmailException("Email is not verified yet. Please check your email for the OTP.");
+            // Only reached with the right password. Accounts from before registrationId get theirs here.
+            if (user.getRegistrationId() == null) {
+                user.setRegistrationId(UUID.randomUUID());
+                userRepository.save(user);
+            }
+            throw new UnverifiedEmailException("Email is not verified yet. Please check your email for the OTP.", user.getRegistrationId());
         }
 
         AuthSessionService.Tokens tokens = authSessionService.create(user);
@@ -171,34 +220,6 @@ public class AuthService {
         }
     }
 
-    private void registerWithRole(
-            String email, String password, String fullName,
-            String phone, String address, UserRole role
-    ) {
-        email = EmailNormalizer.normalize(email);
-        if (userRepository.existsByEmail(email)) {
-            throw new UserAlreadyExistsException("Email is already registered");
-        }
-
-        User user = User.builder()
-                .email(email)
-                .passwordHash(passwordEncoder.encode(password))
-                .fullName(fullName)
-                .phone(phone)
-                .address(address)
-                .role(role)
-                .isVerified(false)
-                .build();
-
-        try {
-            userRepository.save(user);
-        } catch (DataIntegrityViolationException e) {
-            throw new UserAlreadyExistsException("Email is already registered");
-        }
-
-        issueOtp(user);
-    }
-
     private void issueOtp(User user) {
         OtpToken previous = otpTokenRepository.findTopByUserAndIsUsedFalseOrderByCreatedAtDesc(user).orElse(null);
         if (previous != null && previous.getLockedUntil() != null && previous.getLockedUntil().isAfter(LocalDateTime.now())) return;
@@ -227,13 +248,17 @@ public class AuthService {
     }
 
     @Transactional
-    public void resendOtp(String email) {
-        // Silent no-op for unknown, already-verified, or inactive accounts — prevents enumeration
+    public void resendOtp(String email, UUID registrationId) {
+        // Silent no-op for unknown, already-verified, inactive accounts and for another registration's id
         userRepository.findLockedByEmail(EmailNormalizer.normalize(email)).ifPresent(user -> {
-            if (user.isActive() && !user.isVerified()) {
-                issueOtp(user);
-                log.info("OTP re-issued for unverified user {}", user.getId());
+            if (!user.isActive() || user.isVerified()) return;
+            if (registrationId != null && !registrationId.equals(user.getRegistrationId())) return;
+            if (registrationId == null) {
+                if (!acceptLegacyVerify) return;
+                metrics.counter("uitmerch.auth.legacy_resend").increment();
             }
+            issueOtp(user);
+            log.info("OTP re-issued for unverified user {}", user.getId());
         });
     }
 

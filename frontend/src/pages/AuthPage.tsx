@@ -7,16 +7,19 @@ import {
   getApiErrorMessage,
   isUnverifiedEmailError,
   login,
+  REGISTRATION_NOTICE,
   registerCustomer,
   registerOrganizer,
   resendOtp,
   resetPassword,
   toAuthSession,
+  unverifiedRegistrationId,
   verifyEmail,
 } from "../api/auth";
 import { useAuthStore } from "../stores/authStore";
 import type { UserRole } from "../types/auth";
 import { passwordPolicyError } from "../lib/passwordPolicy";
+import { forgetRegistrationId, recallRegistrationId, rememberRegistrationId } from "../lib/registrationId";
 
 const accountTypes = [
   {
@@ -52,6 +55,7 @@ export function AuthPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpEmail, setOtpEmail] = useState("");
+  const [registrationId, setRegistrationId] = useState<string | undefined>(undefined);
   const [otpCode, setOtpCode] = useState("");
   const [otpError, setOtpError] = useState<string | null>(null);
   const [otpSuccess, setOtpSuccess] = useState<string | null>(null);
@@ -152,14 +156,19 @@ export function AuthPage() {
           ? await registerOrganizer(registerPayload)
           : await registerCustomer(registerPayload);
 
+      rememberRegistrationId(formState.email, response.data?.registrationId);
+      setRegistrationId(response.data?.registrationId);
       setOtpEmail(formState.email);
       setOtpCode("");
       setOtpError(null);
-      setOtpSuccess(response.message || "Vui lòng kiểm tra email để lấy mã OTP.");
+      setOtpSuccess(REGISTRATION_NOTICE);
       setShowOtpModal(true);
       setFormState((current) => ({ ...current, password: "" }));
     } catch (error) {
       if (mode === "signin" && isUnverifiedEmailError(error)) {
+        const fromServer = unverifiedRegistrationId(error);
+        rememberRegistrationId(formState.email, fromServer);
+        setRegistrationId(fromServer ?? recallRegistrationId(formState.email));
         setOtpEmail(formState.email);
         setOtpCode("");
         setOtpError(null);
@@ -598,7 +607,8 @@ export function AuthPage() {
                   setOtpSuccess(null);
                   setIsVerifying(true);
                   try {
-                    const res = await verifyEmail({ email: otpEmail, otpCode });
+                    const res = await verifyEmail({ email: otpEmail, otpCode, registrationId });
+                    forgetRegistrationId(otpEmail);
                     setOtpSuccess(res.message || "Xác thực thành công!");
                     setTimeout(() => {
                       setShowOtpModal(false);
@@ -623,7 +633,7 @@ export function AuthPage() {
                   setIsResending(true);
                   setOtpError(null);
                   try {
-                    await resendOtp(otpEmail);
+                    await resendOtp(otpEmail, registrationId);
                     setOtpSuccess("Đã gửi lại mã OTP. Kiểm tra hộp thư của bạn.");
                   } catch (err) {
                     setOtpError(getApiErrorMessage(err, "Không thể gửi lại OTP. Thử lại sau."));

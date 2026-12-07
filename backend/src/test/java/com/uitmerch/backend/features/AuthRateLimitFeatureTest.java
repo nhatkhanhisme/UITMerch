@@ -45,17 +45,17 @@ class AuthRateLimitFeatureTest extends BackendFeatureTest {
 
     @Test void registrationIsLimitedPerMailboxAcrossBothEndpointsAndIps() throws Exception {
         String email = email();
-        call("/api/v1/auth/register", register(email), "10.42.1.1").andExpect(status().isCreated());
-        for (int i = 2; i <= 5; i++) // duplicates (409) still count as attempts
+        call("/api/v1/auth/register", register(email), "10.42.1.1").andExpect(status().isAccepted());
+        for (int i = 2; i <= 5; i++) // repeated registrations (202) still count as attempts
             call(i % 2 == 0 ? "/api/v1/auth/register/organizer" : "/api/v1/auth/register", register(email.toUpperCase()), "10.42.1." + i)
-                .andExpect(status().isConflict());
+                .andExpect(status().isAccepted());
         call("/api/v1/auth/register", register(email), "10.42.1.99").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("Too many registration attempts. Please try again later."));
     }
 
     @Test void registrationSharesOneIpBucketBetweenCustomerAndOrganizerEndpoints() throws Exception {
         for (int i = 1; i <= 5; i++)
-            call(i % 2 == 0 ? "/api/v1/auth/register/organizer" : "/api/v1/auth/register", register(email()), "10.43.0.1").andExpect(status().isCreated());
+            call(i % 2 == 0 ? "/api/v1/auth/register/organizer" : "/api/v1/auth/register", register(email()), "10.43.0.1").andExpect(status().isAccepted());
         call("/api/v1/auth/register", register(email()), "10.43.0.1").andExpect(status().isBadRequest());
         call("/api/v1/auth/register/organizer", register(email()), "10.43.0.1").andExpect(status().isBadRequest());
     }

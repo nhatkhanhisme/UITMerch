@@ -37,7 +37,15 @@ export type RegisterRequest = {
 export type VerifyEmailRequest = {
   email: string;
   otpCode: string;
+  /** From the registration answer or the 403 of login; without it the server treats the call as a legacy client. */
+  registrationId?: string;
 };
+
+export type RegistrationResult = { registrationId: string };
+
+// Shown after every registration: the server answers the same way whether or not the email can be used.
+export const REGISTRATION_NOTICE =
+  "Nếu email hợp lệ, mã xác minh đã được gửi. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc dùng Quên mật khẩu.";
 
 export async function login(request: LoginRequest) {
   const { data } = await withRefreshLock(() => authPost<ApiResponse<AuthResponse>>("/api/v1/auth/login", request));
@@ -46,7 +54,7 @@ export async function login(request: LoginRequest) {
 }
 
 export async function registerCustomer(request: RegisterRequest) {
-  const { data } = await apiClient.post<ApiResponse<null>>(
+  const { data } = await apiClient.post<ApiResponse<RegistrationResult>>(
     "/api/v1/auth/register",
     request,
   );
@@ -55,7 +63,7 @@ export async function registerCustomer(request: RegisterRequest) {
 }
 
 export async function registerOrganizer(request: RegisterRequest) {
-  const { data } = await apiClient.post<ApiResponse<null>>(
+  const { data } = await apiClient.post<ApiResponse<RegistrationResult>>(
     "/api/v1/auth/register/organizer",
     request,
   );
@@ -86,10 +94,10 @@ export function toAuthSession(payload: AuthResponse): AuthSession {
   };
 }
 
-export async function resendOtp(email: string) {
+export async function resendOtp(email: string, registrationId?: string) {
   const { data } = await apiClient.post<ApiResponse<null>>(
     "/api/v1/auth/resend-otp",
-    { email },
+    registrationId ? { email, registrationId } : { email },
   );
   return data;
 }
@@ -134,7 +142,6 @@ const BACKEND_MESSAGE_MAP: Array<[string, string]> = [
   ["already exists", "Dữ liệu này đã tồn tại trong hệ thống."],
   ["invalid otp", "Mã OTP không đúng hoặc đã hết hạn. Vui lòng thử lại."],
   ["otp expired", "Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới."],
-  ["email already", "Email này đã được đăng ký. Vui lòng đăng nhập hoặc dùng email khác."],
   ["not verified", "Email chưa được xác thực. Vui lòng kiểm tra hộp thư để lấy mã OTP."],
   // These two must stay above the generic "password" entry, which would otherwise swallow them.
   ["8-128 characters", PASSWORD_POLICY_MESSAGE],
@@ -162,6 +169,13 @@ export function isUnverifiedEmailError(error: unknown): boolean {
     }
   }
   return false;
+}
+
+/** The id the server returns with the 403 of a login whose password was right but whose email is not verified. */
+export function unverifiedRegistrationId(error: unknown): string | undefined {
+  if (!isUnverifiedEmailError(error) || !axios.isAxiosError(error)) return undefined;
+  const id: unknown = error.response?.data?.data?.registrationId;
+  return typeof id === "string" ? id : undefined;
 }
 
 export function getApiErrorMessage(
