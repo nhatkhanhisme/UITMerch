@@ -35,6 +35,16 @@ public interface OrganizationRepository extends JpaRepository<Organization, UUID
     @Query("SELECT o FROM Organization o JOIN OrganizationMember m ON m.orgId = o.id WHERE m.userId = :userId")
     Page<Organization> findByMember(@Param("userId") UUID userId, Pageable pageable);
 
+    /** How many organizations {@code userId} owns (OWNER member) whose status is one of {@code statuses}. */
+    @Query("SELECT COUNT(o) FROM Organization o JOIN OrganizationMember m ON m.orgId = o.id "
+         + "WHERE m.userId = :userId AND m.role = :role AND o.status IN :statuses")
+    long countByMemberRoleAndStatusIn(@Param("userId") UUID userId, @Param("role") com.uitmerch.backend.organization.entity.OrganizationMemberRole role,
+                                      @Param("statuses") java.util.Collection<OrganizationStatus> statuses);
+
+    default long countOwnedByStatusIn(UUID userId, java.util.Collection<OrganizationStatus> statuses) {
+        return countByMemberRoleAndStatusIn(userId, com.uitmerch.backend.organization.entity.OrganizationMemberRole.OWNER, statuses);
+    }
+
     boolean existsBySlug(String slug);
 
     boolean existsByNameNormalizedAndStatusIn(String nameNormalized, java.util.Collection<OrganizationStatus> statuses);
