@@ -84,7 +84,7 @@ async function setup(page: Page, notifications = 0) {
       path === "/api/v1/customer/restock-subscriptions"
     )
       data = pageData([]);
-    else if (path === "/api/v1/customer/notifications")
+    else if (path === "/api/v1/notifications")
       data = pageData(
         Array.from({ length: notifications }, (_, i) => ({
           id: `notice-${i}`,

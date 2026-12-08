@@ -299,13 +299,13 @@ test("marking one notification read stays on the page and updates the counter", 
   await expect(page.locator(".notification-item.is-unread")).toHaveCount(1);
   await expect(page.locator(".notification-item.is-read")).toHaveCount(2);
   await expect(page.getByLabel("Chưa đọc", { exact: true })).toHaveText("1");
-  expect(writes).toEqual(["/api/v1/customer/notifications/notice-one/read"]);
+  expect(writes).toEqual(["/api/v1/notifications/notice-one/read"]);
 });
 test("failed single read leaves the unread indicator and counter unchanged", async ({
   page,
 }) => {
   await setup(page, { role: "CUSTOMER" });
-  await page.route("**/api/v1/customer/notifications/notice-one/read", (r) =>
+  await page.route("**/api/v1/notifications/notice-one/read", (r) =>
     r.fulfill({
       status: 500,
       json: { success: false, message: "Không thể đánh dấu đã đọc." },

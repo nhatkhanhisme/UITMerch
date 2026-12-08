@@ -29,7 +29,8 @@ import java.time.Instant;
 @RestController
 @RequestMapping("/api/v1/customer/notifications")
 @RequiredArgsConstructor
-@Tag(name = "Customer")
+@Tag(name = "Customer", description = "Deprecated: use /api/v1/notifications")
+@Deprecated
 @SecurityRequirement(name = "bearerAuth")
 public class NotificationController {
 

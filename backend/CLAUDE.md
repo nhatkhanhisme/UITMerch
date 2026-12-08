@@ -295,11 +295,11 @@ Stored in PostgreSQL as a native `ENUM` type. Adding a new value requires a migr
 
 Current values: `NEW_ORDER` · `ORDER_PLACED` · `ORDER_CONFIRMED` · `ORDER_READY` · `ORDER_COMPLETED` · `ORDER_CANCELLED` · `PICKUP_SCHEDULED` · `MERCH_RESTOCKED` · `MERCH_PUBLISHED` · `EVENT_PUBLISHED` · `ORG_SUBMITTED` · `ORG_APPROVED` · `ORG_REJECTED` · `ORG_SUSPENDED` · `ORG_REACTIVATED` · `ORG_ARCHIVED` (V63; a release older than F1 cannot read the `ORG_*` rows, see `db/runbooks/p3f-rollback-notifications.sql`)
 
-### Organizer notification endpoints
+### Notification endpoints
 
-`GET /api/v1/organizer/notifications` · `GET /api/v1/organizer/notifications/unread-count` · `PATCH /api/v1/organizer/notifications/{id}/read` · `PATCH /api/v1/organizer/notifications/read-all`
+One API for every signed-in user whatever the stored role (`UnifiedNotificationController`, `isAuthenticated()`): `GET /api/v1/notifications` (paginated, newest first, one merged list of buyer notices, order notices of the user's organizations and `ORG_*` notices) · `GET /api/v1/notifications/unread-count` · `GET /api/v1/notifications/stream` (SSE, Authorization header only) · `PATCH /api/v1/notifications/{id}/read` · `PATCH /api/v1/notifications/read-all`. Everything is scoped to the caller's id; another user's notification is a 404.
 
-All delegate to the same `NotificationService` methods used by the customer controller. Organizer notifications are written via `saveOnly()` (no duplicate SSE push).
+`/api/v1/customer/notifications` (still `hasRole('CUSTOMER')`) and `/api/v1/organizer/notifications` (now `isAuthenticated()`) are **deprecated aliases** that call the same `NotificationService` methods; `DeprecatedNotificationRoutesInterceptor` adds `Deprecation: true` and `Link: </api/v1/notifications>; rel="successor-version"` and counts `uitmerch.deprecated.endpoint{endpoint=...}`. They are removed in P6 once the counter stays at 0. No controller uses `hasRole('ORGANIZER')` any more (`UnifiedNotificationsFeatureTest` scans the sources for it). Organizer order notices are still written with `saveOnly()` and pushed with their own SSE payload by `notifyOrganizer`; both reach the same per-user emitter.
 
 ## Testing
 
