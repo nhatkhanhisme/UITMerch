@@ -255,6 +255,23 @@ it("opening the bell does not automatically mark every notification read", async
   get.mockRestore();
   patch.mockRestore();
 });
+it("every signed-in role reads the unified notification API and an anonymous visitor reads nothing", async () => {
+  const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: { success: true, data: { unreadCount: 2 } } } as never);
+  for (const role of ["CUSTOMER", "ORGANIZER", "ADMIN"] as const) {
+    get.mockClear();
+    useAuthStore.setState({ user: { ...customer, role }, accessToken: "test" });
+    const view = mount(<NotificationBell />);
+    await screen.findByLabelText("Thông báo");
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith("/api/v1/notifications/unread-count"));
+    expect(get.mock.calls.map((call) => String(call[0])).every((url) => url.startsWith("/api/v1/notifications"))).toBe(true);
+    view.unmount();
+  }
+  get.mockClear();
+  useAuthStore.setState({ user: null });
+  mount(<NotificationBell />);
+  expect(get).not.toHaveBeenCalled();
+  get.mockRestore();
+});
 it("notification targets support orders, merchandise, organizations and event routes", () => {
   const n = {
     id: "n",
@@ -264,19 +281,31 @@ it("notification targets support orders, merchandise, organizations and event ro
     type: "",
     isRead: false,
   };
-  expect(notificationTarget({ ...n, relatedOrderId: "q" }, false)).toBe(
+  expect(notificationTarget({ ...n, relatedOrderId: "q" })).toBe(
     "/orders/q",
   );
-  expect(notificationTarget({ ...n, relatedMerchId: "m" }, false)).toBe(
+  expect(notificationTarget({ ...n, relatedMerchId: "m" })).toBe(
     "/merch/m",
   );
-  expect(notificationTarget({ ...n, relatedEventId: "e" }, false)).toBe(
+  expect(notificationTarget({ ...n, relatedEventId: "e" })).toBe(
     "/event/e",
   );
-  expect(notificationTarget({ ...n, relatedOrgId: "o" }, false)).toBe(
+  expect(notificationTarget({ ...n, relatedOrgId: "o" })).toBe(
     "/organization/o",
   );
-  expect(notificationTarget(n, false)).toBeUndefined();
+  expect(notificationTarget(n)).toBeUndefined();
+});
+
+it("notification targets follow the notice type, so one list serves buyers, organizations and admins", () => {
+  const n = { id: "n", userId: "a", title: "", message: "", type: "", isRead: false };
+  expect(notificationTarget({ ...n, type: "NEW_ORDER", relatedOrderId: "q", relatedOrgId: "o" })).toBe(
+    "/organizer?tab=orders&orgId=o&orderId=q",
+  );
+  expect(notificationTarget({ ...n, type: "ORDER_READY", relatedOrderId: "q" })).toBe("/orders/q");
+  expect(notificationTarget({ ...n, type: "ORG_SUBMITTED", relatedOrgId: "o" })).toBe("/admin");
+  for (const type of ["ORG_APPROVED", "ORG_REJECTED", "ORG_SUSPENDED", "ORG_REACTIVATED", "ORG_ARCHIVED"]) {
+    expect(notificationTarget({ ...n, type, relatedOrgId: "o" })).toBe("/organizer?orgId=o");
+  }
 });
 
 it("rolls back a follow preference when the server rejects it", async () => {

@@ -23,12 +23,14 @@ import { invalidateFeatures } from "../lib/queryClient";
 import { FeatureError } from "./FeatureUI";
 import type { ApiResponse, NotificationResponse } from "../types/shared";
 import type { SpringPage } from "../types/features";
-export function notificationTarget(
-  n: NotificationResponse,
-  organizer: boolean,
-) {
+// One list holds buyer notices, order notices of the user's organizations and organization status notices, so the
+// destination follows the notice type, not the stored role.
+export function notificationTarget(n: NotificationResponse) {
+  if (n.type === "ORG_SUBMITTED") return "/admin";
+  if (n.type.startsWith("ORG_") && n.relatedOrgId)
+    return `/organizer?orgId=${n.relatedOrgId}`;
   if (n.relatedOrderId)
-    return organizer
+    return n.type === "NEW_ORDER"
       ? `/organizer?tab=orders${n.relatedOrgId ? `&orgId=${n.relatedOrgId}` : ""}&orderId=${n.relatedOrderId}`
       : `/orders/${n.relatedOrderId}`;
   if (n.relatedMerchId) return `/merch/${n.relatedMerchId}`;
@@ -47,11 +49,9 @@ export function NotificationBell() {
   const ref = useRef<HTMLDivElement>(null);
   const panelId = useId();
   const seen = useRef(new Set<string>());
-  const organizer = user?.role === "ORGANIZER";
-  const enabled = user?.role === "CUSTOMER" || organizer;
-  const prefix = organizer
-    ? "/api/v1/organizer/notifications"
-    : "/api/v1/customer/notifications";
+  // Any signed-in user (buyer, organization member, admin) reads the same unified list.
+  const enabled = Boolean(user);
+  const prefix = "/api/v1/notifications";
   const key = ["notifications", user?.id, user?.role];
   const q = useQuery({
     queryKey: [...key, page],
@@ -154,7 +154,7 @@ export function NotificationBell() {
       if (!notification.isRead)
         await apiClient.patch(`${prefix}/${notification.id}/read`);
       return openTarget
-        ? notificationTarget(notification, organizer)
+        ? notificationTarget(notification)
         : undefined;
     },
     onSuccess: (target, request) => {
@@ -349,7 +349,7 @@ export function NotificationBell() {
                           </time>
                         )}
                       </span>
-                      {notificationTarget(n, organizer) && (
+                      {notificationTarget(n) && (
                         <span className="notification-open-hint">
                           Xem chi tiết{" "}
                           <ArrowUpRight aria-hidden="true" size={13} />

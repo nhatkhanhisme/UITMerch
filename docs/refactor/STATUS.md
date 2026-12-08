@@ -167,6 +167,8 @@ The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text).
 
 Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
 
+PR F2 (unified notifications, no migration): in review on branch `feature/notification-p3f2-unified-api`, runbook `p3f2-runbook.md`; release group 4 with PR F1. `/api/v1/notifications` for every signed-in user, the bell follows it (not the role), the old customer and organizer routes are deprecated aliases (removed in P6 when `uitmerch.deprecated.endpoint` is 0). After F2 no `hasRole('ORGANIZER')` is left in the code, which was the entry condition of P4.
+
 Backlog from PR E (not scheduled):
 - Deleting an image does not give quota back: there is no delete route, so a PENDING organization that wants to replace a file still spends a slot. Add a delete route that removes the storage object and the `organization_uploads` row together.
 - An organization that was ACTIVE and is later SUSPENDED is counted only from the uploads recorded since release group 3 (older files are not in `organization_uploads`). Backfill from storage listing if that ever matters.
