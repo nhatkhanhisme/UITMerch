@@ -70,6 +70,14 @@ export async function adminUpdateOrgStatus(orgId: string, status: string) {
   return data;
 }
 
+export async function adminChangeOrgType(orgId: string, type: string) {
+  const { data } = await apiClient.patch<ApiResponse<OrganizationResponse>>(
+    `/api/v1/admin/organizations/${orgId}/type`,
+    { type },
+  );
+  return data;
+}
+
 export async function adminListOrders(params?: ListOrdersParams) {
   const { data } = await apiClient.get<ApiResponse<OrderResponse[]>>(
     "/api/v1/admin/orders",

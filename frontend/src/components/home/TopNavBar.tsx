@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
+import { useMyOrganizations } from "../../hooks/useMyOrganizations";
 import { logout } from "../../api/auth";
 import { getCustomerProfile, getOrganizerProfile } from "../../api/profile";
 import { NotificationBell } from "../../features/NotificationBell";
@@ -56,6 +57,7 @@ export function TopNavBar() {
   const user = useAuthStore((state) => state.user);
   const updateUser = useAuthStore((state) => state.updateUser);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const { hasOrganization } = useMyOrganizations();
   const clearSession = useAuthStore((state) => state.clearSession);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const navRef = useRef<HTMLDivElement | null>(null);
@@ -228,6 +230,10 @@ export function TopNavBar() {
           { label: "Quản lý BTC", href: "/organizer" },
           { label: "Tra cứu đơn khách", href: "/guest-orders" },
         ]
+      : []),
+    // The organizer screen follows /organizations/mine: a CUSTOMER with an organization manages it, one without can register.
+    ...(user?.role === "CUSTOMER"
+      ? [{ label: hasOrganization ? "Quản lý tổ chức" : "Đăng ký CLB", href: "/organizer" }]
       : []),
     ...(user?.role === "ADMIN" ? [{ label: "Quản trị", href: "/admin" }] : []),
   ];

@@ -136,6 +136,8 @@ const BACKEND_MESSAGE_MAP: Array<[string, string]> = [
   ["out of stock", "Sản phẩm đã hết hàng."],
   // Cart/wishlist/detail 404s for hidden merch: say what happened instead of the generic "not found".
   ["merch item not found", "Sản phẩm không còn được bán."],
+  ["has reached its upload limit", "Tổ chức chưa được duyệt chỉ được tải lên tối đa 10 ảnh (tổng 20 MB). Hãy chờ được duyệt để tải thêm."],
+  ["archived organization cannot upload", "Tổ chức đã lưu trữ không thể tải ảnh lên."],
   ["not found", "Không tìm thấy thông tin yêu cầu. Vui lòng thử lại."],
   ["unauthorized", "Bạn cần đăng nhập để thực hiện thao tác này."],
   ["forbidden", "Bạn không có quyền thực hiện thao tác này."],
