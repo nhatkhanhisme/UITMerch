@@ -1,6 +1,7 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.audit.AdminAuditAction;
+import com.uitmerch.backend.background.BackgroundJobService;
 import com.uitmerch.backend.common.audit.AdminAuditService;
 import com.uitmerch.backend.common.enums.OrderStatus;
 import com.uitmerch.backend.common.exception.ConflictException;
@@ -49,6 +50,7 @@ public class AdminOrgService {
     private final OrganizationStatusHistoryRepository statusHistory;
     private final OrderRepository orderRepository;
     private final AdminAuditService audit;
+    private final BackgroundJobService jobs;
 
     // Defaults for the deprecated PATCH adapter, which cannot carry a reason.
     static final String LEGACY_REJECT_REASON = "Đơn đăng ký chưa đáp ứng yêu cầu. Vui lòng liên hệ quản trị viên để biết chi tiết.";
@@ -196,8 +198,9 @@ public class AdminOrgService {
         for (UUID orgId : organizationRepository.findIdsByOwnerIdAndStatus(ownerId, OrganizationStatus.ACTIVE)) {
             Organization org = organizationRepository.findLockedById(orgId).orElseThrow();
             if (org.getStatus() != OrganizationStatus.ACTIVE) continue;
-            statusHistory.save(org.suspend("Tài khoản chủ sở hữu (" + ownerName + ") đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên để biết chi tiết.",
+            OrganizationStatusHistory banned = statusHistory.save(org.suspend("Tài khoản chủ sở hữu (" + ownerName + ") đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên để biết chi tiết.",
                     actorId, StatusChangeSource.SYSTEM, Instant.now()));
+            jobs.enqueueOrganizationNotice(banned.getId());
             organizationRepository.save(org);
             audit.record(actorId, AdminAuditAction.ORGANIZATION_SUSPENDED_OWNER_DEACTIVATED, "ORGANIZATION", orgId,
                     Map.of("status", OrganizationStatus.ACTIVE.name()), Map.of("status", OrganizationStatus.SUSPENDED.name()));
@@ -215,7 +218,8 @@ public class AdminOrgService {
     private OrganizationManageResponse apply(UUID orgId, Function<Organization, OrganizationStatusHistory> change) {
         Organization org = organizationRepository.findLockedById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
-        statusHistory.save(change.apply(org));
+        OrganizationStatusHistory recorded = statusHistory.save(change.apply(org));
+        jobs.enqueueOrganizationNotice(recorded.getId()); // same transaction as the change
         Organization saved;
         try {
             // Flush now so the unique index (one ACTIVE/SUSPENDED organization per name) answers here and not at commit.

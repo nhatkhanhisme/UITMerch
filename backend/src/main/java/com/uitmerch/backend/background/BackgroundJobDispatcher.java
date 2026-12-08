@@ -3,6 +3,7 @@ package com.uitmerch.backend.background;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uitmerch.backend.ai.service.*;
 import com.uitmerch.backend.common.email.EmailService;
+import com.uitmerch.backend.organization.notice.OrganizationNoticeService;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.notification.announcement.AnnouncementDispatcher;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,15 +25,17 @@ public class BackgroundJobDispatcher {
     private final ObjectMapper json;
     private final AnnouncementDispatcher announcements;
     private final ObjectProvider<GeminiKeyRotator> geminiKeys;
+    private final OrganizationNoticeService organizationNotices;
 
     public BackgroundJobDispatcher(BackgroundJobClaimService claims, @Qualifier("mailTransport") EmailService transport,
         EmbeddingService embedding, MerchEmbeddingService merchEmbedding, MerchItemRepository merch, ObjectMapper json,
         AnnouncementDispatcher announcements,
-        ObjectProvider<GeminiKeyRotator> geminiKeys) {
+        ObjectProvider<GeminiKeyRotator> geminiKeys, OrganizationNoticeService organizationNotices) {
         this.claims = claims; this.transport = transport; this.embedding = embedding;
         this.merchEmbedding = merchEmbedding; this.merch = merch; this.json = json;
         this.announcements = announcements;
         this.geminiKeys = geminiKeys;
+        this.organizationNotices = organizationNotices;
     }
 
     // Claim and result transactions are separate; no database transaction is held while doing provider I/O.
@@ -43,10 +46,12 @@ public class BackgroundJobDispatcher {
         if (claimed.isEmpty()) return false;
         BackgroundJob job = claimed.get();
         boolean success = false;
+        String error = null;
         try {
             switch (job.getKind()) {
                 case "EMAIL" -> sendMail(job);
                 case "ANNOUNCEMENT" -> announcements.deliverBatch(UUID.fromString(job.getPayload()));
+                case "ORG_NOTICE" -> organizationNotices.deliver(UUID.fromString(job.getPayload()));
                 case "EMBEDDING" -> {
                     UUID id = UUID.fromString(job.getPayload());
                     var item = merch.findById(id);
@@ -59,9 +64,10 @@ public class BackgroundJobDispatcher {
             }
             success = true;
         } catch (Exception e) {
-            log.warn("Background job {} attempt {} failed ({})", job.getId(), job.getAttempts(), e.getClass().getSimpleName());
+            error = e.getClass().getSimpleName();
+            log.warn("Background job {} attempt {} failed ({})", job.getId(), job.getAttempts(), error);
         }
-        claims.finish(job.getId(), job.getAttempts(), success);
+        claims.finish(job.getId(), job.getAttempts(), success, error);
         return true;
     }
 
@@ -77,6 +83,7 @@ public class BackgroundJobDispatcher {
             case "OTP" -> transport.sendOtp(mail.recipient(), args.get(0));
             case "RESET" -> transport.sendPasswordReset(mail.recipient(), args.get(0));
             case "ACCOUNT_EXISTS" -> transport.sendRegistrationAttemptNotice(mail.recipient());
+            case "ORG_STATUS" -> transport.sendOrganizationStatusUpdate(mail.recipient(), args.get(0), args.get(1), args.get(2).isEmpty() ? null : args.get(2));
             case "PLACED" -> transport.sendOrderPlacedConfirmation(mail.recipient(), args.get(0));
             case "STATUS" -> transport.sendOrderStatusUpdate(mail.recipient(), args.get(0), args.get(1));
             case "PICKUP" -> transport.sendPickupScheduleNotification(mail.recipient(), args.get(0), args.get(1), args.get(2), args.get(3), args.get(4));

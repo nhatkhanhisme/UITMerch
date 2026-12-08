@@ -17,7 +17,13 @@ public interface BackgroundJobRepository extends JpaRepository<BackgroundJob, UU
     @Query("SELECT j FROM BackgroundJob j WHERE j.id = :id")
     Optional<BackgroundJob> findLockedById(@Param("id") UUID id);
 
+    boolean existsByDedupeKey(String dedupeKey);
+
     @Modifying
-    @Query("DELETE FROM BackgroundJob j WHERE j.state IN ('DONE', 'DEAD') AND j.createdAt < :cutoff")
-    void deleteFinishedBefore(@Param("cutoff") Instant cutoff);
+    @Query("DELETE FROM BackgroundJob j WHERE j.state = 'DONE' AND j.createdAt < :cutoff")
+    void deleteDoneBefore(@Param("cutoff") java.time.LocalDateTime cutoff);
+
+    @Modifying
+    @Query("DELETE FROM BackgroundJob j WHERE j.state = 'DEAD' AND j.createdAt < :cutoff")
+    void deleteDeadBefore(@Param("cutoff") java.time.LocalDateTime cutoff);
 }

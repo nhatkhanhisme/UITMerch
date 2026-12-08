@@ -44,4 +44,6 @@ public class Notification extends BaseEntity {
     @Column(name = "related_org_id") private UUID relatedOrgId;
     @Column(name = "related_event_id") private UUID relatedEventId;
     @Column(name = "delivery_event_id") private UUID deliveryEventId;
+    /** The organization status change this notice reports (organization notices only). */
+    @Column(name = "status_history_id") private UUID statusHistoryId;
 }

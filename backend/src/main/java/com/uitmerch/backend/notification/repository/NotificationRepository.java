@@ -12,6 +12,8 @@ import java.util.UUID;
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
     boolean existsByUserIdAndDeliveryEventId(UUID userId, UUID eventId);
 
+    boolean existsByUserIdAndStatusHistoryId(UUID userId, UUID statusHistoryId);
+
     Page<Notification> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 
     long countByUserIdAndIsReadFalse(UUID userId);
