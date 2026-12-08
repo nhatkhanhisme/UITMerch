@@ -58,6 +58,19 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(pending.getId()).isNotNull();
     }
 
+    @Test void p3ePostcheckCountsUploadsAndStaleReservations() throws Exception {
+        var before = jdbc.queryForMap(script("p3e-postcheck.sql"));
+        assertThat(((Number) before.get("flyway_version")).intValue()).isGreaterThanOrEqualTo(62);
+        assertThat(((Number) before.get("uploads_table")).intValue()).isEqualTo(1);
+        var org = withStatus(organization(), OrganizationStatus.PENDING);
+        for (int i = 0; i < 11; i++) jdbc.update("INSERT INTO organization_uploads (org_id, uploader_id, kind, status, size_bytes) VALUES (?, ?, 'merch', 'CONFIRMED', 10)", org.getId(), org.getOwnerId());
+        jdbc.update("INSERT INTO organization_uploads (org_id, uploader_id, kind, status, size_bytes, created_at) VALUES (?, ?, 'merch', 'RESERVED', 10, now() - interval '1 hour')", org.getId(), org.getOwnerId());
+        var after = jdbc.queryForMap(script("p3e-postcheck.sql"));
+        assertThat(((Number) after.get("uploads_confirmed")).intValue()).isEqualTo(((Number) before.get("uploads_confirmed")).intValue() + 11);
+        assertThat(((Number) after.get("uploads_reserved_stale")).intValue()).isEqualTo(((Number) before.get("uploads_reserved_stale")).intValue() + 1);
+        assertThat(((Number) after.get("orgs_not_active_over_limit")).intValue()).isEqualTo(((Number) before.get("orgs_not_active_over_limit")).intValue() + 1);
+    }
+
     @Test void p2dQuotaReportListsOnlyUsersAtALimit() throws Exception {
         var owner = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
         var calm = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);

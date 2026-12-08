@@ -161,6 +161,8 @@ The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text).
 
 Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
 
+PR E (upload limits for organizations that are not ACTIVE, V62): in review on branch `feature/organization-p3e-upload-limits`, runbook `p3e-runbook.md`; release group 3 with PR C. Files and bytes are counted per organization across every kind (decision 8); ARCHIVED uploads nothing; an ACTIVE organization is only recorded.
+
 ## P3 preparation (no code)
 Written 2026-12-07 from `dev` at `2dda9cf` (P2 D merged, release PR #96 open), reading the P3 block of `organizer-flow.md` against the real code. Nothing below is implemented.
 

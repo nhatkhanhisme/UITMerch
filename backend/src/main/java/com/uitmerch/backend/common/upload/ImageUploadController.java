@@ -21,6 +21,7 @@ public class ImageUploadController {
     private final StorageService storage;
     private final OrgAccess access;
     private final RateLimiterService rates;
+    private final OrganizationUploadLedger ledger;
     @Value("${app.storage.avatar-bucket:avatars}") private String avatarBucket;
     @Value("${app.storage.organization-bucket:org-assets}") private String orgBucket;
     @PostMapping("/avatar") @PreAuthorize("isAuthenticated()")
@@ -34,7 +35,14 @@ public class ImageUploadController {
         // Profile images need ORG_SETTINGS; catalog images (merch, events) need CATALOG_WRITE.
         access.require(UUID.fromString(actor),id,Set.of("logo","cover").contains(kind)?OrganizationPermission.ORG_SETTINGS:OrganizationPermission.CATALOG_WRITE);
         limit(actor);
-        return BaseResponse.success("Image uploaded.",storage.uploadFile(new SafeImageFile(ImageUploadPolicy.validate(file)),orgBucket,"organizations/"+id+"/"+kind));
+        SafeImageFile safe=new SafeImageFile(ImageUploadPolicy.validate(file));
+        // An organization that is not ACTIVE has a quota (OrganizationUploadLedger): reserve before the storage call, confirm after it.
+        UUID slot=ledger.reserve(id,UUID.fromString(actor),kind,safe.getSize());
+        FileUploadResponse uploaded;
+        try { uploaded=storage.uploadFile(safe,orgBucket,"organizations/"+id+"/"+kind); }
+        catch(RuntimeException failure) { ledger.release(slot); throw failure; }
+        ledger.confirm(slot,uploaded.fileUrl());
+        return BaseResponse.success("Image uploaded.",uploaded);
     }
     private void limit(String actor) {
         if(!rates.isAllowed("upload:"+actor,20,Duration.ofHours(1))) throw new RateLimitException("Too many uploads. Try again later.",3600);

@@ -177,7 +177,7 @@ Current highest: **V60** (`users.registration_id uuid NULL`, additive). V57 adds
 - `DevStorageService` — returns a fake URL, no-op delete. Active on `local` and `docker`.
 - `SupabaseStorageServiceImpl` — S3-compatible Supabase Storage. Active on production.
 
-Never persist images as Base64 or BLOB in the database. Maximum 10 images per merch item (`@Size(max=10)` on `imageUrls`). Each URL must be a valid HTTP/HTTPS URL (`@URL` constraint).
+Organization image uploads (`POST /uploads/organizations/{id}/{logo|cover|merch|events}`) go through `OrganizationUploadLedger`: a slot is reserved in `organization_uploads` under the organization row lock BEFORE the storage call, confirmed with the URL after it, released if storage fails; a reservation older than 10 minutes stops counting. An organization that is not ACTIVE may hold at most `app.storage.pending-org.max-files` (10) files and `max-total-bytes` (20 MB) in total across all kinds (409), an ARCHIVED one none (409); an ACTIVE one is only recorded (plus the 20 per hour rate limit). Deleting an image gives no quota back. Never persist images as Base64 or BLOB in the database. Maximum 10 images per merch item (`@Size(max=10)` on `imageUrls`). Each URL must be a valid HTTP/HTTPS URL (`@URL` constraint).
 
 ## Email
 
