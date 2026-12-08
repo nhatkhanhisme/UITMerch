@@ -2,6 +2,7 @@ package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.auth.repository.UserRepository;
+import com.uitmerch.backend.background.BackgroundJobService;
 import com.uitmerch.backend.common.enums.OrganizationType;
 import com.uitmerch.backend.common.exception.ForbiddenException;
 import com.uitmerch.backend.common.util.EmailNormalizer;
@@ -55,6 +56,7 @@ public class OrganizationService {
     private final OrgAccess access;
     private final OrganizationQuota quota;
     private final UserRepository userRepository;
+    private final BackgroundJobService jobs;
 
     @Transactional
     public OrganizationManageResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
@@ -79,7 +81,8 @@ public class OrganizationService {
             if (OrganizationConstraints.violates(e, OrganizationConstraints.SLUG)) throw new ConflictException("Please try again.");
             throw e;
         }
-        statusHistory.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.API));
+        OrganizationStatusHistory created = statusHistory.save(OrganizationStatusHistory.created(saved, ownerId, StatusChangeSource.API));
+        jobs.enqueueOrganizationNotice(created.getId()); // same transaction: no submission without its notices, no notices without it
         // Dual write: owner_id stays the source for access decisions until the gates move to membership; the OWNER
         // row is saved in the same transaction so the two can never disagree.
         members.save(new OrganizationMember(saved.getId(), ownerId, OrganizationMemberRole.OWNER));
@@ -110,7 +113,8 @@ public class OrganizationService {
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found for this account."));
         if (org.getStatus() == OrganizationStatus.REJECTED) quota.check(ownerId); // any other status is the state machine's 409
         requireNameFree(org.getName(), org.getId()); // the name may have been taken while it was rejected
-        statusHistory.save(org.resubmit(ownerId, StatusChangeSource.API, Instant.now()));
+        OrganizationStatusHistory resubmitted = statusHistory.save(org.resubmit(ownerId, StatusChangeSource.API, Instant.now()));
+        jobs.enqueueOrganizationNotice(resubmitted.getId());
         Organization saved = organizationRepository.save(org);
         return OrganizationManageResponse.from(saved, countPublishedMerch(saved.getId()),
             batchCountFollowers(List.of(saved.getId())).getOrDefault(saved.getId(), 0L));

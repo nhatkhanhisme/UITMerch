@@ -94,6 +94,8 @@ jobs:
             scripts/package-lock.json
       - run: npm ci --prefix frontend
       - run: npm ci --prefix scripts
+      - name: Check that the dependency scan retries a transient Maven failure
+        run: python3 scripts/test-security-check.py
       - name: Scan dependencies with expiring scoped exceptions
         run: python3 scripts/security-check.py --report security-report.json
       - name: Scan source for secrets with redaction

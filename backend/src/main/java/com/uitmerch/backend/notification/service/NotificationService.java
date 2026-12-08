@@ -32,6 +32,19 @@ public class NotificationService {
         return true;
     }
 
+    /**
+     * One notice of an organization status change. Writes nothing when this user already has the notice of this change
+     * (a retried delivery) and returns whether it wrote one. The SSE push waits for the commit.
+     */
+    @Transactional
+    public boolean pushOrganizationNotice(UUID userId, String title, String message, NotificationType type, UUID orgId, UUID statusHistoryId) {
+        if (notificationRepository.existsByUserIdAndStatusHistoryId(userId, statusHistoryId)) return false;
+        Notification saved = notificationRepository.saveAndFlush(Notification.builder().userId(userId)
+            .title(title).message(message).type(type).relatedOrgId(orgId).statusHistoryId(statusHistoryId).build());
+        sseEmitterManager.send(userId, NotificationResponse.from(saved));
+        return true;
+    }
+
     /** Persist to DB only — caller is responsible for sending the SSE event separately. */
     @Transactional
     public void saveOnly(UUID userId, String title, String message, NotificationType type, UUID relatedOrderId) {

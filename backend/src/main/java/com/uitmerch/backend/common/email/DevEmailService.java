@@ -30,6 +30,11 @@ public class DevEmailService implements EmailService {
     }
 
     @Override
+    public void sendOrganizationStatusUpdate(String toEmail, String organizationName, String status, String reason) {
+        log.info("[DEV] Organization status mail suppressed: {} is now {}", organizationName, status);
+    }
+
+    @Override
     public void sendOrderPlacedConfirmation(String toEmail, String orderId) {
         log.info("===== [DEV] Order placed confirmation {} (to: {}) =====", orderId, toEmail);
     }

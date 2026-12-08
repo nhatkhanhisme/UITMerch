@@ -33,6 +33,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true ORDER BY u.id")
     List<User> lockActiveByRole(@Param("role") UserRole role);
 
+    @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true")
+    List<User> findActiveByRole(@Param("role") UserRole role);
+
     default List<User> lockActiveAdmins() { return lockActiveByRole(UserRole.ADMIN); }
 
     Optional<User> findByEmail(String email);
