@@ -76,3 +76,7 @@ build/
 # Database dumps (may hold production data; the repo is public) and personal Claude settings
 *.dump
 .claude/settings.local.json
+
+# Python bytecode (scripts/*.py runs in CI and locally)
+__pycache__/
+*.pyc
