@@ -8,6 +8,7 @@ import {
   adminListOrganizations,
   adminListUsers,
   adminSetUserActive,
+  adminChangeOrgType,
   adminUpdateOrgStatus,
   adminUpdateUserRole,
 } from "../api/admin";
@@ -19,8 +20,11 @@ import {
   PageControls,
 } from "../features/FeatureUI";
 import { money, dateTime } from "../lib/featureUtils";
+import { getApiErrorMessage } from "../api/auth";
+import { ORGANIZATION_TYPE_LABELS } from "../lib/organizationType";
 import type {
   OrganizationResponse,
+  OrganizationType,
   UserSummaryResponse,
 } from "../types/shared";
 import {
@@ -345,6 +349,14 @@ function OrgsTab() {
       await qc.invalidateQueries({ queryKey: ["admin-orgs", self?.id] });
     },
   });
+  const typeMutation = useMutation({
+    mutationFn: (change: { org: OrganizationResponse; type: string }) => adminChangeOrgType(change.org.id, change.type),
+    onSuccess: async () => {
+      toast.success("Đã đổi loại tổ chức.");
+      await qc.invalidateQueries({ queryKey: ["admin-orgs", self?.id] });
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
   const rows =
     q.data?.data.filter((o) =>
       o.name.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi")),
@@ -396,6 +408,32 @@ function OrgsTab() {
                   {org.totalMerch ?? 0} vật phẩm đang bán ·{" "}
                   {org.createdAt ? dateTime(org.createdAt) : ""}
                 </p>
+                <p className="admin-cell-detail">
+                  <label>
+                    Loại:{" "}
+                    <select
+                      aria-label={`Loại của ${org.name}`}
+                      disabled={typeMutation.isPending}
+                      value={org.type ?? "OTHER"}
+                      onChange={(event) => typeMutation.mutate({ org, type: event.target.value })}
+                    >
+                      {(Object.keys(ORGANIZATION_TYPE_LABELS) as OrganizationType[]).map((value) => (
+                        <option key={value} value={value}>{ORGANIZATION_TYPE_LABELS[value]}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {org.contactEmail ? <> · Liên hệ: {org.contactEmail}</> : null}
+                </p>
+                {(org.evidenceUrls?.length ?? 0) > 0 && (
+                  <p className="admin-cell-detail">
+                    Minh chứng:{" "}
+                    {org.evidenceUrls!.map((url, index) => (
+                      <a href={url} key={url} rel="noopener noreferrer nofollow" target="_blank" title={url}>
+                        Liên kết {index + 1}{" "}
+                      </a>
+                    ))}
+                  </p>
+                )}
                 <footer>
                   {(() => {
                     const actions = adminOrganizationActions(org.status);

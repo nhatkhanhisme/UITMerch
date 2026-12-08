@@ -2,6 +2,7 @@ package com.uitmerch.backend.organization.entity;
 
 import com.uitmerch.backend.common.entity.AuditableEntity;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.common.enums.OrganizationType;
 import com.uitmerch.backend.common.exception.ConflictException;
 import com.uitmerch.backend.common.util.NameNormalizer;
 import jakarta.persistence.*;
@@ -10,6 +11,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -38,6 +41,21 @@ public class Organization extends AuditableEntity {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private OrganizationType type = OrganizationType.OTHER;
+
+    /** Where the organization can be reached; manage views only, never public. */
+    @Column(name = "contact_email")
+    private String contactEmail;
+
+    /** At most 5 https links an admin reviews; manage views only, never public. */
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "evidence_urls")
+    private List<String> evidenceUrls = new ArrayList<>();
 
     @Column(name = "logo_url")
     private String logoUrl;

@@ -49,7 +49,7 @@ class OrganizationSettingsAccessFeatureTest extends BackendFeatureTest {
     }
 
     private UpdateOrganizationRequest rename(String description) {
-        return new UpdateOrganizationRequest(null, description, null, null);
+        return new UpdateOrganizationRequest(null, description, null, null, null, null, null);
     }
 
     @Test void theOwnerEditsAndTheChangeIsStored() {

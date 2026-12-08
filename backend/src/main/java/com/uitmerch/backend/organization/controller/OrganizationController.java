@@ -36,15 +36,19 @@ import java.util.List;
 public class OrganizationController {
 
     private final OrganizationService organizationService;
+    private final io.micrometer.core.instrument.MeterRegistry metrics;
 
     @PostMapping
-    @PreAuthorize("hasRole('ORGANIZER')")
-    @Operation(summary = "Create organization", description = "Creates a new organization profile with PENDING status. Organizers may have multiple organizations.")
+    @PreAuthorize("isAuthenticated() and !hasRole('ADMIN')")
+    @Operation(summary = "Create organization", description = "Creates an organization with PENDING status for any signed-in user except an ADMIN; the caller becomes its OWNER. "
+            + "type (default OTHER, never OFFICIAL_STORE), contactEmail (default the account email) and evidenceUrls (at most 5 https links) are optional; "
+            + "a body without all three is deprecated and answered with a Deprecation header.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Organization created and pending admin approval"),
             @ApiResponse(responseCode = "400", description = "Validation failed — see data for field errors"),
             @ApiResponse(responseCode = "401", description = "Unauthorized — missing or invalid JWT"),
-            @ApiResponse(responseCode = "403", description = "Forbidden — ORGANIZER role required"),
+            @ApiResponse(responseCode = "403", description = "Forbidden — an ADMIN cannot create an organization"),
+            @ApiResponse(responseCode = "409", description = "Name taken or quota reached"),
             @ApiResponse(responseCode = "500", description = "Unexpected server error")
     })
     public ResponseEntity<BaseResponse<OrganizationManageResponse>> createOrganization(
@@ -52,8 +56,12 @@ public class OrganizationController {
             @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId) {
         OrganizationManageResponse response = organizationService.createOrganization(
                 UUID.fromString(userId), request);
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
+        ResponseEntity.BodyBuilder created = ResponseEntity.status(HttpStatus.CREATED);
+        if (request.isLegacyShape()) {
+            metrics.counter("uitmerch.deprecated.endpoint", "endpoint", "POST /organizations without type, contactEmail and evidenceUrls").increment();
+            created.header("Deprecation", "true");
+        }
+        return created
                 .body(BaseResponse
                         .success("Organization created and pending admin approval.", response));
     }

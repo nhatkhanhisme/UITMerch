@@ -35,7 +35,7 @@ class OrganizationQuotaFeatureTest extends BackendFeatureTest {
     }
 
     private com.uitmerch.backend.organization.dto.OrganizationManageResponse create(User owner) {
-        return service.createOrganization(owner.getId(), new CreateOrganizationRequest(next(), null));
+        return service.createOrganization(owner.getId(), new CreateOrganizationRequest(next(), null, null, null, null));
     }
 
     private void resubmit(User owner, Organization org) { service.resubmit(owner.getId(), org.getId()); }
