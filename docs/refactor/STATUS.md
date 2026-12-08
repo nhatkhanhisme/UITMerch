@@ -161,11 +161,15 @@ The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text).
 | A: remove `hasRole('ORGANIZER')` | LIVE (#98, release #100). `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
 | D: draft merch while PENDING | LIVE (#99, release #100). Embeddings: PENDING drafts are not embedded; publishing (ACTIVE only) embeds |
 | B: unified registration + `registrationId` (V60) | LIVE (#101, release #102) |
-| C: full `POST /organizations` (V61), CUSTOMER may create | in review, branch `feature/organization-p3c-full-create`, runbook `p3c-runbook.md`, FE in the same PR |
-| E: upload limits for organizations that are not ACTIVE (V62) | not started (release group 3 with C) |
+| C: full `POST /organizations` (V61), CUSTOMER may create | merged into `dev` (#103, `65860a0`), waits for release group 3; runbook `p3c-runbook.md` |
+| E: upload limits for organizations that are not ACTIVE (V62) | in review (#104), runbook `p3e-runbook.md`; release group 3 with C |
 | F1, F2 | not started |
 
 Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
+
+Backlog from PR E (not scheduled):
+- Deleting an image does not give quota back: there is no delete route, so a PENDING organization that wants to replace a file still spends a slot. Add a delete route that removes the storage object and the `organization_uploads` row together.
+- An organization that was ACTIVE and is later SUSPENDED is counted only from the uploads recorded since release group 3 (older files are not in `organization_uploads`). Backfill from storage listing if that ever matters.
 
 ## P3 preparation (no code)
 Written 2026-12-07 from `dev` at `2dda9cf` (P2 D merged, release PR #96 open), reading the P3 block of `organizer-flow.md` against the real code. Nothing below is implemented.

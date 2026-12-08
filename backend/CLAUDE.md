@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V61) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
+Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V62) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
 
 ## Package root
 
@@ -159,7 +159,7 @@ Flyway runs on startup (production/docker profiles). Migration files: `src/main/
 
 Never edit existing migration files. Always add a new `VN+1__description.sql` for schema changes.
 
-Current highest: **V61** (`organizations.type varchar(30) NOT NULL DEFAULT 'OTHER'`, `contact_email`, `evidence_urls jsonb`, additive). V60 is `users.registration_id uuid NULL`. V57 adds `organizations.slug` and `name_normalized`; **V58 is the first Java migration** (`src/main/java/db/migration`, plain JDBC only, constant `getChecksum()`; it backfills with `NameNormalizer`/`SlugGenerator` and aborts when two ACTIVE/SUSPENDED organizations share a normalized name; never edit it, a changed normalizer needs a new backfill migration); V59 makes both NOT NULL, adds `uq_organizations_slug` and `uq_organizations_name_normalized_live` (ACTIVE/SUSPENDED only) and a fallback trigger for older images. `scripts/FlywayMaintenance.java` reads `classpath:db/migration` (it needs `target/classes`). V56 (`organization_members`: native enum `organization_member_role`, one OWNER row per organization copied from `owner_id`; organization creation writes both in one transaction and nothing reads the table yet). V55 (moves every legacy `INACTIVE` organization to `SUSPENDED` when it has any order or merch, otherwise `REJECTED`; idempotent; runbook SQL in `src/main/resources/db/runbooks/`). V54 is `organization_status_history` (V53 adds the `REJECTED`/`SUSPENDED`/`ARCHIVED` organization statuses). V52 is `admin_audit_log`. V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
+Current highest: **V62** (`organization_uploads`, additive). V61 is (`organizations.type varchar(30) NOT NULL DEFAULT 'OTHER'`, `contact_email`, `evidence_urls jsonb`, additive). V60 is `users.registration_id uuid NULL`. V57 adds `organizations.slug` and `name_normalized`; **V58 is the first Java migration** (`src/main/java/db/migration`, plain JDBC only, constant `getChecksum()`; it backfills with `NameNormalizer`/`SlugGenerator` and aborts when two ACTIVE/SUSPENDED organizations share a normalized name; never edit it, a changed normalizer needs a new backfill migration); V59 makes both NOT NULL, adds `uq_organizations_slug` and `uq_organizations_name_normalized_live` (ACTIVE/SUSPENDED only) and a fallback trigger for older images. `scripts/FlywayMaintenance.java` reads `classpath:db/migration` (it needs `target/classes`). V56 (`organization_members`: native enum `organization_member_role`, one OWNER row per organization copied from `owner_id`; organization creation writes both in one transaction and nothing reads the table yet). V55 (moves every legacy `INACTIVE` organization to `SUSPENDED` when it has any order or merch, otherwise `REJECTED`; idempotent; runbook SQL in `src/main/resources/db/runbooks/`). V54 is `organization_status_history` (V53 adds the `REJECTED`/`SUSPENDED`/`ARCHIVED` organization statuses). V52 is `admin_audit_log`. V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
 
 | Migration | Contents |
 |---|---|
@@ -178,7 +178,7 @@ Current highest: **V61** (`organizations.type varchar(30) NOT NULL DEFAULT 'OTHE
 - `DevStorageService` — returns a fake URL, no-op delete. Active on `local` and `docker`.
 - `SupabaseStorageServiceImpl` — S3-compatible Supabase Storage. Active on production.
 
-Never persist images as Base64 or BLOB in the database. Maximum 10 images per merch item (`@Size(max=10)` on `imageUrls`). Each URL must be a valid HTTP/HTTPS URL (`@URL` constraint).
+Organization image uploads (`POST /uploads/organizations/{id}/{logo|cover|merch|events}`) go through `OrganizationUploadLedger`: a slot is reserved in `organization_uploads` under the organization row lock BEFORE the storage call, confirmed with the URL after it, released if storage fails; a reservation older than 10 minutes stops counting. An organization that is not ACTIVE may hold at most `app.storage.pending-org.max-files` (10) files and `max-total-bytes` (20 MB) in total across all kinds (409), an ARCHIVED one none (409); an ACTIVE one is only recorded (plus the 20 per hour rate limit). Deleting an image gives no quota back. Never persist images as Base64 or BLOB in the database. Maximum 10 images per merch item (`@Size(max=10)` on `imageUrls`). Each URL must be a valid HTTP/HTTPS URL (`@URL` constraint).
 
 ## Email
 
