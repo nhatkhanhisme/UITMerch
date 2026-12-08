@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Propagation;
 import com.uitmerch.backend.common.exception.ValidationException;
 import com.uitmerch.backend.common.enums.MerchItemStatus;
 import com.uitmerch.backend.common.enums.OrganizationStatus;
+import com.uitmerch.backend.common.enums.OrganizationType;
 import com.uitmerch.backend.merch.repository.MerchItemRepository;
 import com.uitmerch.backend.organization.dto.OrganizationManageResponse;
 import com.uitmerch.backend.organization.entity.Organization;
@@ -84,7 +85,36 @@ public class AdminOrgService {
     @CacheEvict(value = "popular-merch", allEntries = true)
     @Transactional
     public OrganizationManageResponse approve(UUID actorId, UUID orgId) {
-        return apply(orgId, org -> org.approve(actorId, StatusChangeSource.API, Instant.now()));
+        return approve(actorId, orgId, null);
+    }
+
+    /** {@code type} is optional: the admin may hand out OFFICIAL_STORE (or fix the type) in the same step; audited. */
+    @CacheEvict(value = "popular-merch", allEntries = true)
+    @Transactional
+    public OrganizationManageResponse approve(UUID actorId, UUID orgId, OrganizationType type) {
+        return apply(orgId, org -> {
+            OrganizationStatusHistory history = org.approve(actorId, StatusChangeSource.API, Instant.now());
+            if (type != null) retype(actorId, org, type);
+            return history;
+        });
+    }
+
+    /** Admin only; any type including OFFICIAL_STORE, in any status. Writes {@code admin_audit_log} (before and after). */
+    @CacheEvict(value = "popular-merch", allEntries = true)
+    @Transactional
+    public OrganizationManageResponse changeType(UUID actorId, UUID orgId, OrganizationType type) {
+        Organization org = organizationRepository.findLockedById(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
+        retype(actorId, org, type);
+        Organization saved = organizationRepository.save(org);
+        return OrganizationManageResponse.from(saved, merchItemRepository.countByOrgIdAndStatus(saved.getId(), MerchItemStatus.PUBLISHED), 0L);
+    }
+
+    private void retype(UUID actorId, Organization org, OrganizationType type) {
+        if (org.getType() == type) return;
+        audit.record(actorId, AdminAuditAction.ORGANIZATION_TYPE_CHANGED, "ORGANIZATION", org.getId(),
+                Map.of("type", org.getType().name()), Map.of("type", type.name()));
+        org.setType(type);
     }
 
     @CacheEvict(value = "popular-merch", allEntries = true)

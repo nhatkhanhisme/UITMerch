@@ -147,6 +147,10 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - #97, #98 and #99 reached `main` through release PR #100 (merge commit `8cfbc81`); Render live at 2026-12-07T08:23Z, CI green, no ERROR, 4xx or 5xx in the logs. No migration. Rollback target: `33d6b52`. Runbooks: `p3a-runbook.md`, `p3d-runbook.md`.
 - Production has 2 active ADMIN accounts. The second one was promoted by SQL on 2026-12-07, so `admin_audit_log` has no row for it; the maintainer decides whether to add one by hand (the log has no update or delete path, an insert is the only way).
 
+## P3 group 2: LIVE on production (2026-12-07)
+- #101 reached `main` through release PR #102 (merge commit `ff53d10`); Render live at 2026-12-07T16:19Z, CI green, logs clean. Rollback target: `8cfbc81`. Runbook: `p3b-runbook.md`.
+- Post-check: Flyway 60 (V60 success), `users.registration_id uuid NULL`, 44 users, 4 unverified, 2 active ADMIN. Metrics `legacy_verify` and `legacy_resend` start counting now; the flag `app.auth.accept-legacy-verify` goes off in P6 after 7 days at 0.
+
 ## P3: decisions and progress (started 2026-12-07)
 Pre-check on production (2026-12-07): Flyway 59; users CUSTOMER 12 / ORGANIZER 30 / ADMIN 2; inactive 35 (V46 seed); unverified 4 (all older than 30 days); `organizers_without_org` 1; `owners_not_organizer_role` 0; organizations 38 (PENDING 1, REJECTED 0); `merch_drafts_in_pending_orgs` 0; logos 37, covers 2; notifications 34 (admins 0); `jobs_pending` 0; `jobs_dead` 104 (102 EMBEDDING from 03 to 05/10, 2 EMAIL from 19/10, all old); email per day max 2. `background_jobs` has no error column (F1 adds `last_error`).
 
@@ -156,8 +160,10 @@ The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text).
 |---|---|
 | A: remove `hasRole('ORGANIZER')` | LIVE (#98, release #100). `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
 | D: draft merch while PENDING | LIVE (#99, release #100). Embeddings: PENDING drafts are not embedded; publishing (ACTIVE only) embeds |
-| B: unified registration + `registrationId` (V60) | in review, branch `feature/auth-p3b-unified-registration`, runbook `p3b-runbook.md`, FE in the same PR |
-| C, E, F1, F2 | not started |
+| B: unified registration + `registrationId` (V60) | LIVE (#101, release #102) |
+| C: full `POST /organizations` (V61), CUSTOMER may create | in review, branch `feature/organization-p3c-full-create`, runbook `p3c-runbook.md`, FE in the same PR |
+| E: upload limits for organizations that are not ACTIVE (V62) | not started (release group 3 with C) |
+| F1, F2 | not started |
 
 Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
 

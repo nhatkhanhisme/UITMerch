@@ -100,6 +100,16 @@ export type MerchResponse = {
   updatedAt?: string;
 };
 
+export type OrganizationType =
+  | "CLUB"
+  | "UNIVERSITY_UNION"
+  | "FACULTY_UNION"
+  | "VOLUNTEER_TEAM"
+  | "STUDENT_GROUP"
+  | "DEPARTMENT"
+  | "OFFICIAL_STORE"
+  | "OTHER";
+
 export type OrganizationResponse = {
   id: string;
   ownerId: string;
@@ -110,6 +120,11 @@ export type OrganizationResponse = {
   status: string;
   statusReason?: string | null;
   statusChangedAt?: string | null;
+  /** Only in manage views (owner, admin): never in the public shape. */
+  type?: OrganizationType;
+  contactEmail?: string | null;
+  evidenceUrls?: string[];
+  myRole?: "OWNER" | "MANAGER" | null;
   totalMerch?: number;
   followerCount?: number;
   createdAt?: string;
@@ -365,6 +380,10 @@ export type VisualSearchResponse = {
 export type CreateOrganizationRequest = {
   name: string;
   description?: string;
+  type?: OrganizationType;
+  contactEmail?: string;
+  /** At most 5 https links. */
+  evidenceUrls?: string[];
   logoUrl?: string;
   coverUrl?: string;
 };
