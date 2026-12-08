@@ -69,6 +69,7 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(((Number) after.get("uploads_confirmed")).intValue()).isEqualTo(((Number) before.get("uploads_confirmed")).intValue() + 11);
         assertThat(((Number) after.get("uploads_reserved_stale")).intValue()).isEqualTo(((Number) before.get("uploads_reserved_stale")).intValue() + 1);
         assertThat(((Number) after.get("orgs_not_active_over_limit")).intValue()).isEqualTo(((Number) before.get("orgs_not_active_over_limit")).intValue() + 1);
+    }
 
     @Test void p3cPostcheckCountsTypesAndEvidenceRuleViolations() throws Exception {
         var before = jdbc.queryForMap(script("p3c-postcheck.sql"));
