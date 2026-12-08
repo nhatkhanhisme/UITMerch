@@ -303,6 +303,7 @@ it("notification targets follow the notice type, so one list serves buyers, orga
   );
   expect(notificationTarget({ ...n, type: "ORDER_READY", relatedOrderId: "q" })).toBe("/orders/q");
   expect(notificationTarget({ ...n, type: "ORG_SUBMITTED", relatedOrgId: "o" })).toBe("/admin");
+  expect(notificationTarget({ ...n, type: undefined as never, relatedOrderId: "q" })).toBe("/orders/q");
   for (const type of ["ORG_APPROVED", "ORG_REJECTED", "ORG_SUSPENDED", "ORG_REACTIVATED", "ORG_ARCHIVED"]) {
     expect(notificationTarget({ ...n, type, relatedOrgId: "o" })).toBe("/organizer?orgId=o");
   }

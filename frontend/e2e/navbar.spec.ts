@@ -228,7 +228,7 @@ test("switching breakpoints closes hidden menus", async ({ page }) => {
 test("large unread counts do not widen mobile navigation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await setupNav(page, "CUSTOMER");
-  await page.route("**/customer/notifications/unread-count", (r) =>
+  await page.route("**/notifications/unread-count", (r) =>
     r.fulfill({ json: { success: true, data: { unreadCount: 1000 } } }),
   );
   await page.reload();

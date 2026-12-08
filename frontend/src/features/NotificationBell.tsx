@@ -26,11 +26,12 @@ import type { SpringPage } from "../types/features";
 // One list holds buyer notices, order notices of the user's organizations and organization status notices, so the
 // destination follows the notice type, not the stored role.
 export function notificationTarget(n: NotificationResponse) {
-  if (n.type === "ORG_SUBMITTED") return "/admin";
-  if (n.type.startsWith("ORG_") && n.relatedOrgId)
+  const type = n.type ?? ""; // a frame without a type must not break the list
+  if (type === "ORG_SUBMITTED") return "/admin";
+  if (type.startsWith("ORG_") && n.relatedOrgId)
     return `/organizer?orgId=${n.relatedOrgId}`;
   if (n.relatedOrderId)
-    return n.type === "NEW_ORDER"
+    return type === "NEW_ORDER"
       ? `/organizer?tab=orders${n.relatedOrgId ? `&orgId=${n.relatedOrgId}` : ""}&orderId=${n.relatedOrderId}`
       : `/orders/${n.relatedOrderId}`;
   if (n.relatedMerchId) return `/merch/${n.relatedMerchId}`;

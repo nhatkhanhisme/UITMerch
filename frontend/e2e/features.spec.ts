@@ -650,7 +650,7 @@ test("mobile notification panel fits the viewport and respects the backend read 
   await setup(page, "CUSTOMER");
   await page.setViewportSize({ width: 375, height: 812 });
   let writes = 0;
-  await page.route("**/api/v1/customer/notifications*", async (r) => {
+  await page.route("**/api/v1/notifications*", async (r) => {
     if (r.request().method() !== "GET") writes++;
     await r.fulfill({
       json: {
