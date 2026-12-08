@@ -69,6 +69,21 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(((Number) after.get("uploads_confirmed")).intValue()).isEqualTo(((Number) before.get("uploads_confirmed")).intValue() + 11);
         assertThat(((Number) after.get("uploads_reserved_stale")).intValue()).isEqualTo(((Number) before.get("uploads_reserved_stale")).intValue() + 1);
         assertThat(((Number) after.get("orgs_not_active_over_limit")).intValue()).isEqualTo(((Number) before.get("orgs_not_active_over_limit")).intValue() + 1);
+
+    @Test void p3cPostcheckCountsTypesAndEvidenceRuleViolations() throws Exception {
+        var before = jdbc.queryForMap(script("p3c-postcheck.sql"));
+        assertThat(((Number) before.get("flyway_version")).intValue()).isGreaterThanOrEqualTo(61);
+        assertThat(((Number) before.get("type_column")).intValue()).isEqualTo(1);
+        assertThat(((Number) before.get("orgs_without_type")).intValue()).isZero();
+        var org = organization();
+        jdbc.update("UPDATE organizations SET type = 'OFFICIAL_STORE', evidence_urls = '[\"https://ok.example/1\"]'::jsonb WHERE id = ?", org.getId());
+        var good = jdbc.queryForMap(script("p3c-postcheck.sql"));
+        assertThat(((Number) good.get("orgs_official_store")).intValue()).isEqualTo(((Number) before.get("orgs_official_store")).intValue() + 1);
+        assertThat(((Number) good.get("orgs_with_evidence")).intValue()).isEqualTo(((Number) before.get("orgs_with_evidence")).intValue() + 1);
+        assertThat(((Number) good.get("evidence_rule_violations")).intValue()).isEqualTo(((Number) before.get("evidence_rule_violations")).intValue());
+        jdbc.update("UPDATE organizations SET evidence_urls = '[\"http://not-https.example\"]'::jsonb WHERE id = ?", org.getId());
+        var bad = jdbc.queryForMap(script("p3c-postcheck.sql"));
+        assertThat(((Number) bad.get("evidence_rule_violations")).intValue()).isEqualTo(((Number) before.get("evidence_rule_violations")).intValue() + 1);
     }
 
     @Test void p2dQuotaReportListsOnlyUsersAtALimit() throws Exception {

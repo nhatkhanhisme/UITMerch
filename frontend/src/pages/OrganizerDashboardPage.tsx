@@ -4,6 +4,7 @@ import { PickupScanner, OrderHistoryPanel } from "../features/Pickup";
 import { PickupScheduleOrders } from "../features/PickupScheduleOrders";
 import { getCampaignOrderContext } from "../api/campaigns";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { AmbientBackgroundGradients } from "../components/home/AmbientBackgroundGradients";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/auth";
@@ -46,9 +47,11 @@ import type {
   MerchResponse,
   OrderResponse,
   OrganizationResponse,
+  OrganizationType,
   PickupScheduleResponse,
 } from "../types/shared";
 import { organizationStatusLabel } from "../lib/organizationStatus";
+import { isValidEvidenceLink, MAX_EVIDENCE_LINKS, ORGANIZATION_TYPE_LABELS, organizationTypeLabel, USER_SELECTABLE_TYPES } from "../lib/organizationType";
 
 const currencyFormatter = new Intl.NumberFormat("vi-VN", {
   currency: "VND",
@@ -100,14 +103,30 @@ const STATUS_LABELS: Record<string, string> = {
 function CreateOrgForm({ onCreated }: { onCreated: (org: OrganizationResponse) => void }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [type, setType] = useState<OrganizationType>("OTHER");
+  const [contactEmail, setContactEmail] = useState("");
+  const [links, setLinks] = useState<string[]>([""]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const filledLinks = links.map((link) => link.trim()).filter(Boolean);
+  const badLink = filledLinks.find((link) => !isValidEvidenceLink(link));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (badLink) {
+      toast.error("Liên kết minh chứng phải bắt đầu bằng https:// và không quá 500 ký tự.");
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const res = await createOrganization({ name: name.trim(), description: description.trim() || undefined });
+      const res = await createOrganization({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        type,
+        contactEmail: contactEmail.trim() || undefined,
+        evidenceUrls: [...new Set(filledLinks)],
+      });
       toast.success("Tổ chức đã được tạo và đang chờ duyệt!");
       onCreated(res.data);
     } catch (err) {
@@ -119,11 +138,13 @@ function CreateOrgForm({ onCreated }: { onCreated: (org: OrganizationResponse) =
 
   return (
     <form className="space-y-4 rounded-panel border border-white/50 bg-white/45 p-6 shadow-glass backdrop-blur-xl" onSubmit={handleSubmit}>
-      <h3 className="font-fredoka text-xl font-bold text-black-blue">Tạo tổ chức mới</h3>
+      <h3 className="font-fredoka text-xl font-bold text-black-blue">Đăng ký tổ chức / CLB</h3>
       <div>
-        <label className="block text-xs font-semibold text-ink/70 mb-1">Tên tổ chức *</label>
+        <label className="block text-xs font-semibold text-ink/70 mb-1" htmlFor="org-name">Tên tổ chức *</label>
         <input
           className="w-full rounded-xl border border-white/70 bg-white/50 px-3 py-2 text-sm text-black-blue focus:outline-aqua"
+          id="org-name"
+          maxLength={200}
           onChange={e => setName(e.target.value)}
           placeholder="Ví dụ: CLB Lập trình UIT"
           required
@@ -131,22 +152,84 @@ function CreateOrgForm({ onCreated }: { onCreated: (org: OrganizationResponse) =
         />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-ink/70 mb-1">Mô tả</label>
+        <label className="block text-xs font-semibold text-ink/70 mb-1" htmlFor="org-type">Loại tổ chức</label>
+        <select
+          className="w-full rounded-xl border border-white/70 bg-white/50 px-3 py-2 text-sm text-black-blue focus:outline-aqua"
+          id="org-type"
+          onChange={e => setType(e.target.value as OrganizationType)}
+          value={type}
+        >
+          {USER_SELECTABLE_TYPES.map(value => (
+            <option key={value} value={value}>{ORGANIZATION_TYPE_LABELS[value]}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="block text-xs font-semibold text-ink/70 mb-1" htmlFor="org-description">Mô tả</label>
         <textarea
           className="h-20 w-full resize-none rounded-xl border border-white/70 bg-white/50 px-3 py-2 text-sm text-black-blue focus:outline-aqua"
+          id="org-description"
+          maxLength={1000}
           onChange={e => setDescription(e.target.value)}
           placeholder="Giới thiệu ngắn về tổ chức..."
           value={description}
         />
+      </div>
+      <div>
+        <label className="block text-xs font-semibold text-ink/70 mb-1" htmlFor="org-contact">Email liên hệ</label>
+        <input
+          className="w-full rounded-xl border border-white/70 bg-white/50 px-3 py-2 text-sm text-black-blue focus:outline-aqua"
+          id="org-contact"
+          maxLength={255}
+          onChange={e => setContactEmail(e.target.value)}
+          placeholder="Mặc định là email tài khoản của bạn"
+          type="email"
+          value={contactEmail}
+        />
+      </div>
+      <div>
+        <p className="block text-xs font-semibold text-ink/70 mb-1">Liên kết minh chứng (không bắt buộc, tối đa {MAX_EVIDENCE_LINKS})</p>
+        <p className="mb-2 text-xs text-ink/50">Trang Facebook của CLB, quyết định thành lập, thông báo của khoa... Chỉ nhận liên kết https://.</p>
+        <div className="space-y-2">
+          {links.map((link, index) => (
+            <div className="flex gap-2" key={index}>
+              <input
+                aria-label={`Liên kết minh chứng ${index + 1}`}
+                className="w-full rounded-xl border border-white/70 bg-white/50 px-3 py-2 text-sm text-black-blue focus:outline-aqua"
+                maxLength={500}
+                onChange={e => setLinks(current => current.map((value, i) => (i === index ? e.target.value : value)))}
+                placeholder="https://..."
+                type="url"
+                value={link}
+              />
+              {links.length > 1 && (
+                <button
+                  aria-label={`Xóa liên kết ${index + 1}`}
+                  className="rounded-full px-3 text-sm text-ink/60 hover:bg-white/60"
+                  onClick={() => setLinks(current => current.filter((_, i) => i !== index))}
+                  type="button"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        {links.length < MAX_EVIDENCE_LINKS && (
+          <button className="mt-2 text-xs font-semibold text-black-blue underline" onClick={() => setLinks(current => [...current, ""])} type="button">
+            + Thêm liên kết
+          </button>
+        )}
+        {badLink && <p className="mt-1 text-xs text-red-600">Liên kết phải bắt đầu bằng https:// và không quá 500 ký tự.</p>}
       </div>
       <button
         className="rounded-full bg-black-blue px-6 py-2.5 text-sm font-bold text-white transition hover:bg-ink disabled:opacity-50"
         disabled={isSubmitting}
         type="submit"
       >
-        {isSubmitting ? "Đang tạo..." : "Tạo tổ chức"}
+        {isSubmitting ? "Đang gửi..." : "Gửi đăng ký"}
       </button>
-      <p className="text-xs text-ink/50">Tổ chức mới sẽ có trạng thái PENDING, chờ admin duyệt trước khi bán được hàng.</p>
+      <p className="text-xs text-ink/50">Tổ chức mới ở trạng thái chờ duyệt. Bạn có thể chuẩn bị tối đa 20 vật phẩm nháp, nhưng chỉ bán được sau khi quản trị viên duyệt.</p>
     </form>
   );
 }
@@ -1791,6 +1874,7 @@ export function OrganizerDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab") as Tab;
   const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
   const [orgs, setOrgs] = useState<OrganizationResponse[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [isLoadingOrgs, setIsLoadingOrgs] = useState(true);
@@ -1811,7 +1895,7 @@ export function OrganizerDashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (!user || user.role !== "ORGANIZER") return;
+    if (!user || user.role === "ADMIN") return;
 
     let active = true;
     setIsLoadingOrgs(true);
@@ -1821,6 +1905,7 @@ export function OrganizerDashboardPage() {
         const list = res.data ?? [];
         setOrgs(list);
         if (list.length > 0) setSelectedOrgId(list.find(o => o.id === searchParams.get("orgId"))?.id ?? list[0].id);
+        else setShowCreateOrg(true);
       })
       .catch(() => toast.error("Không thể tải danh sách tổ chức."))
       .finally(() => { if (active) setIsLoadingOrgs(false); });
@@ -1831,7 +1916,9 @@ export function OrganizerDashboardPage() {
     return <Navigate replace state={{ from: "/organizer" }} to="/auth" />;
   }
 
-  if (user.role !== "ORGANIZER") {
+  // The screen follows /organizations/mine, not the stored role: a CUSTOMER who owns or manages an organization
+  // lands here too, and a CUSTOMER without one sees the registration form.
+  if (user.role === "ADMIN") {
     return <Navigate replace to="/" />;
   }
 
@@ -1903,14 +1990,33 @@ export function OrganizerDashboardPage() {
                   onClick={() => setShowCreateOrg(v => !v)}
                   type="button"
                 >
-                  {showCreateOrg ? "Đóng" : "+ Tạo tổ chức"}
+                  {showCreateOrg ? "Đóng" : "+ Đăng ký tổ chức"}
                 </button>
               </div>
+
+              {selectedOrg && (selectedOrg.type || (selectedOrg.evidenceUrls?.length ?? 0) > 0) && (
+                <dl className="mt-4 grid gap-1 border-t border-white/40 pt-4 text-xs text-ink/70">
+                  {selectedOrg.type && (
+                    <div><dt className="inline font-semibold">Loại: </dt><dd className="inline">{organizationTypeLabel(selectedOrg.type)}</dd></div>
+                  )}
+                  {(selectedOrg.evidenceUrls?.length ?? 0) > 0 && (
+                    <div>
+                      <dt className="inline font-semibold">Minh chứng: </dt>
+                      <dd className="inline">
+                        {selectedOrg.evidenceUrls!.map((url, index) => (
+                          <a className="mr-3 underline" href={url} key={url} rel="noopener noreferrer nofollow" target="_blank">Liên kết {index + 1}</a>
+                        ))}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              )}
 
               {showCreateOrg && (
                 <div className="mt-5 border-t border-white/40 pt-5">
                   <CreateOrgForm
                     onCreated={org => {
+                      void queryClient.invalidateQueries({ queryKey: ["my-organizations"] });
                       setOrgs(prev => [...prev, org]);
                       setSelectedOrgId(org.id);
                       setShowCreateOrg(false);

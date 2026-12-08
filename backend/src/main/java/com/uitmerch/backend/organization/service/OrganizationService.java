@@ -1,6 +1,10 @@
 package com.uitmerch.backend.organization.service;
 
 import com.uitmerch.backend.common.exception.ConflictException;
+import com.uitmerch.backend.auth.repository.UserRepository;
+import com.uitmerch.backend.common.enums.OrganizationType;
+import com.uitmerch.backend.common.exception.ForbiddenException;
+import com.uitmerch.backend.common.util.EmailNormalizer;
 import com.uitmerch.backend.common.util.NameNormalizer;
 import com.uitmerch.backend.common.util.SlugGenerator;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -31,7 +35,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -47,6 +54,7 @@ public class OrganizationService {
     private final OrganizationMemberRepository members;
     private final OrgAccess access;
     private final OrganizationQuota quota;
+    private final UserRepository userRepository;
 
     @Transactional
     public OrganizationManageResponse createOrganization(UUID ownerId, CreateOrganizationRequest request) {
@@ -57,6 +65,10 @@ public class OrganizationService {
             .name(request.name())
             .slug(SlugGenerator.unique(SlugGenerator.base(request.name()), organizationRepository::existsBySlug))
             .description(request.description())
+            .type(request.type() == null ? OrganizationType.OTHER : request.type())
+            .contactEmail(request.contactEmail() == null || request.contactEmail().isBlank()
+                ? userRepository.findById(ownerId).orElseThrow().getEmail() : EmailNormalizer.normalize(request.contactEmail()))
+            .evidenceUrls(cleanEvidence(request.evidenceUrls()))
             .build();
 
         Organization saved;
@@ -128,6 +140,19 @@ public class OrganizationService {
         if (request.coverUrl() != null) {
             org.setCoverUrl(request.coverUrl());
         }
+        if (request.type() != null && request.type() != org.getType()) {
+            // OFFICIAL_STORE is never in a request (validated); an owner cannot give it up either, only an admin moves it.
+            if (org.getType() == OrganizationType.OFFICIAL_STORE) {
+                throw new ForbiddenException("Only an administrator can change the type of an official store.");
+            }
+            org.setType(request.type());
+        }
+        if (request.contactEmail() != null && !request.contactEmail().isBlank()) {
+            org.setContactEmail(EmailNormalizer.normalize(request.contactEmail()));
+        }
+        if (request.evidenceUrls() != null) {
+            org.setEvidenceUrls(cleanEvidence(request.evidenceUrls()));
+        }
 
         Organization saved = organizationRepository.save(org);
         return OrganizationManageResponse.from(saved, countPublishedMerch(saved.getId()),
@@ -155,6 +180,13 @@ public class OrganizationService {
     public Organization getOrganizationEntityById(UUID orgId) {
         return organizationRepository.findById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization", orgId.toString()));
+    }
+
+    /** Trimmed, without duplicates, in the order sent. */
+    private static List<String> cleanEvidence(List<String> urls) {
+        if (urls == null) return new ArrayList<>();
+        return new ArrayList<>(urls.stream().filter(Objects::nonNull).map(String::trim).filter(u -> !u.isEmpty())
+            .collect(Collectors.toCollection(LinkedHashSet::new)));
     }
 
     /** 409 when another ACTIVE or SUSPENDED organization already has this name (diacritics, case and spacing ignored). */
