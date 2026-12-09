@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V62) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
+Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway (V1–V65) · JWT (JJWT 0.12.3) · springdoc-openapi 3.1.1 · Maven · logstash-logback-encoder 8.0
 
 ## Package root
 
@@ -159,7 +159,7 @@ Flyway runs on startup (production/docker profiles). Migration files: `src/main/
 
 Never edit existing migration files. Always add a new `VN+1__description.sql` for schema changes.
 
-Current highest: **V62** (`organization_uploads`, additive). V61 is (`organizations.type varchar(30) NOT NULL DEFAULT 'OTHER'`, `contact_email`, `evidence_urls jsonb`, additive). V60 is `users.registration_id uuid NULL`. V57 adds `organizations.slug` and `name_normalized`; **V58 is the first Java migration** (`src/main/java/db/migration`, plain JDBC only, constant `getChecksum()`; it backfills with `NameNormalizer`/`SlugGenerator` and aborts when two ACTIVE/SUSPENDED organizations share a normalized name; never edit it, a changed normalizer needs a new backfill migration); V59 makes both NOT NULL, adds `uq_organizations_slug` and `uq_organizations_name_normalized_live` (ACTIVE/SUSPENDED only) and a fallback trigger for older images. `scripts/FlywayMaintenance.java` reads `classpath:db/migration` (it needs `target/classes`). V56 (`organization_members`: native enum `organization_member_role`, one OWNER row per organization copied from `owner_id`; organization creation writes both in one transaction and nothing reads the table yet). V55 (moves every legacy `INACTIVE` organization to `SUSPENDED` when it has any order or merch, otherwise `REJECTED`; idempotent; runbook SQL in `src/main/resources/db/runbooks/`). V54 is `organization_status_history` (V53 adds the `REJECTED`/`SUSPENDED`/`ARCHIVED` organization statuses). V52 is `admin_audit_log`. V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
+Current highest: **V65**: V63 adds the six `ORG_*` notification types, V64 `background_jobs` (`ORG_NOTICE` kind, `dedupe_key` unique index, `last_error`), V65 `notifications.status_history_id` with `UNIQUE (status_history_id, user_id)`; all additive. V62 is `organization_uploads`. V61 is (`organizations.type varchar(30) NOT NULL DEFAULT 'OTHER'`, `contact_email`, `evidence_urls jsonb`, additive). V60 is `users.registration_id uuid NULL`. V57 adds `organizations.slug` and `name_normalized`; **V58 is the first Java migration** (`src/main/java/db/migration`, plain JDBC only, constant `getChecksum()`; it backfills with `NameNormalizer`/`SlugGenerator` and aborts when two ACTIVE/SUSPENDED organizations share a normalized name; never edit it, a changed normalizer needs a new backfill migration); V59 makes both NOT NULL, adds `uq_organizations_slug` and `uq_organizations_name_normalized_live` (ACTIVE/SUSPENDED only) and a fallback trigger for older images. `scripts/FlywayMaintenance.java` reads `classpath:db/migration` (it needs `target/classes`). V56 (`organization_members`: native enum `organization_member_role`, one OWNER row per organization copied from `owner_id`; organization creation writes both in one transaction and nothing reads the table yet). V55 (moves every legacy `INACTIVE` organization to `SUSPENDED` when it has any order or merch, otherwise `REJECTED`; idempotent; runbook SQL in `src/main/resources/db/runbooks/`). V54 is `organization_status_history` (V53 adds the `REJECTED`/`SUSPENDED`/`ARCHIVED` organization statuses). V52 is `admin_audit_log`. V51 normalizes `users.email` to lower-case and adds `uq_users_email_lower`; it aborts and lists the colliding addresses if two accounts differ only by case/whitespace.
 
 | Migration | Contents |
 |---|---|
@@ -182,12 +182,17 @@ Organization image uploads (`POST /uploads/organizations/{id}/{logo|cover|merch|
 
 ## Email
 
-`EmailService` has six methods: `sendOtp`, `sendPasswordReset`, `sendOrderPlacedConfirmation`, `sendOrderStatusUpdate`, `sendPickupScheduleNotification`, `sendOrderCancelledNotification`.
+Mail never leaves the request thread. `OutboxEmailService` (`background/`, `@Primary`) implements `EmailService` by queueing an `EMAIL` row in `background_jobs` (template name plus arguments, in the caller's transaction); `BackgroundJobDispatcher` claims the job and calls the real transport (`@Qualifier("mailTransport")`: `JavaMailEmailService` over SMTP, `DevEmailService` log-only on local/test; Docker uses SMTP through Mailpit). So an email is queued only if the change that caused it commits, a failed send is retried (5 attempts, growing pause) and never fails the caller. The transport methods are not `@Async` any more.
 
-- `DevEmailService` — log-only mail for local/test. Docker uses SMTP through Mailpit.
-- `JavaMailEmailService` — sends via SMTP. All six methods are `@Async` — they never block the calling thread. Email failures are caught and logged as WARN; they never propagate to the caller.
+`EmailService` methods: `sendAnnouncement`, `sendOtp`, `sendPasswordReset`, `sendRegistrationAttemptNotice`, `sendOrderPlacedConfirmation`, `sendOrderStatusUpdate`, `sendPickupScheduleNotification`, `sendOrderCancelledNotification`, `sendOrganizationStatusUpdate`. A new method needs: the interface, `OutboxEmailService`, `DevEmailService`, `JavaMailEmailService` and a `case` in `BackgroundJobDispatcher.sendMail`. OTP, reset and pickup-receipt mails older than 15 minutes are dropped instead of sent.
 
-`@EnableAsync` is on `BackendApplication`.
+### Background jobs (`background_jobs`)
+
+- Kinds: `EMAIL`, `EMBEDDING`, `ANNOUNCEMENT`, `ORG_NOTICE`. States `PENDING` → `PROCESSING` → `DONE` or, after 5 failed attempts, `DEAD` (the payload is cleared).
+- `dedupe_key` (unique when set): use `BackgroundJobService.enqueueEmailOnce(key, template, recipient, args...)` for anything that can run twice; a second call with the same key adds nothing.
+- `last_error` holds the class name of the last exception only, never its message (it may carry an address or a credential).
+- `BackgroundJobClaimService.cleanup()` runs hourly and once at startup (the instance may be asleep at any fixed hour): DEAD jobs are removed after `app.delivery.dead-retention-days` (14), DONE jobs after 30 days. `created_at` is a `LocalDateTime`: pass `LocalDateTime` cutoffs, an `Instant` makes the query throw.
+- `ORG_NOTICE` (payload = an `organization_status_history` id, key `ORG_NOTICE:<id>`) is queued by `OrganizationService.createOrganization/resubmit` and `AdminOrgService` (every action, the deprecated adapter and the owner-ban suspension) **in the same transaction as the status change**. `OrganizationNoticeService.deliver(historyId)` writes the in-app notices (unique per `(status_history_id, user_id)`) and queues one `ORG_STATUS` mail per recipient under the key `ORG_NOTICE:<history>:<user>`, so a retry never duplicates either. Submit/resubmit: in-app to every active ADMIN, confirmation mail to the submitter, no mail to admins. Approve, reject, suspend, reactivate, archive: in-app to the OWNER and MANAGERs, mail to the OWNER only; deactivated accounts get nothing.
 
 ### Email call sites in `OrderService`
 
@@ -288,13 +293,13 @@ Stores per-user `CopyOnWriteArrayList<SseEmitter>` in a `ConcurrentHashMap`.
 
 Stored in PostgreSQL as a native `ENUM` type. Adding a new value requires a migration — never rely on Hibernate's `EnumType.STRING` DDL auto-update.
 
-Current values: `NEW_ORDER` · `ORDER_PLACED` · `ORDER_CONFIRMED` · `ORDER_READY` · `ORDER_COMPLETED` · `ORDER_CANCELLED` · `PICKUP_SCHEDULED`
+Current values: `NEW_ORDER` · `ORDER_PLACED` · `ORDER_CONFIRMED` · `ORDER_READY` · `ORDER_COMPLETED` · `ORDER_CANCELLED` · `PICKUP_SCHEDULED` · `MERCH_RESTOCKED` · `MERCH_PUBLISHED` · `EVENT_PUBLISHED` · `ORG_SUBMITTED` · `ORG_APPROVED` · `ORG_REJECTED` · `ORG_SUSPENDED` · `ORG_REACTIVATED` · `ORG_ARCHIVED` (V63; a release older than F1 cannot read the `ORG_*` rows, see `db/runbooks/p3f-rollback-notifications.sql`)
 
-### Organizer notification endpoints
+### Notification endpoints
 
-`GET /api/v1/organizer/notifications` · `GET /api/v1/organizer/notifications/unread-count` · `PATCH /api/v1/organizer/notifications/{id}/read` · `PATCH /api/v1/organizer/notifications/read-all`
+One API for every signed-in user whatever the stored role (`UnifiedNotificationController`, `isAuthenticated()`): `GET /api/v1/notifications` (paginated, newest first, one merged list of buyer notices, order notices of the user's organizations and `ORG_*` notices) · `GET /api/v1/notifications/unread-count` · `GET /api/v1/notifications/stream` (SSE, Authorization header only) · `PATCH /api/v1/notifications/{id}/read` · `PATCH /api/v1/notifications/read-all`. Everything is scoped to the caller's id; another user's notification is a 404.
 
-All delegate to the same `NotificationService` methods used by the customer controller. Organizer notifications are written via `saveOnly()` (no duplicate SSE push).
+`/api/v1/customer/notifications` (still `hasRole('CUSTOMER')`) and `/api/v1/organizer/notifications` (now `isAuthenticated()`) are **deprecated aliases** that call the same `NotificationService` methods; `DeprecatedNotificationRoutesInterceptor` adds `Deprecation: true` and `Link: </api/v1/notifications>; rel="successor-version"` and counts `uitmerch.deprecated.endpoint{endpoint=...}`. They are removed in P6 once the counter stays at 0. No controller uses `hasRole('ORGANIZER')` any more (`UnifiedNotificationsFeatureTest` scans the sources for it). Organizer order notices are still written with `saveOnly()` and pushed with their own SSE payload by `notifyOrganizer`; both reach the same per-user emitter.
 
 ## Testing
 

@@ -29,7 +29,8 @@ import java.time.Instant;
 @RestController
 @RequestMapping("/api/v1/organizer/notifications")
 @RequiredArgsConstructor
-@Tag(name = "Organizer")
+@Tag(name = "Organizer", description = "Deprecated: use /api/v1/notifications")
+@Deprecated
 @SecurityRequirement(name = "bearerAuth")
 public class OrganizerNotificationController {
 
@@ -37,8 +38,8 @@ public class OrganizerNotificationController {
     private final SseEmitterManager sseEmitterManager;
 
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @PreAuthorize("hasRole('ORGANIZER')")
-    @Operation(summary = "SSE stream — real-time new-order push for the authenticated organizer")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Deprecated alias of GET /api/v1/notifications/stream")
     public SseEmitter stream(@RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId,
         @RequestAttribute(AppConstants.RequestAttr.SESSION_ID) String sessionId, @RequestAttribute(AppConstants.RequestAttr.AUTH_VERSION) long authVersion,
         @RequestAttribute(AppConstants.RequestAttr.ACCESS_EXPIRES_AT) Instant expiresAt) {
@@ -46,7 +47,7 @@ public class OrganizerNotificationController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "List in-app notifications for the authenticated organizer")
     public ResponseEntity<BaseResponse<List<NotificationResponse>>> getNotifications(
         @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
@@ -57,7 +58,7 @@ public class OrganizerNotificationController {
     }
 
     @GetMapping("/unread-count")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get unread notification count")
     public ResponseEntity<BaseResponse<Map<String, Long>>> getUnreadCount(
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId
@@ -67,7 +68,7 @@ public class OrganizerNotificationController {
     }
 
     @PatchMapping("/{id}/read")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Mark a notification as read")
     public ResponseEntity<BaseResponse<NotificationResponse>> markRead(
         @PathVariable UUID id,
@@ -78,7 +79,7 @@ public class OrganizerNotificationController {
     }
 
     @PatchMapping("/read-all")
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Mark all notifications as read")
     public ResponseEntity<BaseResponse<Map<String, Integer>>> markAllRead(
         @RequestAttribute(AppConstants.RequestAttr.USER_ID) String userId

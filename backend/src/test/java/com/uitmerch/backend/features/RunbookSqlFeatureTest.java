@@ -87,6 +87,30 @@ class RunbookSqlFeatureTest extends BackendFeatureTest {
         assertThat(((Number) bad.get("evidence_rule_violations")).intValue()).isEqualTo(((Number) before.get("evidence_rule_violations")).intValue() + 1);
     }
 
+    @Test void p3f1PostcheckCountsJobsNoticesAndChangesWithoutNotice() throws Exception {
+        var before = jdbc.queryForMap(script("p3f1-postcheck.sql"));
+        assertThat(((Number) before.get("flyway_version")).intValue()).isGreaterThanOrEqualTo(65);
+        assertThat(((Number) before.get("dedupe_key_column")).intValue()).isEqualTo(1);
+        assertThat(((Number) before.get("last_error_column")).intValue()).isEqualTo(1);
+        assertThat(((Number) before.get("status_history_column")).intValue()).isEqualTo(1);
+        jdbc.update("INSERT INTO background_jobs (id, kind, payload, state, attempts, dedupe_key) VALUES (gen_random_uuid(), 'ORG_NOTICE', '', 'DEAD', 5, 'ORG_NOTICE:dead-' || gen_random_uuid()::text)");
+        var org = organization();
+        jdbc.update("INSERT INTO organization_status_history (org_id, from_status, to_status, source) VALUES (?, 'PENDING', 'ACTIVE', 'API')", org.getId());
+        var after = jdbc.queryForMap(script("p3f1-postcheck.sql"));
+        assertThat(((Number) after.get("org_notice_jobs_dead")).intValue()).isEqualTo(((Number) before.get("org_notice_jobs_dead")).intValue() + 1);
+        assertThat(((Number) after.get("changes_without_notice")).intValue()).isEqualTo(((Number) before.get("changes_without_notice")).intValue() + 1);
+    }
+
+    @Test void p3fRollbackHelperDeletesOnlyOrganizationNotices() throws Exception {
+        var user = user(com.uitmerch.backend.common.enums.UserRole.CUSTOMER);
+        jdbc.update("INSERT INTO notifications (id, user_id, title, message, type) VALUES (gen_random_uuid(), ?, 't', 'm', 'ORG_APPROVED')", user.getId());
+        jdbc.update("INSERT INTO notifications (id, user_id, title, message, type) VALUES (gen_random_uuid(), ?, 't', 'm', 'ORDER_PLACED')", user.getId());
+        var row = jdbc.queryForMap(script("p3f-rollback-notifications.sql"));
+        assertThat(((Number) row.get("organization_notices_deleted")).intValue()).isGreaterThanOrEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE user_id = ? AND type::text = 'ORDER_PLACED'", Long.class, user.getId())).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE type::text LIKE 'ORG\\_%'", Long.class)).isZero();
+    }
+
     @Test void p2dQuotaReportListsOnlyUsersAtALimit() throws Exception {
         var owner = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);
         var calm = user(com.uitmerch.backend.common.enums.UserRole.ORGANIZER);

@@ -15,6 +15,8 @@ import java.time.Instant;
 public interface OrganizationStatusHistoryRepository extends Repository<OrganizationStatusHistory, UUID> {
     OrganizationStatusHistory save(OrganizationStatusHistory entry);
 
+    java.util.Optional<OrganizationStatusHistory> findById(UUID id);
+
     List<OrganizationStatusHistory> findByOrgIdOrderByCreatedAtAsc(UUID orgId);
 
     Page<OrganizationStatusHistory> findByOrgId(UUID orgId, Pageable pageable);

@@ -151,6 +151,10 @@ All 9 decisions are recorded in `organizer-flow.md` (block at the start of the P
 - #101 reached `main` through release PR #102 (merge commit `ff53d10`); Render live at 2026-12-07T16:19Z, CI green, logs clean. Rollback target: `8cfbc81`. Runbook: `p3b-runbook.md`.
 - Post-check: Flyway 60 (V60 success), `users.registration_id uuid NULL`, 44 users, 4 unverified, 2 active ADMIN. Metrics `legacy_verify` and `legacy_resend` start counting now; the flag `app.auth.accept-legacy-verify` goes off in P6 after 7 days at 0.
 
+## P3 group 3: LIVE on production (2026-12-08)
+- #103 and #104 reached `main` through release PR #105 (merge commit `90ba60d`); Render live at 2026-12-08T10:03Z, CI green, logs clean. Rollback target: `ff53d10`. Runbooks: `p3c-runbook.md`, `p3e-runbook.md`.
+- Post-check: Flyway 62 (V61, V62 success); 38 organizations all type `OTHER`, 0 `OFFICIAL_STORE`, 0 evidence rule violations; `organization_uploads` exists, 0 stale reservations, 0 organizations that are not ACTIVE over the limit.
+
 ## P3: decisions and progress (started 2026-12-07)
 Pre-check on production (2026-12-07): Flyway 59; users CUSTOMER 12 / ORGANIZER 30 / ADMIN 2; inactive 35 (V46 seed); unverified 4 (all older than 30 days); `organizers_without_org` 1; `owners_not_organizer_role` 0; organizations 38 (PENDING 1, REJECTED 0); `merch_drafts_in_pending_orgs` 0; logos 37, covers 2; notifications 34 (admins 0); `jobs_pending` 0; `jobs_dead` 104 (102 EMBEDDING from 03 to 05/10, 2 EMAIL from 19/10, all old); email per day max 2. `background_jobs` has no error column (F1 adds `last_error`).
 
@@ -161,11 +165,14 @@ The 11 decisions are recorded in `organizer-flow.md` (block before the P3 text).
 | A: remove `hasRole('ORGANIZER')` | LIVE (#98, release #100). `POST /organizations` keeps the role until C; `OrganizerNotificationController` is left to F2 |
 | D: draft merch while PENDING | LIVE (#99, release #100). Embeddings: PENDING drafts are not embedded; publishing (ACTIVE only) embeds |
 | B: unified registration + `registrationId` (V60) | LIVE (#101, release #102) |
-| C: full `POST /organizations` (V61), CUSTOMER may create | merged into `dev` (#103, `65860a0`), waits for release group 3; runbook `p3c-runbook.md` |
-| E: upload limits for organizations that are not ACTIVE (V62) | in review (#104), runbook `p3e-runbook.md`; release group 3 with C |
-| F1, F2 | not started |
+| C: full `POST /organizations` (V61), CUSTOMER may create | LIVE (#103, release #105) |
+| E: upload limits for organizations that are not ACTIVE (V62) | LIVE (#104, release #105) |
+| F1: `ORG_NOTICE` outbox, `dedupe_key`, `last_error`, DEAD cleanup (V63 to V65) | in review, branch `feature/notification-p3f1-org-notice-outbox`, runbook `p3f1-runbook.md` |
+| F2: unified `/api/v1/notifications`, bell by `/organizations/mine` | not started (release group 4 with F1) |
 
 Backlog added for P3: retry the Maven resolve once or twice in the security scan job (it failed transiently twice); update the Email section of `backend/CLAUDE.md` for the outbox (in F1); clean up stale unverified accounts (decision 3).
+
+PR F2 (unified notifications, no migration): in review on branch `feature/notification-p3f2-unified-api`, runbook `p3f2-runbook.md`; release group 4 with PR F1. `/api/v1/notifications` for every signed-in user, the bell follows it (not the role), the old customer and organizer routes are deprecated aliases (removed in P6 when `uitmerch.deprecated.endpoint` is 0). After F2 no `hasRole('ORGANIZER')` is left in the code, which was the entry condition of P4.
 
 Backlog from PR E (not scheduled):
 - Deleting an image does not give quota back: there is no delete route, so a PENDING organization that wants to replace a file still spends a slot. Add a delete route that removes the storage object and the `organization_uploads` row together.

@@ -62,6 +62,36 @@ public class JavaMailEmailService implements EmailService {
     }
 
     @Override
+    public void sendOrganizationStatusUpdate(String toEmail, String organizationName, String status, String reason) {
+        String name = HtmlUtils.htmlEscape(organizationName);
+        String headline = switch (status) {
+            case "PENDING" -> "Đã nhận đăng ký tổ chức";
+            case "ACTIVE" -> "Tổ chức đã được duyệt";
+            case "REJECTED" -> "Đăng ký tổ chức chưa được duyệt";
+            case "SUSPENDED" -> "Tổ chức bị tạm ngừng";
+            case "ARCHIVED" -> "Tổ chức đã được lưu trữ";
+            default -> "Cập nhật trạng thái tổ chức";
+        };
+        String detail = switch (status) {
+            case "PENDING" -> "Chúng tôi đã nhận đăng ký <strong>" + name + "</strong>. Quản trị viên sẽ xem xét và báo lại cho bạn.";
+            case "ACTIVE" -> "<strong>" + name + "</strong> đang hoạt động: bạn có thể công bố vật phẩm và nhận đơn hàng.";
+            case "REJECTED" -> "Đăng ký <strong>" + name + "</strong> chưa được duyệt. Bạn có thể chỉnh sửa và gửi lại.";
+            case "SUSPENDED" -> "<strong>" + name + "</strong> tạm ngừng hoạt động. Các đơn hàng đang xử lý vẫn được giữ nguyên.";
+            case "ARCHIVED" -> "<strong>" + name + "</strong> đã được lưu trữ và không thể hoạt động trở lại.";
+            default -> "Trạng thái của <strong>" + name + "</strong> đã thay đổi.";
+        };
+        String why = reason == null || reason.isBlank() ? "" : "<p style=\"color:#444;\"><strong>Lý do:</strong> " + HtmlUtils.htmlEscape(reason) + "</p>";
+        sendMail(toEmail, headline + " — " + organizationName.replaceAll("[\\r\\n]+", " "), """
+            <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px;
+                        background:#f9f9f9;border-radius:8px;border:1px solid #e0e0e0">
+              <h2 style="color:#1a1a1a;margin-bottom:8px">%s</h2>
+              <p style="color:#444;">%s</p>
+              %s
+            </div>
+            """.formatted(headline, detail, why));
+    }
+
+    @Override
     public void sendOrderPlacedConfirmation(String toEmail, String orderId) {
         String shortId = orderId.substring(0, 8).toUpperCase();
         String body = """

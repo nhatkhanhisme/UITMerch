@@ -475,7 +475,7 @@ test("admin organization transitions and canonical order statuses", async ({
 
 test("failed mark all read retains unread state and permits retry", async ({ page }) => {
   await setup(page);
-  await page.route("**/api/v1/customer/notifications/read-all", route => route.fulfill({ status: 500, json: { success:false, message:"Không thể cập nhật thông báo." } }));
+  await page.route("**/api/v1/notifications/read-all", route => route.fulfill({ status: 500, json: { success:false, message:"Không thể cập nhật thông báo." } }));
   await page.goto("/orders");
   await page.getByRole("button",{name:"Thông báo",exact:true}).click();
   const button = page.getByRole("button",{name:"Đánh dấu tất cả đã đọc",exact:true});

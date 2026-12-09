@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Scan npm lockfiles and resolved Maven runtime dependencies. No credentials are required."""
-import argparse, datetime, json, pathlib, re, subprocess, sys, tempfile
+import argparse, datetime, json, pathlib, re, subprocess, sys, tempfile, time
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+MAVEN_ATTEMPTS = 3
+MAVEN_RETRY_PAUSE = 15  # seconds, times the attempt number
 
 def run(command, cwd=ROOT):
     result = subprocess.run(command, cwd=cwd, text=True, capture_output=True)
@@ -27,8 +29,17 @@ def direct_advisories(report):
 def maven_inventory():
     with tempfile.TemporaryDirectory(prefix='uitmerch-security-') as directory:
         inventory = pathlib.Path(directory) / 'dependencies.txt'
-        result = run(['./mvnw', '-B', '-q', 'dependency:list', '-DincludeScope=runtime', f'-DoutputFile={inventory}'], ROOT / 'backend')
-        if result.returncode:
+        command = ['./mvnw', '-B', '-q', 'dependency:list', '-DincludeScope=runtime', f'-DoutputFile={inventory}']
+        # A repository hiccup failed this step twice in CI and blocked a deploy: try up to 3 times with a growing pause.
+        # A persistent failure still fails the scan: an incomplete inventory is never reported as clean.
+        for attempt in range(1, MAVEN_ATTEMPTS + 1):
+            result = run(command, ROOT / 'backend')
+            if not result.returncode:
+                break
+            print(f'Maven dependency resolution failed (attempt {attempt} of {MAVEN_ATTEMPTS})', file=sys.stderr)
+            if attempt < MAVEN_ATTEMPTS:
+                time.sleep(MAVEN_RETRY_PAUSE * attempt)
+        else:
             raise RuntimeError('Maven dependency resolution failed; scan was not completed')
         packages = []
         for line in inventory.read_text().splitlines():
